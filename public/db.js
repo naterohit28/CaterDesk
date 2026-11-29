@@ -607,6 +607,9 @@ export async function prepareImport(payload) {
       if (row.gst !== undefined && (!row.gst || !(Number(row.gst.rate) > 0 && Number(row.gst.rate) <= 100) || (amount(row.gst.taxable, 'GST taxable amount'), amount(row.gst.amount, 'GST'), false)
         || (row.gst.from !== undefined && typeof row.gst.from !== 'string'))) throw new Error('Invalid GST');
       if (row.quotes?.some(qt => qt.gst !== undefined && (!qt.gst || !(Number(qt.gst.rate) > 0 && Number(qt.gst.rate) <= 100) || (amount(qt.gst.taxable, 'GST taxable amount'), false)))) throw new Error('Invalid quote');
+      // 6.2.2: where the bill came from (calculated, agreed, accepted quote); a quote line for a repeated meal names its service
+      if (row.billFrom !== undefined && !['calc', 'agreed', 'quote'].includes(row.billFrom)) throw new Error('Invalid bill');
+      if (row.quotes?.some(qt => qt?.lines?.some(l => l?.kind === 'meal' && ((l.svc !== undefined && (typeof l.svc !== 'string' || !l.svc || l.svc.length > 40)) || (l.label !== undefined && (typeof l.label !== 'string' || l.label.length > 80)))))) throw new Error('Invalid quote');
       if (row.billClearedAt !== undefined && (typeof row.billClearedAt !== 'string' || row.billClearedAt.length > 40 || Number.isNaN(Date.parse(row.billClearedAt)))) throw new Error('Invalid bill history');
       if (row.dispute !== undefined && (!row.dispute || typeof row.dispute.reason !== 'string' || !row.dispute.reason.trim() || typeof row.dispute.at !== 'string' || (amount(row.dispute.amt, 'disputed amount'), false))) throw new Error('Invalid dispute');
       // An order's meal, the approved menu it follows and the guests it was planned on (4.26.0)
@@ -751,7 +754,7 @@ export async function importAllData(payload, mode = 'replace', { migration = fal
     });
   }));
 }
-export const APP_VERSION = '6.2.1';
+export const APP_VERSION = '6.2.2';
 const COUNT_METHOD_IDS = ['tokens', 'tally', 'gate', 'coupons', 'joint', 'other'];
 // v4.18.0 kept menus in their own store (database version 5): copy them into meta once and empty that store
 export async function migrateLegacyMenus() {

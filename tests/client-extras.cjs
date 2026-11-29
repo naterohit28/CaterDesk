@@ -40,14 +40,17 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
     if (f.qty != null) await p.fill('#xt-qty', String(f.qty)); if (f.unit) await p.fill('#xt-unit', f.unit); if (f.rate != null) await p.fill('#xt-rate', String(f.rate));
     if (f.amt != null) await p.fill('#xt-amt', String(f.amt)); if (f.work) await p.fill('#xt-work', f.work);
     if (f.meal != null) await p.selectOption('#xt-meal', f.meal); if (f.time) { const [h, m] = f.time.split(':').map(Number); await p.fill('#xt-time-t', `${h % 12 || 12}:${String(m).padStart(2, '0')}`); await p.locator(`#xt-time-${h < 12 ? 'am' : 'pm'}`).click(); } if (f.note) await p.fill('#xt-note', f.note);
-    await p.locator('#btn-save-extra').click(); await p.waitForTimeout(500); };
+    await p.locator('#btn-save-extra').click(); await p.waitForTimeout(500);
+    // 6.2.2: an older event whose bill matches meals + extras is asked once whether the bill is calculated or agreed
+    if (f.answer) { await p.waitForSelector('#ask-modal.active'); await p.locator('#ask-actions button', { hasText: f.answer }).click(); await p.waitForTimeout(500); } };
   await p.goto(BASE_URL); await p.waitForSelector('#kpi', { state: 'attached' });
   await p.evaluate(async d => { await (await import('./db.js')).importAllData(d, 'replace'); }, DATA());
 
   await test('extras on the event: per piece, fixed and included; the app\'s own bill follows meals + extras, in whole paise', async () => {
     await openEvent('Sample Extras Wedding');
-    await addExtra({ name: 'Thamboolam', charge: 'piece', qty: 300, unit: 'bags', rate: 40.5, meal: 'dinner', time: '22:00', note: 'hand out at the exit' });
+    await addExtra({ name: 'Thamboolam', charge: 'piece', qty: 300, unit: 'bags', rate: 40.5, meal: 'dinner', time: '22:00', note: 'hand out at the exit', answer: 'Calculated' });
     let e = await ev('E');
+    assert.equal(e.billFrom, 'calc', '6.2.2: remembered, never asked again');
     assert.deepEqual(e.extras.map(({ id, ...x }) => x), [{ name: 'Thamboolam', charge: 'piece', qty: 300, rate: 40.5, unit: 'bags', meal: 'dinner', time: '22:00', note: 'hand out at the exit' }]);
     assert.equal(e.billing, 112150, '1,00,000 meals + 300 × 40.50');
     assert.equal(e.billChanges.at(-1).reason, 'Client extras changed');
@@ -63,6 +66,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
     assert.match(card, /Extras total\n₹37,150/);
     assert.match(await p.locator('#meal-plan').innerText(), /Extras \(2\)\s*₹37,150[\s\S]*Meals \+ extras\s*₹1,37,150/);
     assert.equal(await p.locator('#meal-plan .due').count(), 0, 'bill matches meals + extras');
+    assert.equal(await p.locator('[data-bill-from]').innerText(), 'Calculated: meals + extras');
   });
 
   await test('money checks: 3 decimals, a zero quantity or no name are refused; nothing saved', async () => {
