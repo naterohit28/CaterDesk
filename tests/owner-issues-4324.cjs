@@ -26,7 +26,7 @@ const pickTime = async (p, id) => { await p.fill(`#${id}-t`, '7:30'); await p.lo
   const dump = () => p.evaluate(async () => (await import('./db.js')).exportAllData());
   const ev = async () => (await dump()).events.find(e => e.id === 'E1');
   const openEvent = async () => { await p.reload(); await p.waitForSelector('#kpi .card'); await p.locator('#n-events:visible').click();
-    await p.locator('#ev-list [data-action="evdetail"][data-id="E1"]:visible').click(); await p.waitForSelector('#tab-evdetail .detail-name'); await p.waitForTimeout(200); };
+    await p.locator('#ev-list [data-action="evdetail"][data-id="E1"]:visible').click(); await p.waitForSelector('#tab-evdetail .detail-name'); await p.waitForTimeout(200); await p.evaluate(() => document.querySelectorAll('details.mo-fold').forEach(d => { d.open = true; })); };   // 6.2.0: kitchen lists start folded
   const saveLabour = async (fill = async () => {}) => { await openEvent(); await p.locator('[data-action="lab-edit"]').click(); await p.waitForSelector('#lab-modal.active');
     await fill(); await p.locator('#btn-save-lab').click(); await p.waitForTimeout(600); };
   const labourExp = async () => (await dump()).expenses.filter(x => x.evId === 'E1' && /Labour sheet/.test(x.notes || ''));

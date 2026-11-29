@@ -24,7 +24,7 @@ const pickTime = async (p, id) => { await p.fill(`#${id}-t`, '7:30'); await p.lo
   const dump = () => p.evaluate(async () => (await import('./db.js')).exportAllData());
   const reset = d => p.evaluate(async d => { const db = await import('./db.js'); await db.importAllData(d, 'replace'); }, d);
   const openEvent = async () => { await p.reload(); await p.waitForSelector('#kpi .card'); await p.locator('#n-events:visible').click();
-    await p.locator('#ev-list [data-action="evdetail"][data-id="E1"]:visible').click(); await p.waitForSelector('#tab-evdetail .detail-name'); await p.waitForTimeout(200); };
+    await p.locator('#ev-list [data-action="evdetail"][data-id="E1"]:visible').click(); await p.waitForSelector('#tab-evdetail .detail-name'); await p.waitForTimeout(200); await p.evaluate(() => document.querySelectorAll('details.mo-fold').forEach(d => { d.open = true; })); };   // 6.2.0: kitchen lists start folded
   const orderSheet = async () => { await openEvent(); const st = p.locator('#menu-orders [data-action="order-status"]');
     if (await st.count()) { await st.first().click(); await p.waitForSelector('#ask-modal.active'); await p.locator('#ask-actions button', { hasText: 'Edit / send again' }).click(); }
     else await p.locator('[data-action="order-new"][data-id^="Chaat"]').click();

@@ -184,6 +184,23 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
     const e = await ev('E'); assert.equal(e.billing, 112150); assert.equal(e.extras.length, 2);
   });
 
+  await test('owner\'s phone test: accepting the quote makes its items the event\'s extras, keeping their team details', async () => {
+    await openEvent('Sample Extras Wedding');
+    await p.locator('[data-action="quote-open"]').click(); await p.waitForSelector('#quote-modal.active');
+    assert.match(await p.locator('#quote-body').innerText(), /When the client accepts this quote, its items become the event.s extras/);
+    // Thamboolam goes to 350 in the quote; the client accepts it
+    const th = p.locator('#quote-lines [data-ql]').filter({ has: p.locator('[data-k="label"][value="Thamboolam"]') });
+    await th.locator('[data-k="qty"]').fill('350');
+    await p.locator('[data-action="quote-sent"]').click(); await p.waitForTimeout(600);
+    await p.selectOption('#quote-evidence', 'written'); await p.locator('[data-action="quote-accept"]').click(); await p.waitForSelector('#ask-modal.active');
+    assert.match(await p.locator('#ask-msg').innerText(), /Client extras: Thamboolam 350 × ₹40\.50, Nadaswaram 2 × ₹12,500/);
+    await p.locator('#ask-actions button', { hasText: 'Yes, use it' }).click(); await p.waitForTimeout(700);
+    const e = await ev('E'), th2 = e.extras.find(x => x.name === 'Thamboolam');
+    assert.deepEqual([th2.charge, th2.qty, th2.rate, th2.unit, th2.meal, th2.time, th2.note], ['piece', 350, 40.5, 'bags', 'dinner', '22:00', 'hand out at the exit'], 'team details kept');
+    assert.deepEqual(e.extras.find(x => x.name === 'Counter setup').charge, 'included', 'included extras stay');
+    assert.equal(e.billing, 100000 + 350 * 40.5 + 25000, 'the bill is the accepted quote');
+  });
+
   await test('no page errors', async () => { assert.deepEqual(errors, []); });
   await browser.close();
   console.log(failed ? 'client-extras FAIL' : 'client extras PASS');

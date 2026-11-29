@@ -2848,6 +2848,7 @@ function renderQuote() {
         <button type="button" class="btn-sm" data-ql-add="discount">+ ${tr('Discount', 'सवलत')}</button>
         ${cur.gst ? '' : `<button type="button" class="btn-sm" data-gst-add>+ ${tr('GST', 'जीएसटी')}</button>`}
       </div>
+      ${cur.lines.some(l => l.kind === 'item') ? `<div class="meta" style="margin:0 0 var(--s2)">${tr('When the client accepts this quote, its items become the event\u2019s extras for the client.', 'ग्राहकाने मान्य केल्यावर या बाबी कार्यक्रमाच्या अतिरिक्त होतात.')}</div>` : ''}
       <label class="check-row"><input type="checkbox" id="quote-rates"${cur.showRates !== false ? ' checked' : ''}><span>${tr('Show rates to the client: per plate, and quantity × rate for items', 'ग्राहकाला दर दाखवा: प्रति ताट व नग × दर')}</span></label>
       ${cur.lines.some(l => l.kind === 'meal' && l.menu) ? `<label class="check-row"><input type="checkbox" id="quote-items"${cur.showItems ? ' checked' : ''}><span>${tr('List each menu\'s dishes for the client (not used when a menu annexure is added: it lists the event\'s own dishes)', 'मेनूचे पदार्थ दाखवा')}</span></label>` : ''}
       ${approvedMenus(ev).length || (m => m.shared.length || m.services.some(s => s.dishes.length))(menuSnapshot(ev)) ? `<div class="field"><label for="quote-annex">${tr('Menu annexure (pages after the quotation)', 'मेनू परिशिष्ट')}</label><select id="quote-annex">
@@ -2917,6 +2918,19 @@ async function saveQuoteDraft() {
   if (saved) quoteDraft = structuredClone(d);
   return saved ? d : null;
 }
+/* 6.2.0 (owner's phone test): the accepted quote is the agreement, so its items become the event's charged extras (as its
+   meals become the meal plan). An extra already on the event keeps its team details (work, meal, time, note) by name;
+   extras included in the package stay as they are. Drafts and sent quotes change nothing on the event. */
+function extrasFromQuote(e, qt) {
+  const old = Array.isArray(e.extras) ? e.extras : [], key = n => String(n || '').trim().toLowerCase();
+  const charged = (qt.lines || []).filter(l => l.kind === 'item').map(l => {
+    const was = old.find(x => x.charge !== 'included' && key(x.name) === key(l.label));
+    const keep = { id: was?.id || uid('XT'), ...Object.fromEntries(['work', 'meal', 'time', 'note', 'unit'].filter(k => was?.[k] !== undefined).map(k => [k, was[k]])) };
+    const name = String(l.label).trim().slice(0, 80);
+    return l.qty ? { ...keep, name, charge: 'piece', qty: l.qty, rate: l.rate, ...(l.unit ? { unit: l.unit } : {}) } : { ...keep, name, charge: 'fixed', amt: l.amt };
+  });
+  return [...old.filter(x => x.charge === 'included'), ...charged];
+}
 async function quoteAction(action) {
   const ev = D.events.find(e => e.id === curRef); if (!ev) return;
   const now = new Date().toISOString();
@@ -2951,15 +2965,17 @@ async function quoteAction(action) {
     if (!evidence) { showToast('Say how the client accepted: written or verbal – मान्यता कशी मिळाली?', 'error'); return; }
     if (evidence === 'verbal' && !by) { showToast('For a verbal acceptance, write who accepted – कोणी मान्य केले?', 'error'); return; }
     const t = quoteTotal(cur), to = t.total;   // the bill is the business's income, before GST
+    const xs = extrasFromQuote(ev, cur), xsText = xs.filter(x => x.charge !== 'included').map(x => `${x.name} ${x.charge === 'piece' ? `${x.qty} × ${fmtCurrency(x.rate)}` : fmtCurrency(x.amt)}`).join(', ');
     const meals = Object.fromEntries(cur.lines.filter(l => l.kind === 'meal').map(l => [l.meal, { guests: l.guests, rate: l.rate, ...(l.menu ? { menu: l.menu } : {}) }]));
     const mealText = Object.entries(meals).map(([m, v]) => `${MEALS[m]} ${v.guests} @ ${fmtCurrency(v.rate)}`).join(', ');
     const ok = await askSheet({ title: `Use quote v${cur.v} for this event? – वापरायचे?`,
-      message: `Bill ${fmtCurrency(ev.billing)} → ${fmtCurrency(to)} (before GST). ${t.gstP ? `GST ${fmtCurrency(t.gst)} (${cur.gst.rate}% on ${fmtCurrency(cur.gst.taxable)}) is added to what the client pays: ${fmtCurrency(t.grand)}. GST is not your income, so contribution uses ${fmtCurrency(to)}. ` : ev.gst ? 'This quote has no GST, so the GST recorded on the event is removed. ' : ''}Agreed meals: ${mealText || 'none'}. Guest counts already started keep their own contracted figures. A reconciled event becomes provisional again.`,
+      message: `Bill ${fmtCurrency(ev.billing)} → ${fmtCurrency(to)} (before GST). ${t.gstP ? `GST ${fmtCurrency(t.gst)} (${cur.gst.rate}% on ${fmtCurrency(cur.gst.taxable)}) is added to what the client pays: ${fmtCurrency(t.grand)}. GST is not your income, so contribution uses ${fmtCurrency(to)}. ` : ev.gst ? 'This quote has no GST, so the GST recorded on the event is removed. ' : ''}Agreed meals: ${mealText || 'none'}. Client extras: ${xsText || 'none'} (their team details are kept). Guest counts already started keep their own contracted figures. A reconciled event becomes provisional again.`,
       actions: [{ label: 'Yes, use it – हो', value: true, style: 'btn-primary' }] });
     if (!ok) return;
     const saved = await saveQuotes(qs => { Object.assign(qs.find(y => y.v === cur.v), { status: 'accepted', acceptedAt: now, evidence, ...(by ? { by } : {}) }); },
       (qs, e) => ({ ...(toPaise(e.billing) !== t.totalP ? { billing: to, billChanges: [...(e.billChanges || []), { at: now, from: e.billing, to, reason: `Quote v${cur.v} accepted` }] } : {}),
         ...(Object.keys(meals).length ? { mealPlan: meals, meals: MEAL_ORDER.filter(m => meals[m] || (e.meals || []).includes(m)) } : {}),
+        ...(xs.length || (e.extras || []).length ? { extras: extrasFromQuote(e, cur) } : {}),
         ...(t.gstP ? { gst: { rate: cur.gst.rate, taxable: cur.gst.taxable, amount: t.gst, from: `Quote v${cur.v}` } } : {}) }));
     if (!saved) return;
     if (!t.gstP && ev.gst) await patchEvent(ev.id, {}, ['gst']);
@@ -3102,8 +3118,8 @@ function kitchenRow(ev, s, kitchen) {
   const per = new Map(); for (const d of kitchen) { const k = d.cat || ''; per.set(k, (per.get(k) || 0) + 1); }
   const order = [...DISH_CATS.map(([k]) => k).filter(k => per.has(k)), ...[...per.keys()].filter(k => k && !CAT_NAME[k]), ...(per.has('') ? [''] : [])];
   const counts = order.map(k => `${esc(k ? CAT_NAME[k] || k : 'Other')} ${per.get(k)}`).join(' · ');
-  const key = `${ev.id}|${s.id}`, open = kitchenOpen.has(key) ? kitchenOpen.get(key) : kitchen.length <= KITCHEN_FOLD;
-  return `<div class="row mo-row" data-kitchen><div class="row-body"><details class="mo-fold" data-fold="${esc(key)}"${open ? ' open' : ''}><summary><span class="title-sm mo-ft">${tr(`Our kitchen · ${kitchen.length} dishes`, `आपले किचन · ${kitchen.length} पदार्थ`)}</span><span class="meta mo-sum" data-courses>${counts}</span></summary>
+  const key = `${ev.id}|${s.id}`, open = kitchenOpen.has(key) ? kitchenOpen.get(key) : false;   // 6.2.0 phone test: the same in every meal, folded until opened
+  return `<div class="row mo-row" data-kitchen><div class="row-body"><details class="mo-fold" data-fold="${esc(key)}"${open ? ' open' : ''}><summary><span class="title-sm mo-ft">${tr(`Our kitchen · ${kitchen.length} dish${kitchen.length === 1 ? '' : 'es'}`, `आपले किचन · ${kitchen.length} पदार्थ`)}</span><span class="meta mo-sum" data-courses>${counts}</span></summary>
       <div class="meta mo-dishes">${moCourses(ev, kitchen)}</div></details>${need}</div></div>`;
 }
 const sepJoin = parts => parts.join('<span class="mo-sep">, </span>');
@@ -3215,7 +3231,8 @@ function menuSection(ev) {
     const stages = mealStages(ev, cs, bs, rows), total = cs.length + bs.length;
     todo[s.id] = !ev.outsourced && mealToDo(s, stages);
     const facts = [s.date ? fmtDate(s.date) : '', s.time || '', s.guests ? `${s.guests} guests` : '', own.length ? `${own.length} dish${own.length > 1 ? 'es' : ''}` : ''].filter(Boolean).join(' · ');
-    const title = noMeals ? tr('Menu', 'मेनू') : esc(svcTitle(s, services));
+    // the label read out for the Edit button is plain text: tr() gives markup, which cannot go inside an attribute
+    const title = noMeals ? tr('Menu', 'मेनू') : esc(svcTitle(s, services)), plainTitle = noMeals ? 'Menu' : esc(svcTitle(s, services));
     const kRow = kitchenRow(ev, s, kitchen);
     const list = kRow + cs.map(r => moCounterRow(ev, r, rows)).join('') + bs.map(r => moBuyRow(ev, r)).join('');
     const tplLine = s.fromTemplate
@@ -3224,7 +3241,7 @@ function menuSection(ev) {
       : s.template ? `<div class="meta svc-tpl">${tr(`Started from ${esc(s.template.name)} menu`, `${esc(s.template.name)} मेनूवरून`)}</div>` : '';
     return `<div class="card svc-card mo-card" data-svc="${esc(s.id)}" data-meal-menu="${esc(s.meal || 'all')}"${many && s.id !== sel ? ' hidden' : ''}>
       <div class="mo-h"><div class="title-sm">${title}${s.fromTemplate ? ` <span class="chip due" data-preview>${tr('Preview · not saved', 'फक्त पाहणी')}</span>` : ''}</div>
-        <button type="button" class="btn-sm mo-edit" ${noMeals ? 'data-action="menu-edit"' : `data-action="svc-edit" data-id="${esc(s.id)}"`} aria-label="Edit ${title} menu">${icon('pencil', 14)}${tr('Edit', 'बदला')}</button></div>
+        <button type="button" class="btn-sm mo-edit" ${noMeals ? 'data-action="menu-edit"' : `data-action="svc-edit" data-id="${esc(s.id)}"`} aria-label="Edit ${plainTitle} menu">${icon('pencil', 14)}${tr('Edit', 'बदला')}</button></div>
       ${facts ? `<div class="meta" data-nl>${esc(facts)}</div>` : ''}
       ${total ? `<div class="mo-prog">${stagesLine(stages)}</div>` : own.length && !ev.outsourced ? `<div class="mo-prog"><span class="chip" data-progress>${tr('Nothing to order: all from our kitchen', 'ऑर्डर नाही: सर्व आपल्या किचनमध्ये')}</span></div>` : ''}
       ${s.fromTemplate ? `${dishCourses(s.dishes.filter(d => d.preview))}${tplLine}` : ''}
@@ -4507,7 +4524,7 @@ function xtRead() {
 }
 function xtTotal() {
   const x = xtRead();
-  q('xt-total').textContent = x.charge === 'included' ? tr('Included in the package: no charge to the client; still on the function sheet', 'पॅकेजमध्ये: वेगळी आकारणी नाही')
+  q('xt-total').innerHTML = x.charge === 'included' ? tr('Included in the package: no charge to the client; still on the function sheet', 'पॅकेजमध्ये: वेगळी आकारणी नाही')
     : checkExtra({ ...x, name: x.name || 'x' }) ? '' : tr(`Amount ${fmtCurrency(extraAmountP(x) / 100)}`, `रक्कम ${fmtCurrency(extraAmountP(x) / 100)}`);
 }
 function xtFill(x) {
@@ -4521,7 +4538,7 @@ function openExtra(id = '') {
   const x = id ? (ev.extras || []).find(e => e.id === id) : null; if (id && !x) return;
   xtState = { id: x?.id || '', charge: x?.charge || 'fixed' };
   q('xt-mtitle').textContent = x ? `${x.name} – अतिरिक्त` : 'Extra for the client – अतिरिक्त';
-  q('xt-meal').innerHTML = `<option value="">${tr('Whole event', 'संपूर्ण कार्यक्रम')}</option>` + MEAL_ORDER.filter(m => (ev.meals || []).includes(m) || x?.meal === m).map(m => `<option value="${m}">${MEALS[m]}</option>`).join('');
+  q('xt-meal').innerHTML = `<option value="">Whole event – संपूर्ण कार्यक्रम</option>` + MEAL_ORDER.filter(m => (ev.meals || []).includes(m) || x?.meal === m).map(m => `<option value="${m}">${MEALS[m]}</option>`).join('');
   const lib = usualExtras(D.events);
   q('xt-lib-f').hidden = !!x;
   q('xt-lib').innerHTML = lib.slice(0, 12).map((l, i) => `<button type="button" class="f-chip" data-xt-lib="${i}">${esc(l.name)}</button>`).join('');
@@ -4535,7 +4552,7 @@ function pickUsualExtra(i) {
   const l = xtState?.lib?.[i]; if (!l) return;
   xtFill({ name: l.name, charge: l.charge, unit: l.unit, rate: l.rate, amt: l.amt, work: l.work, meal: qv('xt-meal'), time: qv('xt-time'), qty: qv('xt-qty') || '' });
   q('xt-lib').querySelectorAll('[data-xt-lib]').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.xtLib) === i)));
-  q('xt-hint').textContent = l.used ? tr(`Last charged ${l.charge === 'piece' ? `${fmtCurrency(l.rate)} each` : l.charge === 'fixed' ? fmtCurrency(l.amt) : 'as included'} (${fmtDate(l.last)}) · change it for this event if needed`, 'मागील दर भरला आहे; बदलता येतो')
+  q('xt-hint').innerHTML = l.used ? tr(`Last charged ${l.charge === 'piece' ? `${fmtCurrency(l.rate)} each` : l.charge === 'fixed' ? fmtCurrency(l.amt) : 'as included'} (${fmtDate(l.last)}) · change it for this event if needed`, 'मागील दर भरला आहे; बदलता येतो')
     : tr('No usual rate yet: enter this event\'s', 'दर लिहा');
 }
 // The bill after an extras change: the app's own figure follows meals + extras; anything else is left as the owner set it
@@ -4785,7 +4802,10 @@ function shareFunctionSheet() {
 // Pictures: shared as image files where the phone allows it, else saved one by one; made offline on the phone
 async function pictureFunctionSheet() {
   const ev = D.events.find(e => e.id === curRef); if (!ev) return;
-  const btn = q('fs-modal').querySelector('[data-action="fs-picture"]'); if (btn) btn.disabled = true;
+  // A few seconds on a phone for a long sheet: the button says it is working (6.2.0 phone test: about 7 s for 3 pictures)
+  const btn = q('fs-modal').querySelector('[data-action="fs-picture"]'), label = btn?.textContent;
+  if (btn) { btn.disabled = true; btn.textContent = 'Making pictures… – तयार होत आहे'; btn.setAttribute('aria-busy', 'true'); }
+  await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));   // let the label show before drawing
   try {
     const blobs = await fsPictures(fsModel(ev, fsDraft(), fsView));
     const base = `function-sheet-${String(fsView.who === 'vendors' ? `${ev.venue || 'event'} ${ev.date || ''}` : ev.name).replace(/[^\w]+/g, '-').slice(0, 40)}${fsView.meal ? '-' + fsView.meal : ''}`;
@@ -4796,7 +4816,7 @@ async function pictureFunctionSheet() {
     showToast(files.length > 1 ? `${files.length} pictures made (numbered) – चित्रे तयार` : 'Picture made – चित्र तयार');
     saveFunctionSheet(true);
   } catch (e) { showToast('Could not make the picture. Use Copy or WhatsApp instead. – चित्र झाले नाही', 'error'); }
-  finally { if (btn) btn.disabled = false; }
+  finally { if (btn) { btn.disabled = false; btn.textContent = label; btn.removeAttribute('aria-busy'); } }
 }
 async function copyFunctionSheet() {
   const ev = D.events.find(e => e.id === curRef); if (!ev) return;

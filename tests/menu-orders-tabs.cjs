@@ -96,7 +96,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
     assert.equal(await card('svc-dinner').locator('details.mo-fold').evaluate(d => d.open), true, 'kept open after leaving and coming back');
     assert.equal(await card('svc-breakfast').locator('[data-no-cook]').count(), 0, 'no cooks given dishes for breakfast: nothing said');
     await tab('svc-lunch').click();
-    assert.match(await card('svc-lunch').locator('[data-kitchen]').innerText(), /^Our kitchen · 2 dishes\n.*Dal Tadka/s, 'two dishes: open at first, same heading as a folded list');
+    assert.equal(await card('svc-lunch').locator('[data-kitchen]').innerText(), 'Our kitchen · 2 dishes\nRice 1 · Dal 1', '6.2.0 phone test: every meal folded the same way, with its course counts');
     assert.match(await card('svc-lunch').locator('[data-progress]').innerText(), /1 confirmed/);
     // Tabs: one even row, the same width each; the dot does not change a tab's width
     const widths = await p.locator('#meal-tabs [data-action="meal-tab"]').evaluateAll(b => b.map(x => Math.round(x.getBoundingClientRect().width)));
@@ -111,7 +111,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
   });
 
   await test('tapping a dish still changes where it comes from', async () => {
-    await tab('svc-hightea').click();
+    await tab('svc-hightea').click(); await card('svc-hightea').locator('details.mo-fold summary').click();   // the kitchen list opens first
     await card('svc-hightea').locator('[data-action="dish-assign"]', { hasText: 'Fafda' }).click(); await p.waitForSelector('#ask-modal.active');
     await p.locator('#ask-actions button', { hasText: 'Chaat' }).first().click(); await p.waitForTimeout(400);
     const ev = (await dump()).events.find(e => e.id === 'E');
