@@ -94,7 +94,8 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
   await test('5.5.0: the function sheet goes meal by meal, with the cooks given work for that meal and no money', async () => {
     await p.locator('[data-action="fs-open"]').first().click(); await p.waitForSelector('#fs-modal.active');
     const t = await p.locator('#fs-text').innerText();
-    assert.match(t, /LUNCH · 120 guests\n- Our kitchen: Puri Bhaji\n\nDINNER · 150 guests\n- Our kitchen: Hakka Noodles, Manchurian, Dal Tadka\n- Chinese Cook \(Sample Chinese Team\): Hakka Noodles, Manchurian · 2 people · Final charge\n- Cook: Dal Tadka · Requested\n- Buy ready-made: Gulab Jamun\n  No purchase order yet\n- Chaat: Pani Puri\n  No vendor order yet/, t);
+    // 6.2.0 layout: *bold* meal headings, one line per cook, bought item and counter; ⚠ where nothing is ordered yet
+    assert.match(t, /\*LUNCH · 120 guests\*\n🍳 Our kitchen: Puri Bhaji\n\n\*DINNER · 150 guests\*\n🍳 Our kitchen: Hakka Noodles, Manchurian, Dal Tadka\n👨‍🍳 Chinese Cook \(Sample Chinese Team\): Hakka Noodles, Manchurian · 2 people · Final charge\n👨‍🍳 Cook: Dal Tadka · Requested\n🛒 Buy ready-made: Gulab Jamun — ⚠ not ordered\n🧑‍🍳 Chaat: Pani Puri — ⚠ not ordered/, t);
     assert.doesNotMatch(t, /₹|3,200|3200/);
     await p.locator('#fs-modal [data-action="close-modal"]').first().click(); await p.waitForTimeout(200);
   });

@@ -888,16 +888,50 @@
   </div>
 </div>
 
+<!-- 6.2.0: a client extra (counter setup, bhatji package, nadaswaram, thamboolam…): how it is charged, and what the team needs -->
+<div class="modal-ov" id="xt-modal">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="xt-mtitle">
+    <div class="s-handle"></div>
+    <div class="s-head"><div class="s-title" id="xt-mtitle">Extra for the client – अतिरिक्त</div><button type="button" class="icon-btn" data-action="close-modal" aria-label="Close"><i data-ic="x"></i></button></div>
+    <input type="hidden" id="xt-id">
+    <div class="field" id="xt-lib-f"><span class="label">From your list – यादीतून</span><div class="chips-row" id="xt-lib" style="flex-wrap:wrap;margin:6px 0 0;padding:0"></div></div>
+    <div class="field"><label for="xt-name">Item – बाब</label><input type="text" id="xt-name" maxlength="80" placeholder="e.g. Nadaswaram"></div>
+    <div class="field"><span class="label" id="xt-charge-l">Charged – आकारणी</span>
+      <div class="seg" role="group" aria-labelledby="xt-charge-l" id="xt-charge" style="margin-top:6px">
+        <button type="button" data-charge="piece" aria-pressed="false">Per piece</button>
+        <button type="button" data-charge="fixed" aria-pressed="true">Fixed</button>
+        <button type="button" data-charge="included" aria-pressed="false">Included</button>
+      </div></div>
+    <div class="f3" id="xt-piece" hidden>
+      <div class="field"><label for="xt-qty">Quantity – संख्या</label><input type="number" id="xt-qty" min="0" step="any" inputmode="decimal"></div>
+      <div class="field"><label for="xt-unit">Unit – एकक</label><input type="text" id="xt-unit" maxlength="20" placeholder="bags"></div>
+      <div class="field"><label for="xt-rate">Rate ₹ – दर</label><input type="number" id="xt-rate" min="0" step="0.01" inputmode="decimal"></div>
+    </div>
+    <div class="field" id="xt-fixed"><label for="xt-amt">Amount ₹ – रक्कम</label><input type="number" id="xt-amt" min="0" step="0.01" inputmode="decimal"></div>
+    <div class="meta xt-total" id="xt-total" aria-live="polite"></div>
+    <div class="field"><label for="xt-work">For the team (optional) – टीमसाठी</label><input type="text" id="xt-work" maxlength="120" placeholder="e.g. 4 artists, 2 hours"></div>
+    <div class="f2">
+      <div class="field"><label for="xt-meal">Meal – जेवण</label><select id="xt-meal"></select></div>
+      <div class="field"><label for="xt-time">Time – वेळ</label><input type="time" id="xt-time"></div>
+    </div>
+    <div class="field"><label for="xt-note">Note for the team (optional) – टीप</label><textarea id="xt-note" rows="2" maxlength="300" placeholder="e.g. hand out at the exit"></textarea></div>
+    <div class="meta" id="xt-hint"></div>
+    <div class="s-foot btn-row"><button type="button" class="btn btn-secondary" id="btn-del-extra" hidden>Remove – काढा</button><button type="button" class="btn btn-primary" id="btn-save-extra">Save extra – जतन</button></div>
+  </div>
+</div>
 <div class="modal-ov" id="fs-modal">
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="fs-mtitle">
     <div class="s-handle"></div>
     <div class="s-head"><div class="s-title" id="fs-mtitle">Function sheet – फंक्शन शीट</div><button type="button" class="icon-btn" data-action="close-modal" aria-label="Close"><i data-ic="x"></i></button></div>
+    <div class="field"><span class="label" id="fs-who-l">Who is it for? – कोणासाठी?</span><div class="seg" role="group" aria-labelledby="fs-who-l" id="fs-who" style="margin-top:6px"></div></div>
+    <div class="field" id="fs-meals-f"><span class="label">Which meals? – कोणते जेवण?</span><div class="chips-row" id="fs-meals" style="flex-wrap:wrap;margin:6px 0 0;padding:0"></div></div>
     <div class="field"><label for="fs-timings">Timings – वेळा</label><textarea id="fs-timings" rows="2" maxlength="1000" placeholder="e.g. team reaches 4 pm, dinner 8–11 pm"></textarea></div>
     <div class="field"><label for="fs-setup">Setup needs – तयारी</label><textarea id="fs-setup" rows="2" maxlength="1000" placeholder="e.g. 6 counters, 2 tables for sweets"></textarea></div>
     <pre class="notes-text" id="fs-text" data-nl style="white-space:pre-wrap;font:inherit;margin:0 0 var(--s3);padding:var(--s3);border:1px solid var(--line);border-radius:12px"></pre>
     <div class="btn-row">
       <button type="button" class="btn btn-secondary" data-action="fs-copy">Copy – कॉपी</button>
-      <button type="button" class="btn btn-primary" data-action="fs-share">Share – पाठवा</button>
+      <button type="button" class="btn btn-secondary" data-action="fs-picture">Picture – चित्र</button>
+      <button type="button" class="btn btn-primary" data-action="fs-share">WhatsApp – पाठवा</button>
     </div>
     <button type="button" class="btn btn-secondary" style="width:100%;margin-top:var(--s2)" data-action="fs-save">Save timings & setup – जतन</button>
   </div>

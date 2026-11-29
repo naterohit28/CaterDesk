@@ -14,7 +14,7 @@ import {
   EXPENSE_HEADS, RETIRED_HEADS, headNow, catNow, EVENT_TYPES, VENUE_TYPES, LOGISTICS, venueTypeLabel, logisticsPrompts, venueSuggestion, PAY_MODES, PERIODS, PERIOD_SHORT, MENUS, allMenus, setSavedMenus, menusForMeal, cleanSlabs, isEditedStarter, menuById, menuRate, menuCostPerPlate, costChecklist, costGaps,
   uid, today, localDay, localTime, localStamp, daysSince, fmtDate, fmtCurrency, esc,
   validate, EVENT_RULES, EXPENSE_RULES, PAYMENT_RULES, VENDOR_RULES, VPAY_RULES,
-  calcEventReceived, calcEventPL, toPaise, billSet, billingSplit, calcVendorBalance, normGstin, gstinValid, isOnCredit, isPerson, unpaidCredit, unpaidBills, billKeyOf, daysUntil, addDays,
+  calcEventReceived, calcEventPL, toPaise, EXTRA_CHARGES, extraAmountP, extrasTotalP, billParts, checkExtra, usualExtras, billSet, billingSplit, calcVendorBalance, normGstin, gstinValid, isOnCredit, isPerson, unpaidCredit, unpaidBills, billKeyOf, daysUntil, addDays,
   sliceByPeriod, eventsMissingCosts, costByCategory, costVsUsual, priceCreep, sumRupees,
   RECON_CHECKS, ACTIVE_ORDER, COUNT_MEALS, COUNT_METHODS, countPolicyAgreed, countKey, contractedFor, guestCountStatus, addOrderMessage, markOrderMessage, labourCovers, billOrderIds, deliveredWithoutBill, labourDuplicates, splitParts, checkSplit, equalSplit, pastSuggestions, eventGuests, gstPaise, clientDue, clientDueP, quoteOption, quoteOptions, QUOTE_STATUS, quoteTotal, checkQuote, nextQuoteDraft, quoteSuperseded, settlementStatus, SETTLE_KINDS, booksCheck, STOCK, duplicateBill, repeatBill, repeatBills, billCandidates, findHeads, closureReport, pendingWork, paymentSchedule, keepPaidMilestones, PAY_WHEN, counterGuests, counterSuggestion, lastCounterPlan, priceForMargin, priceForMarkup, marginPct, mealPlanTotal, MEAL_ORDER, menuChangeImpact, eventStage, reconStatus, reconciledIds, reconBlockers, reconcileFields, reopenFields, parseMenu, menuText, dishCounter, dishSource, learnedDishes, kitchenDishes, dishesTaken, JOB_STAGES, jobStage, jobGuests, jobScope, usualLabourRate, syncServices, isUnassigned, eventServices, applyServices, dishProblem, DISH_CATS, FOOD_TYPES, DIET_TAGS, menuSinceApproved, menuDiff, approvedMenus, approvedVersion, menuSnapshot,
   generateInsights, isOverdue, hashPin, verifyPin, isLegacyPinHash
@@ -28,7 +28,7 @@ import * as drive from './drive-backup.js';
 import { DRIVE_CLIENT_ID, DRIVE_ORIGINS } from './drive-config.js';
 
 // Shown in Settings; bump with each release so the phone can confirm which code it runs
-const APP_BUILD = '6.1.0';
+const APP_BUILD = '6.2.0';
 
 /* ── STATE ───────────────────────────────────────── */
 // drafts: bills snapped but not filled in yet. Stored in the expenses store with
@@ -362,6 +362,7 @@ function saveExpSnapshot() {
    the app so it works offline. Each release adds one entry (version, release date, English and Marathi). No popup after
    updates: only an entry marked `intro` (a notable change) shows a small card on Home once, which can be dismissed. */
 const WHATS_NEW = [
+  { v: '6.2.0', date: '2026-11-29', intro: true, en: 'Extras for the client: on the event, add counter setup, a bhatji package, nadaswaram, thamboolam or any item, charged per piece, as a fixed amount, or included in the package. The bill shows meals + extras, quotes list them (quantity × rate, or the amount only), and your usual rates fill in. The function sheet now asks who it is for (Everything, Kitchen or Vendors) and which meal, and can be sent as text or as pictures, made on the phone even offline.', mr: 'ग्राहकासाठी अतिरिक्त: कार्यक्रमात काउंटर सेटअप, भटजी, नादस्वरम, तांबूलम किंवा कोणतीही बाब जोडा: नगानुसार, ठरलेली रक्कम किंवा पॅकेजमध्ये. बिलात जेवण + अतिरिक्त दिसते, दरपत्रकात त्या ओळी येतात. फंक्शन शीट आता कोणासाठी (सर्व, किचन, विक्रेते) व कोणते जेवण विचारते, आणि मजकूर किंवा चित्र म्हणून पाठवता येते.' },
   { v: '6.1.0', date: '2026-11-29', intro: true, en: 'One Menu & orders section on the event page: tap a meal (Breakfast, Lunch, High tea, Dinner) to see only that meal. Each dish is listed once, under who makes it: our kitchen, a counter with its order, or an item to buy. A dot shows a meal with something still to order. Guests and price per plate can now be changed in the meal’s menu sheet, and breakfast and high tea packages are easier to find there.', mr: 'कार्यक्रमात एकच "मेनू व ऑर्डर" विभाग: जेवण निवडा (नाश्ता, दुपारचे, हाय टी, रात्रीचे), फक्त त्याचाच मेनू दिसेल. प्रत्येक पदार्थ एकदाच, बनवणाऱ्याखाली: आपले किचन, काउंटर व त्याची ऑर्डर, किंवा विकत घ्यायचे. ठिपका म्हणजे अजून ऑर्डर बाकी. जेवणाच्या मेनूमध्येच पाहुणे व प्रति ताट दर बदलता येतो; नाश्ता व हाय टी पॅकेज सहज सापडतात.' },
   { v: '6.0.0', date: '2026-11-28', intro: true, en: 'Type it in words: on Home, write or speak what happened ("Sabzi ka 4500 cash diya", "Client ne 50 thousand advance diya", "Dinner ke liye 15 boys"), in English, Hindi or Marathi. CaterDesk shows what it understood, asks what it is not sure of (which event, paid or credit), then opens the usual form filled in. Nothing is saved until you check it and press Save. The microphone works where the phone is online; offline, use the 🎤 on your keyboard.', mr: 'शब्दांत लिहा: होमवर काय झाले ते लिहा किंवा बोला (इंग्रजी, हिंदी, मराठी). CaterDesk समजलेले दाखवते, शंका असेल ते विचारते, मग नेहमीचा फॉर्म भरून उघडते. तपासून जतन केल्याशिवाय काहीही जतन होत नाही.' },
   { v: '5.6.2', date: '2026-11-28', intro: true, en: 'Events, Expenses and Vendors all open with the search bar on top. When you choose an event for an expense, a shared bill or a vendor payment, it now shows the venue and date ("Sample Lawns, Vashi · 12 Dec"); two functions at the same place on the same day also show the time or name. WhatsApp messages to vendors name the venue and date, never the client.', mr: 'तिन्ही टॅबमध्ये शोध सर्वात वर. खर्च, वाटलेले बिल किंवा विक्रेता देयकासाठी कार्यक्रम निवडताना ठिकाण आणि तारीख दिसते. विक्रेत्यांना WhatsApp वर ठिकाण आणि तारीख जाते, ग्राहकाचे नाव नाही.' },
@@ -1382,6 +1383,7 @@ async function showEvDetail(id, { fromHistory = false } = {}) {
     ${ev.notes ? `<div class="card pad"><div class="label">Notes – नोंदी</div><div class="notes-text" data-nl>${esc(ev.notes)}</div></div>` : ''}
 
     ${menuSection(ev)}
+    ${extrasCard(ev)}
     ${menu && !MEAL_ORDER.some(m => ev.mealPlan?.[m]?.menu) ? `<details class="card pad"><summary class="label" style="cursor:pointer">${tr(`${esc(menu.name)} menu · ${menu.items.length} items`, `${esc(menu.name)} मेनू · ${menu.items.length}`)}</summary>
       <ul class="notes-text" data-nl style="margin:var(--s2) 0 0;padding-left:1.2em">${menu.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul></details>` : ''}
 
@@ -2770,7 +2772,18 @@ function openQuote() {
   renderQuote(); openSheet('quote-modal');
 }
 const renderQuoteFit = () => { renderQuote(); requestAnimationFrame(() => fitSelects(q('quote-modal'))); };
-// What the client sees: no costs or margins; per-plate rates only if chosen
+/* 6.2.0: a quote item can be charged per piece (300 bags × ₹40) or as one amount. In the editor the ₹ box is the rate
+   when a quantity is given, else the amount; the amount is always worked out in whole paise (the same as client extras). */
+const itemQtyText = l => `${Number(l.qty)}${l.unit ? ' ' + l.unit : ''} × ${fmtCurrency(l.rate)}`;
+const hasQty = l => l.qty !== undefined && l.qty !== null && String(l.qty).trim() !== '' && Number(l.qty) > 0;
+// With a quantity the ₹ box is the rate (data-k="rate") and the amount is worked out; without one it is the amount (data-k="amt")
+function normItem(l, typed) {
+  if (l.kind !== 'item') return l;
+  if (typed === 'qty') { if (hasQty(l) && l.rate === undefined) l.rate = l.amt; if (!hasQty(l) && l.rate !== undefined) { l.amt = l.rate; delete l.rate; } }
+  if (hasQty(l)) l.amt = l.rate === '' || l.rate == null ? '' : extraAmountP({ charge: 'piece', qty: Number(l.qty), rate: Number(l.rate) }) / 100;
+  return l;
+}
+// What the client sees: no costs or margins; per-plate rates (and an item's quantity × rate) only if chosen
 function quoteText(ev, q) {
   const opt = quoteOptions({ quotes: [...(ev.quotes || []), q] }).length > 1 ? `Option ${quoteOption(q)}, ` : '';
   const t = quoteTotal(q), L = [`Quotation (${opt}version ${q.v}) – ${quoteEvent(ev, q).name}`, `${fmtDate(quoteEvent(ev, q).date)}${quoteEvent(ev, q).venue ? ' · ' + quoteEvent(ev, q).venue : ''}`, ''];
@@ -2780,7 +2793,7 @@ function quoteText(ev, q) {
     // With a menu annexure the dishes come from it alone (the approved event menu), never also from the library menu
     const dishes = l.kind === 'meal' && q.showItems && l.menu && !q.annex ? (quoteMenu(q, l.menu)?.items || []) : [];
     if (l.kind === 'meal') L.push(q.showRates !== false ? `${mealName}: ${l.guests} guests × ${fmtCurrency(l.rate)} = ${fmtCurrency(l.total)}` : `${mealName}: ${fmtCurrency(l.total)}`);
-    else if (l.kind === 'item') L.push(`${l.label}: ${fmtCurrency(l.amt)}`);
+    else if (l.kind === 'item') L.push(q.showRates !== false && l.qty ? `${l.label}: ${itemQtyText(l)} = ${fmtCurrency(l.amt)}` : `${l.label}: ${fmtCurrency(l.amt)}`);
     else L.push(`${l.label}: −${fmtCurrency(l.amt)}`);
     for (const d of dishes) L.push(`  • ${d}`);
   }
@@ -2812,22 +2825,30 @@ function renderQuote() {
           ? `<div class="field" style="margin:0"><select data-k="meal" aria-label="Meal">${mealOpts(l.meal)}</select></div>
              <div class="field" style="margin:0"><input type="number" data-k="guests" min="1" inputmode="numeric" placeholder="Guests" aria-label="Guests" value="${l.guests ?? ''}"></div>
              <div class="field" style="margin:0"><input type="number" data-k="rate" min="0" inputmode="decimal" placeholder="₹ / plate" aria-label="Rate per plate" value="${l.rate ?? ''}"></div>`
-          : `<div class="field" style="margin:0"><input type="text" data-k="label" maxlength="200" placeholder="${l.kind === 'discount' ? 'Reason, e.g. loyal client' : 'Item, e.g. Transport'}" aria-label="${l.kind === 'discount' ? 'Discount reason' : 'Item'}" value="${esc(l.label || '')}"></div>
-             <div class="field" style="margin:0;grid-column:span 2"><input type="number" data-k="amt" min="0" inputmode="decimal" placeholder="${l.kind === 'discount' ? '− ₹ amount' : '₹ amount'}" aria-label="Amount" value="${l.amt ?? ''}"></div>`}
+          : l.kind === 'item'
+          ? `<div class="field" style="margin:0"><input type="text" data-k="label" maxlength="200" placeholder="Item, e.g. Thamboolam" aria-label="Item" value="${esc(l.label || '')}"></div>
+             <div class="field" style="margin:0"><input type="number" data-k="qty" min="0" step="any" inputmode="decimal" placeholder="Qty" aria-label="Quantity (optional)" value="${l.qty ?? ''}"></div>
+             <div class="field" style="margin:0"><input type="number" data-k="${hasQty(l) ? 'rate' : 'amt'}" min="0" inputmode="decimal" placeholder="${hasQty(l) ? '₹ each' : '₹ amount'}" aria-label="${hasQty(l) ? 'Rate each' : 'Amount'}" value="${hasQty(l) ? l.rate ?? '' : l.amt ?? ''}"></div>`
+          : `<div class="field" style="margin:0"><input type="text" data-k="label" maxlength="200" placeholder="Reason, e.g. loyal client" aria-label="Discount reason" value="${esc(l.label || '')}"></div>
+             <div class="field" style="margin:0;grid-column:span 2"><input type="number" data-k="amt" min="0" inputmode="decimal" placeholder="− ₹ amount" aria-label="Amount" value="${l.amt ?? ''}"></div>`}
         <button type="button" class="icon-btn" data-ql-del="${i}" aria-label="Remove line">${icon('x', 16)}</button></div>`).join('')}</div>
       ${cur.gst ? `<div class="q-head q-gst-head" aria-hidden="true"><span>${tr('GST charged on ₹', 'जीएसटी रकमेवर ₹')}</span><span>${tr('Rate %', 'दर %')}</span><span style="text-align:right">${tr('GST', 'जीएसटी')}</span><span></span></div>
       <div class="q-line" id="quote-gst">
         <div class="field" style="margin:0"><input type="number" data-g="taxable" min="0" inputmode="decimal" placeholder="₹" aria-label="Amount GST is charged on" value="${cur.gst.taxable ?? ''}"></div>
         <div class="field" style="margin:0"><input type="number" data-g="rate" min="0" max="100" inputmode="decimal" placeholder="%" aria-label="GST rate %" value="${cur.gst.rate ?? ''}"></div>
         <div class="q-gst-amt" id="quote-gst-amt">${fmtCurrency(t.gst)}</div>
-        <button type="button" class="icon-btn" data-gst-del aria-label="Remove GST">${icon('x', 16)}</button></div>` : ''}
+        <button type="button" class="icon-btn" data-gst-del aria-label="Remove GST">${icon('x', 16)}</button></div>
+      <div class="chips-row q-gst-fill" style="flex-wrap:wrap;margin:var(--s1) 0 0;padding:0"><span class="meta">${tr('GST on:', 'जीएसटी:')}</span>
+        <button type="button" class="f-chip" data-gst-fill="meals">${tr('Meals only', 'फक्त जेवण')}</button>
+        ${cur.lines.some(l => l.kind === 'item') ? `<button type="button" class="f-chip" data-gst-fill="all">${tr('Meals + extras', 'जेवण + अतिरिक्त')}</button>` : ''}
+        <span class="meta">${tr('or type your amount', 'किंवा रक्कम लिहा')}</span></div>` : ''}
       <div class="tool-row${cur.gst ? ' three' : ''}" style="margin:var(--s2) 0 var(--s3)">
         <button type="button" class="btn-sm" data-ql-add="meal">+ ${tr('Meal', 'जेवण')}</button>
         <button type="button" class="btn-sm" data-ql-add="item">+ ${tr('Item', 'बाब')}</button>
         <button type="button" class="btn-sm" data-ql-add="discount">+ ${tr('Discount', 'सवलत')}</button>
         ${cur.gst ? '' : `<button type="button" class="btn-sm" data-gst-add>+ ${tr('GST', 'जीएसटी')}</button>`}
       </div>
-      <label class="check-row"><input type="checkbox" id="quote-rates"${cur.showRates !== false ? ' checked' : ''}><span>${tr('Show per-plate rates to the client', 'ग्राहकाला प्रति ताट दर दाखवा')}</span></label>
+      <label class="check-row"><input type="checkbox" id="quote-rates"${cur.showRates !== false ? ' checked' : ''}><span>${tr('Show rates to the client: per plate, and quantity × rate for items', 'ग्राहकाला दर दाखवा: प्रति ताट व नग × दर')}</span></label>
       ${cur.lines.some(l => l.kind === 'meal' && l.menu) ? `<label class="check-row"><input type="checkbox" id="quote-items"${cur.showItems ? ' checked' : ''}><span>${tr('List each menu\'s dishes for the client (not used when a menu annexure is added: it lists the event\'s own dishes)', 'मेनूचे पदार्थ दाखवा')}</span></label>` : ''}
       ${approvedMenus(ev).length || (m => m.shared.length || m.services.some(s => s.dishes.length))(menuSnapshot(ev)) ? `<div class="field"><label for="quote-annex">${tr('Menu annexure (pages after the quotation)', 'मेनू परिशिष्ट')}</label><select id="quote-annex">
         <option value="">No menu annexure</option>${[...approvedMenus(ev)].reverse().map(v => `<option value="${esc(v.id)}"${cur.annex === v.id ? ' selected' : ''}>Menu version ${v.n} · approved ${fmtDate(localDay(v.at))}</option>`).join('')}
@@ -2847,7 +2868,7 @@ function renderQuote() {
   const when = at => at ? fmtDate(localDay(at)) : '';
   q('quote-body').innerHTML = `
     <div class="list" style="padding:0">${t.lines.map(l => `<div class="row" style="min-height:44px"><div class="row-body"><div class="title-sm">${l.kind === 'meal' ? MEALS[l.meal] : esc(l.label)}</div>
-      ${l.kind === 'meal' ? `<div class="meta">${l.guests} × ${fmtCurrency(l.rate)}</div>` : ''}</div><div class="amt-sm">${l.kind === 'discount' ? '−' : ''}${fmtCurrency(Math.abs(l.total))}</div></div>`).join('')}</div>
+      ${l.kind === 'meal' ? `<div class="meta">${l.guests} × ${fmtCurrency(l.rate)}</div>` : l.kind === 'item' && l.qty ? `<div class="meta">${esc(itemQtyText(l))}</div>` : ''}</div><div class="amt-sm">${l.kind === 'discount' ? '−' : ''}${fmtCurrency(Math.abs(l.total))}</div></div>`).join('')}</div>
     <div style="margin-top:var(--s2)">${quoteTotalsHtml(cur)}</div>
     ${cur.annex ? `<div class="meta" style="margin-top:var(--s2)">${tr(`With menu annexure: ${esc((cur.snap?.annex || clientMenu(ev, cur.annex))?.label || '')}`, 'मेनू परिशिष्टासह')}</div>` : ''}
     <button type="button" class="btn btn-secondary" style="width:100%;margin-top:var(--s3)" data-action="quote-print">${icon('download', 18)}${tr('Print / Save as PDF', 'प्रिंट / PDF')}</button>
@@ -2883,7 +2904,10 @@ async function saveQuotes(mutate, extra = {}) {
   try { return await patchEvent(ev.id, { quotes: qs, ...(typeof extra === 'function' ? extra(qs, ev) : extra) }); }
   catch (e) { showToast(e.message || 'Could not save. Nothing was changed.', 'error'); return null; }
 }
-const cleanLines = lines => lines.map(l => l.kind === 'meal' ? { kind: 'meal', meal: l.meal, guests: Number(l.guests), rate: Number(l.rate), ...(l.menu ? { menu: l.menu } : {}) } : { kind: l.kind, label: String(l.label).trim(), amt: Number(l.amt) });
+const cleanLines = lines => lines.map(l => l.kind === 'meal' ? { kind: 'meal', meal: l.meal, guests: Number(l.guests), rate: Number(l.rate), ...(l.menu ? { menu: l.menu } : {}) }
+  : l.kind === 'item' && hasQty(l) ? (q2 => ({ kind: 'item', label: String(l.label).trim(), qty: q2, rate: toPaise(l.rate) / 100, ...(l.unit ? { unit: String(l.unit).slice(0, 20) } : {}),
+      amt: extraAmountP({ charge: 'piece', qty: q2, rate: toPaise(l.rate) / 100 }) / 100 }))(Math.round(Number(l.qty) * 100) / 100)
+  : { kind: l.kind, label: String(l.label).trim(), amt: Number(l.amt) });
 async function saveQuoteDraft() {
   readQuoteForm();
   const err = checkQuote(quoteDraft); if (err) { showToast(err + ' – तपासा', 'error'); return null; }
@@ -2959,7 +2983,21 @@ function renderMenus() {
         ${(m.slabs || []).length > 1 ? `<div class="meta trunc">${esc(slabText(m))}</div>` : ''}</div>
       <div class="row-end">${Math.max(0, ...(m.slabs || []).map(x => x.rate)) > 0 ? `<div class="amt-sm">${(m.slabs || []).length > 1 ? tr('from ', 'पासून ') : ''}${fmtCurrency(Math.min(...(m.slabs || [{ rate: 0 }]).map(x => x.rate)))}</div><div class="meta">${tr('per plate', 'प्रति ताट')}</div>` : `<div class="meta">${tr('No price', 'दर नाही')}</div>`}</div></div>`;
   q('menus-body').innerHTML = `<div class="card list">${shown.map(row).join('') || `<div class="list-empty">${tr('No menus', 'मेनू नाहीत')}</div>`}</div>
-    ${hidden.length ? `<div class="sec"><span class="sec-title">${tr('Hidden', 'लपवलेले')}</span></div><div class="card list">${hidden.map(row).join('')}</div>` : ''}`;
+    ${hidden.length ? `<div class="sec"><span class="sec-title">${tr('Hidden', 'लपवलेले')}</span></div><div class="card list">${hidden.map(row).join('')}</div>` : ''}
+    ${extrasLibraryHtml()}`;
+}
+/* 6.2.0: the usual client extras, worked out from the events themselves (so they are in every backup): what was charged
+   most recently for each, and how often. A few common ones are offered with no price assumed. They are added on an
+   event (Extras for the client), where the last rate fills in and can be changed. */
+function extrasLibraryHtml() {
+  const lib = usualExtras(D.events);
+  const how = l => l.charge === 'piece' ? (l.rate ? `${fmtCurrency(l.rate)} each${l.unit ? ` (${esc(l.unit)})` : ''}` : tr('Per piece', 'नगानुसार'))
+    : l.charge === 'fixed' ? (l.amt ? fmtCurrency(l.amt) : tr('Fixed · no usual rate yet', 'ठरलेली · दर नाही')) : tr('Included in the package', 'पॅकेजमध्ये');
+  return `<div class="sec" id="extras-lib-sec"><span class="sec-title">${tr('Usual extras', 'नेहमीचे अतिरिक्त')}</span></div>
+    <div class="card list" id="extras-lib">${lib.map(l => `<div class="row" style="min-height:52px"><div class="row-body"><div class="title-sm trunc" data-nl>${esc(l.name)}</div>
+      <div class="meta trunc">${l.used ? tr(`Used ${l.used} time${l.used > 1 ? 's' : ''} · last ${fmtDate(l.last)}`, `${l.used} वेळा`) : tr('Example', 'उदाहरण')}${l.work ? ` · ${esc(l.work)}` : ''}</div></div>
+      <div class="amt-sm" style="font-size:var(--fs-sm)">${how(l)}</div></div>`).join('')}</div>
+    <div class="meta" style="margin:var(--s2) var(--s1)">${tr('Add an extra on an event (Extras for the client); its last rate fills in there and can be changed.', 'कार्यक्रमात "ग्राहकासाठी अतिरिक्त" मधून जोडा.')}</div>`;
 }
 function openMenuEdit(id, { copyOf = null } = {}) {
   const src = copyOf ? menuById(copyOf) : id ? menuById(id) : null;
@@ -3725,7 +3763,7 @@ function quoteDocHtml(ev, qt, profile) {
     if (l.kind === 'meal') { const mn = l.menu && quoteMenu(qt, l.menu), dishes = qt.showItems && mn && !annex ? mn.items || [] : [];
       return line(`<b>${MEALS[l.meal]}</b>${mn ? ` – ${esc(mn.name)} menu` : ''}${dishes.length ? `<div class="pd-dishes">${dishes.map(esc).join(' · ')}</div>` : ''}${annex ? '<div class="pd-dishes">Dishes: see the menu annexure</div>' : ''}`,
         qt.showRates !== false ? `${l.guests} × ${fmtCurrency(l.rate)}` : '', fmtCurrency(l.total)); }
-    if (l.kind === 'item') return line(esc(l.label), '', fmtCurrency(l.amt));
+    if (l.kind === 'item') return line(esc(l.label), qt.showRates !== false && l.qty ? esc(itemQtyText(l)) : '', fmtCurrency(l.amt));
     return line(`${esc(l.label)} <span class="pd-muted">(discount)</span>`, '', `−${fmtCurrency(l.amt)}`);
   }).join('');
   const totals = t.gstP
@@ -4429,89 +4467,305 @@ async function copyClosure() {
   catch { showToast('Could not copy. Use Share instead. – कॉपी झाले नाही', 'error'); }
 }
 
-/* ── FUNCTION SHEET (spec §9.3): one light internal summary for the team; no money on it ── */
-function functionSheetText(ev, extra = ev.functionSheet || {}) {
-  const L = [], line = (label, v) => { if (v) L.push(`${label}: ${v}`); };
-  L.push(`FUNCTION SHEET – ${ev.name}`);
-  line('Date', fmtDate(ev.date));
-  line('Event', ev.typeOther || short(ev.type));
-  line('Venue', [ev.venue, ev.locality].filter(Boolean).join(', ') + (ev.venueType ? ` (${venueTypeLabel(ev).split(' – ')[0]})` : ''));
-  line('Client phone', ev.mobile);
-  L.push(`Timings: ${extra.timings || 'not set'}`);
-  const plan = ev.mealPlan || {}, meals = countKeys(ev).filter(k => k !== 'all');
-  L.push('', 'GUESTS');
-  if (meals.length) for (const m of meals) L.push(`- ${MEALS[m]}: ${plan[m]?.guests || ev.guests || '—'}`);
-  else L.push(`- ${ev.guests || '—'}`);
+/* ── CLIENT EXTRAS (event page, 6.2.0) ──
+   Owner, 29 Nov 2026: besides the meals the client is charged for counter setup, a bhatji package, nadaswaram,
+   thamboolam or single items. Each extra says how it is charged (per piece, fixed, or included in the package) and,
+   separately, what the team needs (4 artists, 2 hours · 7 PM). The bill follows meals + extras only while it is the
+   app's own figure: a bill typed by hand, an accepted quote or a reconciled event is never changed here. */
+const xtCharge = k => (EXTRA_CHARGES.find(c => c[0] === k) || EXTRA_CHARGES[1]);
+// The row's second line: how it is charged, what the team needs, when. Typed text is escaped; tr() labels are markup.
+function extraRowText(x) {
+  const how = x.charge === 'piece' ? esc(`${x.qty}${x.unit ? ' ' + x.unit : ''} × ${fmtCurrency(x.rate)}`) : x.charge === 'included' ? tr('Included in the package', 'पॅकेजमध्ये') : tr('Fixed', 'ठरलेली');
+  return [how, x.work ? esc(x.work) : '', x.meal ? esc(MEALS[x.meal]) : tr('Whole event', 'संपूर्ण कार्यक्रम'), x.time ? esc(fmtTime(x.time)) : ''].filter(Boolean).join(' · ');
+}
+function extrasCard(ev) {
+  const xs = Array.isArray(ev.extras) ? ev.extras : [];
+  if (ev.outsourced && !xs.length) return '';
+  const totalP = extrasTotalP(ev);
+  return `<div class="sec"><span class="sec-title">${tr('Extras for the client', 'ग्राहकासाठी अतिरिक्त')}</span>
+      <button type="button" class="btn-sm" data-action="extra-add">${icon('plus', 16)}${tr('Add extra', 'जोडा')}</button></div>
+    ${xs.length ? `<div class="card list" id="extras-list">${xs.map(x => `<div class="row" role="button" tabindex="0" data-action="extra-edit" data-id="${esc(x.id)}">
+        <div class="row-body"><div class="title-sm trunc" data-nl>${esc(x.name)}</div><div class="meta" data-nl>${extraRowText(x)}</div>${x.note ? `<div class="meta" data-nl>${esc(x.note)}</div>` : ''}</div>
+        <div class="amt-sm">${x.charge === 'included' ? `<span class="meta">${tr('Included', 'पॅकेजमध्ये')}</span>` : fmtCurrency(extraAmountP(x) / 100)}</div></div>`).join('')}
+      <div class="row" style="min-height:44px"><div class="row-body"><div class="title-sm">${tr('Extras total', 'एकूण अतिरिक्त')}</div></div><div class="amt-sm" data-extras-sum>${fmtCurrency(totalP / 100)}</div></div></div>`
+    : `<div class="card pad"><div class="meta">${tr('Counter setup, a bhatji package, nadaswaram, thamboolam… anything charged besides the meals. What you pay for them stays an ordinary expense.', 'जेवणाशिवाय आकारलेले: काउंटर सेटअप, भटजी, नादस्वरम, तांबूलम… त्यांचा खर्च नेहमीसारखा खर्चात.')}</div></div>`}`;
+}
+let xtState = null;
+function setXtCharge(k) {
+  q('xt-charge').querySelectorAll('[data-charge]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.charge === k)));
+  q('xt-piece').hidden = k !== 'piece'; q('xt-fixed').hidden = k !== 'fixed';
+  if (xtState) xtState.charge = k;
+  xtTotal();
+}
+function xtRead() {
+  const ch = xtState?.charge || 'fixed', num = id => qv(id).trim() === '' ? NaN : Number(qv(id));
+  return { name: qv('xt-name').trim(), charge: ch,
+    ...(ch === 'piece' ? { qty: num('xt-qty'), rate: num('xt-rate'), ...(qv('xt-unit').trim() ? { unit: qv('xt-unit').trim() } : {}) } : {}),
+    ...(ch === 'fixed' ? { amt: num('xt-amt') } : {}),
+    ...(qv('xt-work').trim() ? { work: qv('xt-work').trim() } : {}), ...(qv('xt-meal') ? { meal: qv('xt-meal') } : {}),
+    ...(qv('xt-time') ? { time: qv('xt-time') } : {}), ...(qv('xt-note').trim() ? { note: qv('xt-note').trim() } : {}) };
+}
+function xtTotal() {
+  const x = xtRead();
+  q('xt-total').textContent = x.charge === 'included' ? tr('Included in the package: no charge to the client; still on the function sheet', 'पॅकेजमध्ये: वेगळी आकारणी नाही')
+    : checkExtra({ ...x, name: x.name || 'x' }) ? '' : tr(`Amount ${fmtCurrency(extraAmountP(x) / 100)}`, `रक्कम ${fmtCurrency(extraAmountP(x) / 100)}`);
+}
+function xtFill(x) {
+  q('xt-name').value = x.name || ''; q('xt-qty').value = x.qty ?? ''; q('xt-unit').value = x.unit || ''; q('xt-rate').value = x.rate ?? '';
+  q('xt-amt').value = x.amt ?? ''; q('xt-work').value = x.work || ''; q('xt-time').value = x.time || ''; q('xt-note').value = x.note || '';
+  if ([...q('xt-meal').options].some(o => o.value === (x.meal || ''))) q('xt-meal').value = x.meal || '';
+  setXtCharge(x.charge || 'fixed');
+}
+function openExtra(id = '') {
+  const ev = D.events.find(e => e.id === curRef); if (!ev) return;
+  const x = id ? (ev.extras || []).find(e => e.id === id) : null; if (id && !x) return;
+  xtState = { id: x?.id || '', charge: x?.charge || 'fixed' };
+  q('xt-mtitle').textContent = x ? `${x.name} – अतिरिक्त` : 'Extra for the client – अतिरिक्त';
+  q('xt-meal').innerHTML = `<option value="">${tr('Whole event', 'संपूर्ण कार्यक्रम')}</option>` + MEAL_ORDER.filter(m => (ev.meals || []).includes(m) || x?.meal === m).map(m => `<option value="${m}">${MEALS[m]}</option>`).join('');
+  const lib = usualExtras(D.events);
+  q('xt-lib-f').hidden = !!x;
+  q('xt-lib').innerHTML = lib.slice(0, 12).map((l, i) => `<button type="button" class="f-chip" data-xt-lib="${i}">${esc(l.name)}</button>`).join('');
+  xtState.lib = lib;
+  xtFill(x || { charge: 'fixed' });
+  q('xt-hint').textContent = ''; q('btn-del-extra').hidden = !x; clearFieldErrors();
+  openSheet('xt-modal');
+}
+// A usual extra: its name, how it is charged and its last rate fill in; everything can be changed for this event
+function pickUsualExtra(i) {
+  const l = xtState?.lib?.[i]; if (!l) return;
+  xtFill({ name: l.name, charge: l.charge, unit: l.unit, rate: l.rate, amt: l.amt, work: l.work, meal: qv('xt-meal'), time: qv('xt-time'), qty: qv('xt-qty') || '' });
+  q('xt-lib').querySelectorAll('[data-xt-lib]').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.xtLib) === i)));
+  q('xt-hint').textContent = l.used ? tr(`Last charged ${l.charge === 'piece' ? `${fmtCurrency(l.rate)} each` : l.charge === 'fixed' ? fmtCurrency(l.amt) : 'as included'} (${fmtDate(l.last)}) · change it for this event if needed`, 'मागील दर भरला आहे; बदलता येतो')
+    : tr('No usual rate yet: enter this event\'s', 'दर लिहा');
+}
+// The bill after an extras change: the app's own figure follows meals + extras; anything else is left as the owner set it
+function billAfterExtras(ev, list) {
+  const before = billParts(ev), after = billParts({ ...ev, extras: list });
+  const accepted = (ev.quotes || []).some(qt => qt.status === 'accepted'), billP = toPaise(ev.billing || 0);
+  const ours = !accepted && !ev.recon && (!billSet(ev) || billP === before.totalP);
+  return { follow: ours && after.totalP !== billP && after.totalP > 0, after, billP, why: accepted ? 'accepted' : ev.recon ? 'reconciled' : !ours ? 'typed' : '' };
+}
+async function saveExtra() {
+  const ev = D.events.find(e => e.id === curRef); if (!ev || !xtState) return;
+  const x = xtRead(), err = checkExtra(x);
+  if (err) {
+    const field = /Quantity/.test(err) ? 'xt-qty' : /Rate/.test(err) ? 'xt-rate' : /Amount/.test(err) ? 'xt-amt' : /Time/.test(err) ? 'xt-time' : 'xt-name';
+    showFieldErrors({ [field]: err + ' – तपासा' }); return;
+  }
+  if (x.charge === 'piece') { x.qty = Math.round(x.qty * 100) / 100; x.rate = toPaise(x.rate) / 100; }
+  if (x.charge === 'fixed') x.amt = toPaise(x.amt) / 100;
+  const rec = { id: xtState.id || uid('XT'), ...x };
+  const list = xtState.id ? (ev.extras || []).map(e => e.id === xtState.id ? rec : e) : [...(ev.extras || []), rec];
+  await commitExtras(ev, list, xtState.id ? 'changed' : 'added', rec.name);
+}
+async function deleteExtra() {
+  const ev = D.events.find(e => e.id === curRef); if (!ev || !xtState?.id) return;
+  const x = (ev.extras || []).find(e => e.id === xtState.id); if (!x) return;
+  const ok = await askSheet({ title: `Remove ${x.name}? – काढायचे?`, message: 'It is taken off the client extras and the function sheet. Expenses you recorded for it stay.', actions: [{ label: 'Remove – काढा', value: true, style: 'btn-danger' }] });
+  if (!ok) return;
+  await commitExtras(ev, (ev.extras || []).filter(e => e.id !== x.id), 'removed', x.name);
+}
+async function commitExtras(ev, list, what, name) {
+  const b = billAfterExtras(ev, list), now = new Date().toISOString(), to = b.after.totalP / 100;
+  const patch = { extras: list, ...(b.follow ? { billing: to, billChanges: [...(ev.billChanges || []), { at: now, from: Number(ev.billing) || 0, to, reason: 'Client extras changed' }] } : {}) };
+  const btn = q('btn-save-extra'); btn.disabled = true;
+  try { await patchEvent(ev.id, list.length ? patch : { ...patch, extras: [] }); }
+  catch (e) { btn.disabled = false; showToast(e.message || 'Could not save. Nothing was changed.', 'error'); return; }
+  btn.disabled = false; closeModals(); xtState = null;
+  const off = !b.follow && b.after.totalP !== b.billP;
+  showToast(`${name} ${what}${b.follow ? ` · bill now ${fmtCurrency(to)} (meals + extras)` : off ? ` · bill unchanged at ${fmtCurrency(b.billP / 100)}${b.why === 'accepted' ? ' (from the accepted quote: make a new version to change it)' : b.why === 'reconciled' ? ' (event reconciled)' : ''}; meals + extras come to ${fmtCurrency(to)}` : ''} – जतन`, off ? 'error' : 'success');
+  refreshCurrent();
+}
+
+/* ── FUNCTION SHEET (spec §9.3; 6.2.0 views) ──
+   One light internal summary for the team; no money on it. 6.2.0 (owner, 29 Nov 2026): it is chosen for who reads it
+   (Everything, Kitchen, Vendors) and for all meals or one, then copied, sent on WhatsApp or sent as pictures.
+   - Kitchen: each meal's dishes by course, what is cooked at the venue, cooks and their dishes, client extras the team
+     handles (quantity, time, details; never a rate), staff, setup and timings. No vendor phone numbers.
+   - Vendors: each counter with its vendor, plates and where the order stands (not sent / WhatsApp opened / sent /
+     confirmed / delivered), bought items with quantities, other items, and each phone number once under Contacts.
+   - Everything: both, plus guests, counting, client phone and notes.
+   One model feeds the text and the picture, so both say the same. */
+const FS_WHO = [['all', 'Everything', 'सर्व'], ['kitchen', 'Kitchen', 'किचन'], ['vendors', 'Vendors', 'विक्रेते']];
+const fsStatus = o => o ? (ORDER_STATUS[o.status]?.en || o.status) : '';
+function fsModel(ev, extra = ev.functionSheet || {}, { who = 'all', meal = '' } = {}) {
+  const K = who !== 'vendors', V = who !== 'kitchen', A = who === 'all';
+  const contacts = new Map(), addContact = v => { if (v?.name) contacts.set(v.name, v.phone || ''); };
+  // The Vendors copy may be passed to suppliers: like vendor orders (5.6.2) it names the venue and date, never the client
+  const head = { title: V && !K ? [[ev.venue, ev.locality].filter(Boolean).join(', ') || 'Event', fmtDate(ev.date)].join(' · ') : ev.name, date: fmtDate(ev.date), type: ev.typeOther || short(ev.type),
+    venue: [ev.venue, ev.locality].filter(Boolean).join(', ') + (ev.venueType ? ` (${venueTypeLabel(ev).split(' – ')[0]})` : ''),
+    phone: A ? ev.mobile || '' : '', timings: extra.timings || '' };
+  const plan = ev.mealPlan || {}, countMeals = countKeys(ev).filter(k => k !== 'all');
+  const guests = A ? (countMeals.length ? countMeals.map(m => `${MEALS[m]} ${plan[m]?.guests || ev.guests || '—'}`) : [`${ev.guests || '—'}`]) : [];
   const cp = ev.countPolicy || {}, method = COUNT_METHODS.find(m => m.id === cp.method);
-  L.push('', 'COUNTING');
-  L.push(`- Method: ${method ? method.en : 'not set'}${countPolicyAgreed(cp) ? ' (agreed with client)' : ' – NOT AGREED WITH CLIENT YET'}`);
-  if (cp.counter) L.push(`- Who counts: ${cp.counter}`);
-  if (cp.rep) L.push(`- Client representative: ${cp.rep}${cp.repPhone ? ', ' + cp.repPhone : ''}`);
-  if (cp.rules) L.push(`- Rules: ${cp.rules}`);
-  /* 5.5.0 (owner's requirements): the menu meal by meal: time and guests, then what our kitchen cooks, what is cooked
-     at the venue, the specialist cooks given work by order, bought items and outsourced counters, each with its supplier
-     and status. Read from the event as it is; no money and no automatic labour cost. */
-  const groups = dishGroups(ev), menu = menuById(ev.menu), bought = buyRows(ev);
-  L.push('', 'MENU');
-  const crows = counterRows(ev), live = [...(ev.orders || [])].reverse().filter(x => x.status !== 'cancelled');
-  // One line per counter, with its own order (vendor, plates, status); an older order made for every meal is shown
-  // where a meal has no order of its own
-  const counterLines = (r, title) => {
-    const own = live.find(x => rowOf(ev, x, crows)?.key === r.key), o = own || live.find(x => !x.svc && x.head === r.head);
-    const ven = D.vendors.find(v => v.id === o?.venId);
-    L.push(`- ${title}: ${r.names.join(', ')}`);
-    L.push(`  ${ven ? `${ven.name}${ven.phone ? ' (' + ven.phone + ')' : ''}` : 'No vendor order yet'}${o ? ` · ${o.plates ? o.plates + ' plates · ' : ''}${ORDER_STATUS[o.status]?.en || o.status}${own ? '' : ' (older order, all meals)'}` : ''}`);
-  };
-  // Bought items: ready-made, or bought and finished in our kitchen, with their purchase
-  const buyLines = r => { const pu = buyOf(ev, r.key), sv = pu && D.vendors.find(v => v.id === pu.venId);
-    L.push(`- ${SRC_NAME[r.src]}: ${r.name}`);
-    L.push(`  ${pu ? `${sv?.name || 'Supplier'}${sv?.phone ? ' (' + sv.phone + ')' : ''} · ${qtyText(pu)} · ${ORDER_STATUS[pu.status]?.en || pu.status}` : 'No purchase order yet'}`); };
+  const counting = A ? [`Method: ${method ? method.en : 'not set'}${countPolicyAgreed(cp) ? ' (agreed with client)' : ' – NOT AGREED WITH CLIENT YET'}`,
+    ...(cp.counter ? [`Who counts: ${cp.counter}`] : []), ...(cp.rep ? [`Client representative: ${cp.rep}${cp.repPhone ? ', ' + cp.repPhone : ''}`] : []), ...(cp.rules ? [`Rules: ${cp.rules}`] : [])] : [];
+  const crows = counterRows(ev), live = [...(ev.orders || [])].reverse().filter(x => x.status !== 'cancelled'), bought = buyRows(ev);
   const cooks = (ev.labour?.rows || []).map(labRow).filter(isJob);
-  const cookLines = rs => { for (const r of rs) L.push(`- ${short(r.role)}${r.venId ? ` (${venName(r.venId)})` : ''}: ${jobWork(r) || 'work not set'}${heads(r) ? ` · ${heads(r)} ${heads(r) === 1 ? 'person' : 'people'}` : ''}${r.time ? ` · ${fmtTime(r.time)}` : ''} · ${JOB_STAGES[jobStage(r)][0]}`); };
-  if (ev.outsourced && groups.size) for (const r of crows) counterLines(r, 'Whole event');
-  else if (groups.size || bought.length) {
+  const xs = Array.isArray(ev.extras) ? ev.extras : [];
+  const extraItem = x => ({ t: 'extra', name: x.name, detail: [x.charge === 'piece' ? `${x.qty}${x.unit ? ' ' + x.unit : ''}` : '', x.work, x.time ? fmtTime(x.time) : '', x.note, x.charge === 'included' ? 'included' : ''].filter(Boolean).join(' · ') });
+  const counterItem = (r, title) => { const own = live.find(x => rowOf(ev, x, crows)?.key === r.key), o = own || live.find(x => !x.svc && x.head === r.head), ven = D.vendors.find(v => v.id === o?.venId);
+    addContact(ven); return { t: 'counter', name: title, dishes: r.names, ven: ven?.name || '', plates: o?.plates || 0, status: fsStatus(o), older: !!(o && !own) }; };
+  const buyItem = r => { const pu = buyOf(ev, r.key), sv = pu && D.vendors.find(v => v.id === pu.venId); addContact(sv);
+    return { t: 'buy', kind: SRC_NAME[r.src], name: r.name, ven: pu ? sv?.name || 'Supplier' : '', qty: pu ? qtyText(pu) : '', status: fsStatus(pu) }; };
+  const cookItem = r => ({ t: 'cook', name: `${short(r.role)}${r.venId ? ` (${venName(r.venId)})` : ''}`, detail: [jobWork(r) || 'work not set', heads(r) ? `${heads(r)} ${heads(r) === 1 ? 'person' : 'people'}` : '', r.time ? fmtTime(r.time) : '', JOB_STAGES[jobStage(r)][0]].filter(Boolean).join(' · ') });
+  const sections = [];
+  const groups = dishGroups(ev), menu = menuById(ev.menu);
+  if (ev.outsourced && groups.size) { if (V) sections.push({ title: 'WHOLE EVENT', items: crows.map(r => counterItem(r, 'Whole event')) }); }
+  else if (groups.size || bought.length || xs.length) {
     const all = eventServices(ev).services, multi = all.length > 1;
     for (const sv of all) {
+      if (meal && sv.meal !== meal) continue;
       const own = sv.dishes.filter(d => !d.preview && !(d.shared && multi));
       const ours = d => (!d.head || d.part) && d.src !== 'buy';   // a part-bought dish is also partly ours
-      const kit = own.filter(d => ours(d) && d.src !== 'finish' && d.at !== 'venue').map(d => d.name + (d.part ? ' (part)' : '')), atVenue = own.filter(d => ours(d) && !d.src && d.at === 'venue').map(d => d.name);
-      const cr = crows.filter(r => (r.svc?.id || '') === sv.id ), br = bought.filter(r => r.svc === sv.id || (!r.svc && !multi));
+      const kit = own.filter(d => ours(d) && d.src !== 'finish' && d.at !== 'venue'), atVenue = own.filter(d => ours(d) && !d.src && d.at === 'venue').map(d => d.name);
+      const cr = crows.filter(r => (r.svc?.id || '') === sv.id), br = bought.filter(r => r.svc === sv.id || (!r.svc && !multi));
       const ck = sv.meal ? cooks.filter(r => r.meal === sv.meal && (r.svc ? r.svc === sv.id : sv.main)) : [];
-      if (!kit.length && !atVenue.length && !cr.length && !br.length && !ck.length) continue;
-      if (sv.meal && (multi || sv.time)) L.push('', [`${svcLabel(ev, sv, all).toUpperCase()}`, sv.time ? fmtTime(sv.time) : '', `${sv.guests || ev.guests || '—'} guests`].filter(Boolean).join(' · '));
-      if (kit.length) L.push(`- Our kitchen: ${kit.join(', ')}`);
-      if (atVenue.length) L.push(`- Cooked at the venue: ${atVenue.join(', ')}`);
-      cookLines(ck);
-      for (const r of br) buyLines(r);
-      for (const r of cr) counterLines(r, short(r.head));
+      const ex = xs.filter(x => sv.meal && x.meal === sv.meal && sv.main);
+      const items = [];
+      if (K) {
+        if (kit.length) {
+          const per = new Map(); for (const d of kit) { const k = d.cat || ''; if (!per.has(k)) per.set(k, []); per.get(k).push(d.name + (d.part ? ' (part)' : '')); }
+          const order = [...DISH_CATS.map(([k]) => k).filter(k => per.has(k)), ...[...per.keys()].filter(k => k && !CAT_NAME[k]), ...(per.has('') ? [''] : [])];
+          items.push({ t: 'kitchen', count: kit.length, courses: order.map(k => [k ? CAT_NAME[k] || k : '', per.get(k)]) });
+        }
+        if (atVenue.length) items.push({ t: 'venue', dishes: atVenue });
+        for (const r of ck) items.push(cookItem(r));
+        for (const x of ex) items.push(extraItem(x));
+      }
+      if (V) { for (const r of br) items.push(buyItem(r)); for (const r of cr) items.push(counterItem(r, short(r.head))); }
+      if (!items.length) continue;
+      sections.push({ title: sv.meal ? [svcLabel(ev, sv, all).toUpperCase(), sv.time ? fmtTime(sv.time) : '', `${sv.guests || ev.guests || '—'} guests`].filter(Boolean).join(' · ') : 'MENU', items });
     }
-    // Dishes served at every meal, and cooks given work for the whole event
+    // Dishes served at every meal, cooks for the whole event, extras for the whole event, other items bought
     const shared = multi ? (all[0]?.dishes || []).filter(d => d.shared && !d.preview) : [];
-    const sk = shared.filter(d => !d.head && !d.src).map(d => d.name), sb = multi ? bought.filter(r => !r.svc) : [], wk = cooks.filter(r => !r.meal || !all.some(x => x.meal === r.meal));
-    if (sk.length || sb.length) { L.push('', 'EVERY MEAL'); if (sk.length) L.push(`- Our kitchen: ${sk.join(', ')}`); for (const r of sb) buyLines(r); }
-    if (wk.length) { L.push('', 'COOKS FOR THE WHOLE EVENT'); cookLines(wk); }
-    // 5.5.1: other items ordered with a supplier order (e.g. oil), which are not dishes on the menu
-    const extras = (ev.purchases || []).filter(x => x.extra && x.status !== 'cancelled');
-    if (extras.length) { L.push('', 'OTHER ITEMS'); for (const x of extras) { const sv = D.vendors.find(v => v.id === x.venId);
-      L.push(`- ${x.item}: ${qtyText(x)}`, `  ${sv?.name || 'Supplier'}${sv?.phone ? ' (' + sv.phone + ')' : ''} · ${ORDER_STATUS[x.status]?.en || x.status}`); } }
-  } else if (menu) L.push(`- ${menu.name}: ${menu.items.join(', ')}`);
-  else L.push('- Not entered');
-  const staff = (ev.labour?.rows || []).map(labRow).filter(r => !isExtra(r) && heads(r));
-  if (staff.length) { L.push('', 'STAFF'); for (const r of staff) L.push(`- ${short(r.role)}: ${heads(r)}`); }
-  const logi = ev.logistics || {}, setup = LOGISTICS.filter(x => logi[x.id] && logi[x.id] !== 'unknown').map(x => `${x.en}: ${(x.opts.find(o => o[0] === logi[x.id]) || [, logi[x.id]])[1]}`);
-  if (setup.length || extra.setup) { L.push('', 'SETUP'); for (const s of setup) L.push(`- ${s}`); if (extra.setup) L.push(`- ${extra.setup}`); }
-  if (ev.notes) L.push('', 'NOTES', ev.notes);
+    const sk = shared.filter(d => !d.head && !d.src).map(d => d.name), sb = multi ? bought.filter(r => !r.svc) : [];
+    const every = [...(K && sk.length ? [{ t: 'venue', label: 'Our kitchen', dishes: sk }] : []), ...(V ? sb.map(buyItem) : [])];
+    if (every.length) sections.push({ title: 'EVERY MEAL', items: every });
+    const wk = cooks.filter(r => !r.meal || !all.some(x => x.meal === r.meal));
+    if (K && wk.length && !meal) sections.push({ title: 'COOKS FOR THE WHOLE EVENT', items: wk.map(cookItem) });
+    const wx = xs.filter(x => !x.meal || !all.some(s => s.meal === x.meal));
+    if (K && wx.length && !meal) sections.push({ title: 'EXTRAS FOR THE WHOLE EVENT', items: wx.map(extraItem) });
+    const others = (ev.purchases || []).filter(x => x.extra && x.status !== 'cancelled');
+    if (V && others.length && !meal) sections.push({ title: 'OTHER ITEMS', items: others.map(x => { const sv = D.vendors.find(v => v.id === x.venId); addContact(sv);
+      return { t: 'buy', kind: '', name: x.item, ven: sv?.name || 'Supplier', qty: qtyText(x), status: fsStatus(x) }; }) });
+  } else if (menu && K) sections.push({ title: 'MENU', items: [{ t: 'venue', label: menu.name, dishes: menu.items }] });
+  const staff = K ? (ev.labour?.rows || []).map(labRow).filter(r => !isExtra(r) && heads(r)).map(r => `${short(r.role)} ${heads(r)}`) : [];
+  const logi = ev.logistics || {}, setup = K ? [...LOGISTICS.filter(x => logi[x.id] && logi[x.id] !== 'unknown').map(x => `${x.en}: ${(x.opts.find(o => o[0] === logi[x.id]) || [, logi[x.id]])[1]}`), ...(extra.setup ? [extra.setup] : [])] : [];
+  return { who, meal, head, guests, counting, sections, empty: !sections.length && !(groups.size || bought.length), staff, setup, notes: A ? ev.notes || '' : '', contacts: V ? [...contacts] : [] };
+}
+// The model as WhatsApp text: *bold* headings, one line per counter or item, each phone once at the end
+function fsText(m) {
+  const L = [`*FUNCTION SHEET · ${m.head.title}*`, [m.head.date, m.head.venue].filter(Boolean).join(' · ')];
+  if (m.head.type) L.push(`Event: ${m.head.type}`);
+  if (m.head.phone) L.push(`Client phone: ${m.head.phone}`);
+  L.push(`⏰ Timings: ${m.head.timings || 'not set'}`);
+  if (m.who !== 'all') L.push(`(${m.who === 'kitchen' ? 'Kitchen' : 'Vendors'} copy${m.meal ? ` · ${MEALS[m.meal]} only` : ''})`);
+  else if (m.meal) L.push(`(${MEALS[m.meal]} only)`);
+  if (m.guests.length) L.push('', `*GUESTS* ${m.guests.join(' · ')}`);
+  if (m.counting.length) L.push('', '*COUNTING*', ...m.counting.map(c => `- ${c}`));
+  for (const s of m.sections) {
+    L.push('', `*${s.title}*`);
+    for (const it of s.items) {
+      if (it.t === 'kitchen') {
+        if (it.count <= 8 || it.courses.length === 1) L.push(`🍳 Our kitchen: ${it.courses.flatMap(c => c[1]).join(', ')}`);
+        else { L.push(`🍳 Our kitchen (${it.count})`); for (const [c, ds] of it.courses) L.push(`   ${c || 'Other'}: ${ds.join(', ')}`); }
+      } else if (it.t === 'venue') L.push(`${it.label ? `🍳 ${it.label}` : '🔥 Cooked at the venue'}: ${it.dishes.join(', ')}`);
+      else if (it.t === 'cook') L.push(`👨‍🍳 ${it.name}: ${it.detail}`);
+      else if (it.t === 'extra') L.push(`🎁 ${it.name}${it.detail ? ` · ${it.detail}` : ''}`);
+      else if (it.t === 'counter') L.push(`🧑‍🍳 ${it.name}: ${it.dishes.join(', ')} — ${it.ven ? `${it.ven}${it.plates ? ` · ${it.plates} plates` : ''} · ${it.status}${it.older ? ' (older order, all meals)' : ''}` : '⚠ not ordered'}`);
+      else if (it.t === 'buy') L.push(`🛒 ${it.kind ? `${it.kind}: ` : ''}${it.name} — ${it.ven ? `${it.ven} · ${it.qty} · ${it.status}` : '⚠ not ordered'}`);
+    }
+  }
+  if (m.empty) L.push('', '*MENU*', '- Not entered');
+  if (m.staff.length) L.push('', `*STAFF* ${m.staff.join(' · ')}`);
+  if (m.setup.length) L.push('', '*SETUP*', ...m.setup.map(x => `- ${x}`));
+  if (m.notes) L.push('', '*NOTES*', m.notes);
+  if (m.contacts.length) L.push('', '*CONTACTS*', ...m.contacts.map(([n, p]) => `${n}${p ? ' ' + p : ''}`));
   return L.join('\n');
 }
+/* The model as pictures (made on the phone, no internet): a table per meal, Dish | Who · quantity, like the owner's
+   paper sheet. A long sheet is split into numbered pictures (1 of 3…) so nothing is shrunk too small to read. */
+async function fsPictures(m) {
+  const W = 1080, PAD = 40, MAXH = 1900, F = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+  const c = document.createElement('canvas'), x = c.getContext('2d');
+  const wrap = (text, font, width) => { x.font = font; const out = []; for (const para of String(text).split('\n')) { let line = '';
+    for (const w of para.split(' ')) { const t = line ? line + ' ' + w : w; if (x.measureText(t).width > width && line) { out.push(line); line = w; } else line = t; } out.push(line); } return out; };
+  // Rows: [kind, left, right]; kinds set the look (band = meal heading)
+  const rows = [];
+  for (const s of m.sections) {
+    rows.push(['band', s.title, '']);
+    for (const it of s.items) {
+      if (it.t === 'kitchen') for (const [cname, ds] of it.courses) rows.push(['row', `${cname ? cname + ': ' : ''}${ds.join(', ')}`, 'Kitchen']);
+      else if (it.t === 'venue') rows.push(['row', `${it.label || 'Cooked at the venue'}: ${it.dishes.join(', ')}`, it.label ? 'Kitchen' : 'At the venue']);
+      else if (it.t === 'cook') rows.push(['row', it.name, it.detail]);
+      else if (it.t === 'extra') rows.push(['extra', `Extra: ${it.name}`, it.detail]);
+      else if (it.t === 'counter') rows.push([it.ven ? 'row' : 'warn', `${it.name}: ${it.dishes.join(', ')}`, it.ven ? `${it.ven}${it.plates ? `\n${it.plates} plates` : ''}\n${it.status}` : '⚠ not ordered']);
+      else if (it.t === 'buy') rows.push([it.ven ? 'row' : 'warn', `${it.kind ? it.kind + ': ' : ''}${it.name}`, it.ven ? `${it.ven}\n${it.qty} · ${it.status}` : '⚠ not ordered']);
+    }
+  }
+  const foot = [...(m.staff.length ? [`Staff: ${m.staff.join(' · ')}`] : []), ...(m.setup.length ? [`Setup: ${m.setup.join(' · ')}`] : []), ...(m.contacts.length ? [`Contacts: ${m.contacts.map(([n, p]) => `${n}${p ? ' ' + p : ''}`).join(' · ')}`] : [])];
+  const LW = 640, RW = W - PAD * 2 - LW - 24, BODY = `30px ${F}`, BOLD = `600 30px ${F}`, SMALL = `26px ${F}`;
+  const measured = rows.map(([k, l, r]) => { const ll = wrap(l, k === 'band' ? BOLD : BODY, k === 'band' ? W - PAD * 2 : LW), rl = k === 'band' ? [] : wrap(r, SMALL, RW);
+    return { k, ll, rl, h: Math.max(ll.length * 40, rl.length * 36) + 24 }; });
+  const footLines = foot.flatMap(f => wrap(f, SMALL, W - PAD * 2));
+  const headH = 210, footH = footLines.length ? footLines.length * 36 + 40 : 0;
+  // Pages: rows until the page is full; the heading repeats on each page with "page n of N"
+  // A meal carried onto the next picture repeats its heading there ("… continued")
+  const pages = []; let cur = [], h = headH, band = null;
+  for (const r of measured) {
+    if (cur.length && h + r.h > MAXH - 60) { pages.push(cur); cur = []; h = headH;
+      if (band && r.k !== 'band') { const cont = { k: 'band', ll: [`${band.ll[0]} (continued)`], rl: [], h: 64 }; cur.push(cont); h += cont.h; } }
+    if (r.k === 'band') band = r;
+    cur.push(r); h += r.h;
+  }
+  if (cur.length || !pages.length) pages.push(cur);
+  const blobs = [];
+  for (let i = 0; i < pages.length; i++) {
+    const last = i === pages.length - 1, H = headH + pages[i].reduce((s, r) => s + r.h, 0) + (last ? footH : 0) + 30;
+    c.width = W; c.height = H; x.textBaseline = 'top';
+    x.fillStyle = '#ffffff'; x.fillRect(0, 0, W, H);
+    x.fillStyle = '#123d3a'; x.fillRect(0, 0, W, 130);
+    x.fillStyle = '#ffffff'; x.font = `700 36px ${F}`; x.fillText(`FUNCTION SHEET${pages.length > 1 ? `  ·  ${i + 1} of ${pages.length}` : ''}`, PAD, 22);
+    x.font = `30px ${F}`; x.fillText(wrap(m.head.title, `30px ${F}`, W - PAD * 2)[0], PAD, 74);
+    x.fillStyle = '#13302d'; x.font = `26px ${F}`;
+    x.fillText(wrap([m.head.date, m.head.venue].filter(Boolean).join(' · '), `26px ${F}`, W - PAD * 2)[0], PAD, 142);
+    x.fillText(wrap(`Timings: ${m.head.timings || 'not set'}${m.who !== 'all' ? ` · ${m.who === 'kitchen' ? 'Kitchen' : 'Vendors'} copy` : ''}`, `26px ${F}`, W - PAD * 2)[0], PAD, 176);
+    let y = headH;
+    for (const r of pages[i]) {
+      if (r.k === 'band') { x.fillStyle = '#f2efe8'; x.fillRect(0, y, W, r.h); x.fillStyle = '#13302d'; x.font = BOLD; r.ll.forEach((t, j) => x.fillText(t, PAD, y + 12 + j * 40)); }
+      else {
+        if (r.k === 'extra') { x.fillStyle = '#fbf6ea'; x.fillRect(0, y, W, r.h); }
+        x.fillStyle = '#13302d'; x.font = BODY; r.ll.forEach((t, j) => x.fillText(t, PAD, y + 12 + j * 40));
+        x.fillStyle = r.k === 'warn' ? '#b45309' : '#3f4f4c'; x.font = r.k === 'warn' ? `600 26px ${F}` : SMALL; r.rl.forEach((t, j) => x.fillText(t, PAD + LW + 24, y + 14 + j * 36));
+        x.fillStyle = '#e5e0d6'; x.fillRect(PAD + LW + 10, y + 8, 2, r.h - 16);
+      }
+      x.fillStyle = '#e5e0d6'; x.fillRect(0, y + r.h - 2, W, 2); y += r.h;
+    }
+    if (last && footLines.length) { x.fillStyle = '#13302d'; x.font = SMALL; footLines.forEach((t, j) => x.fillText(t, PAD, y + 20 + j * 36)); }
+    blobs.push(await new Promise(res => c.toBlob(res, 'image/png')));
+  }
+  return blobs;
+}
+let fsView = { who: 'all', meal: '' };
 function openFunctionSheet() {
   const ev = D.events.find(e => e.id === curRef); if (!ev) return;
   q('fs-timings').value = ev.functionSheet?.timings || ''; q('fs-setup').value = ev.functionSheet?.setup || '';
+  const meals = eventServices(ev).services.map(s => s.meal).filter((m, i, a) => m && a.indexOf(m) === i);
+  if (fsView.meal && !meals.includes(fsView.meal)) fsView.meal = '';
+  q('fs-who').innerHTML = FS_WHO.map(([k, en, mr]) => `<button type="button" data-fs-who="${k}" aria-pressed="${fsView.who === k}">${tr(en, mr)}</button>`).join('');
+  q('fs-meals').innerHTML = meals.length > 1 ? `<button type="button" class="f-chip" data-fs-meal="" aria-pressed="${!fsView.meal}">${tr('All meals', 'सर्व')}</button>`
+    + meals.map(m => `<button type="button" class="f-chip" data-fs-meal="${m}" aria-pressed="${fsView.meal === m}">${MEALS[m]}</button>`).join('') : '';
+  q('fs-meals-f').hidden = meals.length < 2;
   renderFunctionSheet(); openSheet('fs-modal');
 }
 const fsDraft = () => { const t = qv('fs-timings'), s = qv('fs-setup'); return { ...(t ? { timings: t } : {}), ...(s ? { setup: s } : {}) }; };
+const functionSheetText = (ev, extra = ev.functionSheet || {}, view = { who: 'all', meal: '' }) => fsText(fsModel(ev, extra, view));
 function renderFunctionSheet() {
   const ev = D.events.find(e => e.id === curRef); if (!ev) return;
-  q('fs-text').textContent = functionSheetText(ev, fsDraft());
+  q('fs-who').querySelectorAll('[data-fs-who]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.fsWho === fsView.who)));
+  q('fs-meals').querySelectorAll('[data-fs-meal]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.fsMeal === fsView.meal)));
+  q('fs-text').textContent = functionSheetText(ev, fsDraft(), fsView);
 }
 async function saveFunctionSheet(quiet) {
   const ev = D.events.find(e => e.id === curRef); if (!ev) return;
@@ -4523,14 +4777,30 @@ async function saveFunctionSheet(quiet) {
 }
 function shareFunctionSheet() {
   const ev = D.events.find(e => e.id === curRef); if (!ev) return;
-  const text = functionSheetText(ev, fsDraft());
+  const text = functionSheetText(ev, fsDraft(), fsView);
   if (navigator.share) navigator.share({ title: `Function sheet – ${ev.name}`, text }).catch(() => {});   // inside the tap
   else window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
   saveFunctionSheet(true);
 }
+// Pictures: shared as image files where the phone allows it, else saved one by one; made offline on the phone
+async function pictureFunctionSheet() {
+  const ev = D.events.find(e => e.id === curRef); if (!ev) return;
+  const btn = q('fs-modal').querySelector('[data-action="fs-picture"]'); if (btn) btn.disabled = true;
+  try {
+    const blobs = await fsPictures(fsModel(ev, fsDraft(), fsView));
+    const base = `function-sheet-${String(fsView.who === 'vendors' ? `${ev.venue || 'event'} ${ev.date || ''}` : ev.name).replace(/[^\w]+/g, '-').slice(0, 40)}${fsView.meal ? '-' + fsView.meal : ''}`;
+    const files = blobs.map((b, i) => new File([b], `${base}${blobs.length > 1 ? `-${i + 1}-of-${blobs.length}` : ''}.png`, { type: 'image/png' }));
+    window.__fsPictures = files.map(f => ({ name: f.name, size: f.size }));   // what was made (tests)
+    if (navigator.canShare?.({ files })) await navigator.share({ files, title: `Function sheet – ${ev.name}` }).catch(() => {});
+    else for (const f of files) { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+    showToast(files.length > 1 ? `${files.length} pictures made (numbered) – चित्रे तयार` : 'Picture made – चित्र तयार');
+    saveFunctionSheet(true);
+  } catch (e) { showToast('Could not make the picture. Use Copy or WhatsApp instead. – चित्र झाले नाही', 'error'); }
+  finally { if (btn) btn.disabled = false; }
+}
 async function copyFunctionSheet() {
   const ev = D.events.find(e => e.id === curRef); if (!ev) return;
-  try { await navigator.clipboard.writeText(functionSheetText(ev, fsDraft())); showToast('Copied – कॉपी केले'); }
+  try { await navigator.clipboard.writeText(functionSheetText(ev, fsDraft(), fsView)); showToast('Copied – कॉपी केले'); }
   catch { showToast('Could not copy. Use Share instead. – कॉपी झाले नाही', 'error'); }
   saveFunctionSheet(true);
 }
@@ -5290,7 +5560,8 @@ addEventListener('resize', () => { cancelAnimationFrame(fitQueued); fitQueued = 
 function quoteInput(e) {
   if (!quoteDraft) return;
   if (e.target.dataset.g) { quoteDraft.gst[e.target.dataset.g] = e.target.value; quoteDraft.gst.auto = false; }
-  else { const row = e.target.closest?.('[data-ql]'); if (!row) return; quoteDraft.lines[Number(row.dataset.ql)][e.target.dataset.k] = e.target.value;
+  else { const row = e.target.closest?.('[data-ql]'); if (!row) return; const ln = quoteDraft.lines[Number(row.dataset.ql)]; ln[e.target.dataset.k] = e.target.value; normItem(ln, e.target.dataset.k);
+    if (e.target.dataset.k === 'qty') { const pr = row.querySelector('[data-k="rate"], [data-k="amt"]'); if (pr) { pr.dataset.k = hasQty(ln) ? 'rate' : 'amt'; pr.placeholder = hasQty(ln) ? '₹ each' : '₹ amount'; pr.setAttribute('aria-label', hasQty(ln) ? 'Rate each' : 'Amount'); } }
     // GST follows the subtotal until its amount is typed by hand
     if (quoteDraft.gst?.auto !== false && quoteDraft.gst) quoteDraft.gst.taxable = quoteTotal({ lines: quoteDraft.lines.map(l => ({ ...l, guests: Number(l.guests) || 0 })) }).total; }
   const t = quoteTotal({ lines: quoteDraft.lines.map(l => ({ ...l, guests: Number(l.guests) || 0 })) });
@@ -5307,6 +5578,10 @@ document.addEventListener('click', e => {
   if (v) { readQuoteForm(); quoteView = Number(v.dataset.qv); renderQuoteFit(); }
   else if (add && quoteDraft) { readQuoteForm(); const k = add.dataset.qlAdd;
     quoteDraft.lines.push(k === 'meal' ? { kind: 'meal', meal: Object.keys(MEALS).find(m => !quoteDraft.lines.some(l => l.meal === m)) || 'dinner', guests: '', rate: '' } : { kind: k, label: '', amt: '' }); renderQuoteFit(); }
+  // 6.2.0: GST shortcuts fill the taxable amount; the owner still checks it and the rate before saving
+  else if (e.target.closest('[data-gst-fill]') && quoteDraft?.gst) { readQuoteForm(); const w = e.target.closest('[data-gst-fill]').dataset.gstFill;
+    const ls = quoteDraft.lines.map(l => ({ ...l, guests: Number(l.guests) || 0 }));
+    quoteDraft.gst.taxable = quoteTotal({ lines: w === 'meals' ? ls.filter(l => l.kind === 'meal') : ls.filter(l => l.kind !== 'discount') }).total; quoteDraft.gst.auto = false; renderQuoteFit(); }
   else if (del && quoteDraft) { readQuoteForm(); quoteDraft.lines.splice(Number(del.dataset.qlDel), 1); renderQuoteFit(); }
 });
 // Count method: editing an agreed term un-ticks "client agreed" – the client must agree to the changed terms again
@@ -5637,11 +5912,17 @@ function mealTable(t) {
       <span class="mt-calc">${l.guests} × ${fmtCurrency(l.rate)}</span><span class="mt-amt">${fmtCurrency(l.total)}</span></div>`).join('')}
     ${t.lines.length > 1 ? `<div class="mt-row mt-total"><span class="mt-meal">${tr('Meals total', 'एकूण')}</span><span class="mt-calc"></span><span class="mt-amt">${fmtCurrency(t.total)}</span></div>` : ''}</div>`;
 }
+// The bill next to what it is made of: each priced meal, then the client extras (6.2.0); a bill that differs is pointed out
 function mealPlanLine(ev) {
-  const t = mealPlanTotal(ev.mealPlan || {}); if (!t.lines.length) return '';
-  const diff = Math.round(Number(ev.billing) * 100) - t.totalPaise;
-  return `<div id="meal-plan" data-nl style="margin-top:var(--s3)">${mealTable(t)}
-    ${diff ? `<div class="meta due" style="margin-top:6px">${tr(`Bill is ${fmtCurrency(Math.abs(diff) / 100)} ${diff > 0 ? 'more' : 'less'} than the meal prices (extras or a discount?)`, `बिल जेवणाच्या दरांपेक्षा ${fmtCurrency(Math.abs(diff) / 100)} ${diff > 0 ? 'जास्त' : 'कमी'}`)}</div>` : ''}</div>`;
+  const t = mealPlanTotal(ev.mealPlan || {}), parts = billParts(ev), xs = (ev.extras || []).filter(x => x.charge !== 'included');
+  if (!t.lines.length && !xs.length) return '';
+  const diff = toPaise(ev.billing) - parts.totalP;
+  const extrasRow = xs.length ? `<div class="mt-row" data-extras-total><span class="mt-meal">${tr(`Extras (${xs.length})`, `अतिरिक्त (${xs.length})`)}</span><span class="mt-calc"></span><span class="mt-amt">${fmtCurrency(parts.extrasP / 100)}</span></div>`
+    + (t.lines.length ? `<div class="mt-row mt-total"><span class="mt-meal">${tr('Meals + extras', 'जेवण + अतिरिक्त')}</span><span class="mt-calc"></span><span class="mt-amt">${fmtCurrency(parts.totalP / 100)}</span></div>` : '') : '';
+  const table = t.lines.length ? mealTable(t).replace(/<\/div>$/, `${extrasRow}</div>`) : `<div class="meal-table">${extrasRow}</div>`;
+  const what = xs.length ? tr('meals + extras', 'जेवण + अतिरिक्त') : tr('the meal prices (extras or a discount?)', 'जेवणाच्या दरांपेक्षा');
+  return `<div id="meal-plan" data-nl style="margin-top:var(--s3)">${table}
+    ${diff ? `<div class="meta due" style="margin-top:6px">${tr(`Bill is ${fmtCurrency(Math.abs(diff) / 100)} ${diff > 0 ? 'more' : 'less'} than ${what}`, `बिल ${what} पेक्षा ${fmtCurrency(Math.abs(diff) / 100)} ${diff > 0 ? 'जास्त' : 'कमी'}`)}</div>` : ''}</div>`;
 }
 
 /* ── Price by meal in the event form (spec §6.4) ── */
@@ -7413,6 +7694,8 @@ function bindAllEvents() {
       case 'count-policy-save': saveCountPolicy(); break;
       case 'count-booked-save': saveBookedGuests(); break;
       case 'fs-open':  openFunctionSheet(); break;
+      case 'extra-add':  openExtra(); break;
+      case 'extra-edit': openExtra(id); break;
       case 'close-open': openClosure(); break;
       case 'close-print': printClosure(); break;
       case 'close-share': shareClosure(); break;
@@ -7425,6 +7708,7 @@ function bindAllEvents() {
       case 'settle-adjust': case 'settle-dispute': case 'settle-undispute': settleAction(action); break;
       case 'fs-save':  saveFunctionSheet(); break;
       case 'fs-share': shareFunctionSheet(); break;
+      case 'fs-picture': pictureFunctionSheet(); break;
       case 'fs-copy':  copyFunctionSheet(); break;
       case 'count-save': case 'count-request': case 'count-accept': case 'count-bill': countAction(action, id); break;
       case 'venue-fill':   useVenueOffer(); break;
@@ -7753,6 +8037,15 @@ function bindAllEvents() {
   q('svc-save').addEventListener('click', e => { const b = e.target.closest('[data-save]'); if (!b || !svcState?.id) return;
     if (b.dataset.save === 'event' && q('svc-tpl').value === '__new') q('svc-tpl').value = svcState.tpl0 === '__new' ? '' : svcState.tpl0;
     setServiceMode(b.dataset.save); renderServiceSheet(); });
+  // 6.2.0: function sheet views (who it is for, which meal)
+  q('fs-who').addEventListener('click', e => { const b = e.target.closest('[data-fs-who]'); if (!b) return; fsView.who = b.dataset.fsWho; renderFunctionSheet(); });
+  q('fs-meals').addEventListener('click', e => { const b = e.target.closest('[data-fs-meal]'); if (!b) return; fsView.meal = b.dataset.fsMeal; renderFunctionSheet(); });
+  // 6.2.0: client extras sheet
+  q('xt-charge').addEventListener('click', e => { const b = e.target.closest('[data-charge]'); if (b) setXtCharge(b.dataset.charge); });
+  q('xt-lib').addEventListener('click', e => { const b = e.target.closest('[data-xt-lib]'); if (b) pickUsualExtra(Number(b.dataset.xtLib)); });
+  ['xt-qty', 'xt-rate', 'xt-amt', 'xt-name'].forEach(id => q(id).addEventListener('input', xtTotal));
+  q('btn-save-extra').addEventListener('click', saveExtra);
+  q('btn-del-extra').addEventListener('click', deleteExtra);
   q('btn-svc-add').addEventListener('click', () => { const names = parseMenu(q('svc-add').value).map(d => d.name); if (!names.length || !svcState?.id) return; q('svc-add').value = ''; addServiceDishes(names); });
   q('svc-tpl-note').addEventListener('click', e => {
     if (e.target.closest('#btn-svc-replace')) { replaceServiceDishes(); return; }

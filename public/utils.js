@@ -169,6 +169,59 @@ export const markupPct = (price, cost) => Number(cost) > 0 ? Math.round((price -
 /* Per-meal pricing (§6.4, Q-01): each meal has its own guests and rate; totals add in paise. Guests of different
    meals are never added up as people (35 at breakfast and 900 at dinner are not 935 guests). */
 export const MEAL_ORDER = ['breakfast', 'lunch', 'hightea', 'dinner', 'latenight'];
+/* ── CLIENT EXTRAS (6.2.0, owner 29 Nov 2026) ──
+   What the client is charged besides the meals: counter setup, a bhatji package, nadaswaram, thamboolam, single items.
+   ev.extras = [{ id, name, charge, qty?, unit?, rate?, amt?, work?, meal?, time?, note? }]
+   - charge 'piece': qty × rate (e.g. 300 bags × ₹40); 'fixed': one amount; 'included': part of the package, no charge.
+   - work, time, meal and note are what the team needs (4 artists, 2 hours · 7 PM): they never carry a price, and the
+     work done is independent of how it is charged.
+   Amounts are added in whole paise; the cost of providing an extra stays an ordinary expense. */
+export const EXTRA_CHARGES = [['piece', 'Per piece', 'नगानुसार'], ['fixed', 'Fixed amount', 'ठरलेली रक्कम'], ['included', 'Included in the package', 'पॅकेजमध्ये']];
+export const EXTRA_LIMITS = { qty: 100000, rate: 10000000, amt: 100000000 };
+export function extraAmountP(x) {
+  if (!x || x.charge === 'included') return 0;
+  if (x.charge === 'piece') return Math.round(Math.round(Number(x.qty) * 100) * toPaise(x.rate) / 100);
+  return toPaise(x.amt);
+}
+export const extrasTotalP = ev => (Array.isArray(ev?.extras) ? ev.extras : []).reduce((s, x) => s + extraAmountP(x), 0);
+// What the event's bill is made of: the priced meals and the charged extras (the bill itself may differ: it is the owner's)
+export function billParts(ev) {
+  const mealsP = mealPlanTotal(ev?.mealPlan || {}).totalPaise, extrasP = extrasTotalP(ev);
+  return { mealsP, extrasP, totalP: mealsP + extrasP };
+}
+// '' when the extra can be saved, else what to fix (the money checks are the shared ones: 2 decimals, a size cap)
+export function checkExtra(x) {
+  const two = v => Number.isFinite(Number(v)) && Math.abs(Number(v) * 100 - Math.round(Number(v) * 100)) < .001;
+  if (!String(x?.name || '').trim()) return 'Name the extra';
+  if (String(x.name).trim().length > 80) return 'Name: up to 80 letters';
+  if (!EXTRA_CHARGES.some(([k]) => k === x.charge)) return 'Choose how it is charged';
+  if (x.charge === 'piece') {
+    const q = Number(x.qty), r = Number(x.rate);
+    if (!(q > 0 && q <= EXTRA_LIMITS.qty && two(q))) return 'Quantity: more than 0, up to 2 decimals';
+    if (!(r > 0 && r <= EXTRA_LIMITS.rate && two(r))) return 'Rate: more than 0, up to 2 decimals';
+  }
+  if (x.charge === 'fixed') { const a = Number(x.amt); if (!(a > 0 && a <= EXTRA_LIMITS.amt && two(a))) return 'Amount: more than 0, up to 2 decimals'; }
+  if (x.time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(x.time)) return 'Time not valid';
+  for (const [k, n] of [['unit', 20], ['work', 120], ['note', 300]]) if (x[k] != null && String(x[k]).length > n) return `Too long: ${k}`;
+  return '';
+}
+// The extras offered when adding one: a few common ones (no price assumed), then what was charged on earlier events
+// (newest first, with its last rate), so the usual rate fills in and can be changed
+export const STARTER_EXTRAS = [
+  { name: 'Counter setup', charge: 'fixed' }, { name: 'Bhatji package', charge: 'fixed' }, { name: 'Nadaswaram', charge: 'fixed' },
+  { name: 'Thamboolam', charge: 'piece', unit: 'bags' }, { name: 'Decoration', charge: 'fixed' }, { name: 'Welcome drink', charge: 'piece', unit: 'glasses' }];
+export function usualExtras(events) {
+  const seen = new Map();
+  const dated = [...(events || [])].filter(e => Array.isArray(e?.extras)).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  for (const e of dated) for (const x of e.extras) {
+    const k = String(x.name || '').trim().toLowerCase(); if (!k) continue;
+    if (!seen.has(k)) seen.set(k, { name: String(x.name).trim(), charge: x.charge, ...(x.unit ? { unit: x.unit } : {}), ...(x.charge === 'piece' ? { rate: x.rate } : x.charge === 'fixed' ? { amt: x.amt } : {}), ...(x.work ? { work: x.work } : {}), used: 0, last: e.date || '' });
+    seen.get(k).used++;
+  }
+  for (const x of STARTER_EXTRAS) { const k = x.name.toLowerCase(); if (!seen.has(k)) seen.set(k, { ...x, used: 0, starter: true }); }
+  return [...seen.values()];
+}
+
 export function mealPlanTotal(plan) {
   const lines = MEAL_ORDER.filter(m => plan?.[m]).map(m => {
     const guests = Number(plan[m].guests) || 0, rate = Number(plan[m].rate) || 0;
@@ -362,6 +415,7 @@ export function checkQuote(q) {
   for (const l of lines) {
     if (l.kind === 'meal' && !(Number.isSafeInteger(Number(l.guests)) && Number(l.guests) > 0 && Number(l.rate) > 0)) return 'Each meal needs guests and a rate';
     if (l.kind !== 'meal' && !(String(l.label || '').trim() && Number(l.amt) > 0)) return 'Each item or discount needs a name and an amount';
+    if (l.kind === 'item' && l.qty != null && String(l.qty).trim() !== '' && !(Number(l.qty) > 0 && Number(l.qty) <= 100000 && Math.abs(Number(l.qty) * 100 - Math.round(Number(l.qty) * 100)) < .001)) return 'Quantity: more than 0, up to 2 decimals';
     if ([l.rate, l.amt].some(v => v != null && v !== '' && Math.abs(Number(v) * 100 - Math.round(Number(v) * 100)) > .001)) return 'Use at most two decimals';
   }
   if (new Set(lines.filter(l => l.kind === 'meal').map(l => l.meal)).size !== lines.filter(l => l.kind === 'meal').length) return 'Each meal can appear only once';
@@ -386,8 +440,12 @@ export function nextQuoteDraft(ev, { from = null, newOption = false } = {}) {
   // A first quote starts from the event's own meals: each with its booked guests, and its rate where one is known (4.28.2)
   const meals = MEAL_ORDER.filter(m => (ev.meals || []).includes(m) || ev.mealPlan?.[m]?.guests > 0);
   const lines = last ? structuredClone(last.lines)
-    : meals.map(m => { const mp = ev.mealPlan?.[m] || {};
-      return { kind: 'meal', meal: m, guests: mp.guests > 0 ? mp.guests : Number(ev.guests) || '', rate: mp.rate > 0 ? mp.rate : '', ...(mp.menu ? { menu: mp.menu } : {}) }; });
+    : [...meals.map(m => { const mp = ev.mealPlan?.[m] || {};
+      return { kind: 'meal', meal: m, guests: mp.guests > 0 ? mp.guests : Number(ev.guests) || '', rate: mp.rate > 0 ? mp.rate : '', ...(mp.menu ? { menu: mp.menu } : {}) }; }),
+      // 6.2.0: and the event's charged extras, each as an item (quantity × rate when charged per piece); included ones are not billed
+      ...(Array.isArray(ev.extras) ? ev.extras : []).filter(x => x.charge !== 'included').map(x => x.charge === 'piece'
+        ? { kind: 'item', label: x.name, qty: x.qty, rate: x.rate, ...(x.unit ? { unit: x.unit } : {}), amt: extraAmountP(x) / 100 }
+        : { kind: 'item', label: x.name, amt: x.amt })];
   return { v: Math.max(0, ...qs.map(x => x.v)) + 1, status: 'draft', ...(option !== 'A' || newOption ? { option } : {}), lines: lines.length ? lines : [{ kind: 'meal', meal: 'dinner', guests: Number(ev.guests) || '', rate: '' }],
     showRates: last ? last.showRates !== false : true, terms: last?.terms || '', ...(last?.gst ? { gst: { ...last.gst } } : {}),
     ...(latestApproved(ev) ? { annex: latestApproved(ev).id } : last?.annex === 'draft' ? { annex: 'draft' } : {}) };

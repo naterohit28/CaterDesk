@@ -4,7 +4,7 @@
 
 An offline-first app for catering events, expenses, vendor credit, client collections, menus and vendor orders. Business records stay in the device's browser storage; the hosted app also sends limited error diagnostics to its server.
 
-**Current source and hosted web build: v6.1.0.** Documentation checked on **29 November 2026**.
+**Current source and hosted web build: v6.2.0.** Documentation checked on **29 November 2026**.
 
 **Development status: Active — focused improvements (from v5.2.0).** v5.0.0 was the stable internal release (the owner's full 25-check event test passed on their Android phone, the owner confirmed the installed app, and the money is checked against hand-worked figures); 5.1.x then fixed defects found in use. Since the owner's development directive of 26 Nov 2026, small recording-first improvements ship one at a time, each in its own reviewed PR with tests, following [AGENTS.md](AGENTS.md) and the [product roadmap](docs/PRODUCT_ROADMAP.md). Financial rules, stored data and backups stay compatible; nothing is merged or released without the owner's approval.
 
@@ -34,16 +34,16 @@ Four things carry version numbers, and they are **independent**: the **hosted we
 
 | Component | State (checked 20 November 2026 unless noted) | Meaning |
 | --- | --- | --- |
-| Source and hosted web app | **6.1.0** | Current UI, data/export version, service worker and error reporter |
+| Source and hosted web app | **6.2.0** | Current UI, data/export version, service worker and error reporter |
 | Service-worker release cache | `flavor-fusion-v2-cache-v122` | Installed web assets; this number is not the database schema version |
 | Android wrapper in the owner's local workspace | **3.0.0**, versionCode **9** (inspected 3 November 2026) | APK package inspected locally; launches the hosted app, which can run 4.31.16 |
 | Android requirements for that local wrapper | min API **24**, target API **36** | Android 7.0+ and a compatible browser provider |
 | Latest GitHub Release with downloadable binaries | **2.4.7** | APK and desktop ZIP; later source tags do not imply newer binaries were uploaded |
 | Desktop package currently in the owner's `Apps/Desktop` folder | **2.4.7** | A static older bundle, not the current source build |
-| Desktop launcher source/instructions | **6.1.0** | Build a new bundle to use the current source on desktop; see the packaging caveat below |
+| Desktop launcher source/instructions | **6.2.0** | Build a new bundle to use the current source on desktop; see the packaging caveat below |
 | IndexedDB schema | **4** | Kept separate from application version changes |
 
-Do not relabel an older package as 6.1.0. Use the [release assets](https://github.com/naterohit28/CaterDesk/releases) and their verification files for the actual binary you distribute. Source tags and release downloads serve different purposes.
+Do not relabel an older package as 6.2.0. Use the [release assets](https://github.com/naterohit28/CaterDesk/releases) and their verification files for the actual binary you distribute. Source tags and release downloads serve different purposes.
 
 ## Current features
 
@@ -161,13 +161,13 @@ The APK is a **Trusted Web Activity** wrapper around the hosted site. It does no
 1. Keep a business-data backup.
 2. Obtain the intended APK from its actual release assets or the owner's prepared local package. Install over the existing app with the same package/signing identity.
 3. Open online to download updates. Check the **web build in Settings**, not just Android App info.
-4. After saving/closing entries, choose **Check for app updates → Reload saved app**, or reopen the app. The current web build is **6.1.0**.
+4. After saving/closing entries, choose **Check for app updates → Reload saved app**, or reopen the app. The current web build is **6.2.0**.
 
 A newer web release may reload automatically during the first 20 seconds of startup when no active form/save/overlay prevents it, at most once per release per session. Otherwise it waits for a later start or explicit reload. Refresh can also switch versions when no form/save is open. Service-worker cache mappings preserve matching assets for older open pages until navigation.
 
 Do not uninstall or clear browser/site storage to force an update. If Android rejects an APK, check package, versionCode and signing certificate before proceeding. The public certificate association is [`public/.well-known/assetlinks.json`](public/.well-known/assetlinks.json).
 
-The local wrapper currently has package version **3.0.0**, versionCode **9**, while the hosted app is **6.1.0**. That distinction is expected. The latest downloadable GitHub APK is older still; consult the version table rather than assuming a source tag includes a binary.
+The local wrapper currently has package version **3.0.0**, versionCode **9**, while the hosted app is **6.2.0**. That distinction is expected. The latest downloadable GitHub APK is older still; consult the version table rather than assuming a source tag includes a binary.
 
 ## Windows desktop testing
 
@@ -369,6 +369,7 @@ This is a short source-feature history, not a list of available binary downloads
 
 | Version | Main changes |
 | --- | --- |
+| 6.2.0 | **Client extras and a function sheet for each reader** (owner, 29 Nov 2026; CTO go). Extras for the client on the event (`ev.extras`): counter setup, bhatji package, nadaswaram, thamboolam, any item, charged per piece (qty × rate), fixed, or included in the package (no revenue, still on the function sheet); the team's details (4 artists, 2 hours), meal, time and note are kept apart from the charge. Amounts in whole paise (`extraAmountP`, `billParts`); the bill follows meals + extras only while it is the app's own figure (never a typed bill, an accepted quote or a reconciled event); backups validate extras. Usual extras are learned from events (last rate, times used) with a few examples, listed in the menu library. Quotes: new quotes start with the charged extras; items can be quantity × rate (shown with rates on, amount only with rates off); GST shortcuts fill the taxable amount (meals only, meals + extras) for the owner to check. Function sheet: Everything / Kitchen / Vendors and all meals or one; kitchen dishes by course, extras without rates, order status in words, each phone once under Contacts; Copy, WhatsApp, and Picture (made on the phone, offline; numbered pictures when long, a meal heading repeated when it runs on). |
 | 6.1.0 | **One Menu & orders section with meal tabs** (owner, 29 Nov 2026). "Menu by meal", "Menu & orders" and "To buy" on the event page are one section: meal tabs show one meal at a time (a dot marks a meal with a counter or bought item not ordered yet, a menu change to resend, or a library menu not confirmed); each dish is listed once, under our kitchen (a line per course, folded when more than 8), a counter with its order, or a bought item with its purchase; tap a dish to change where it comes from. Orders and purchases no longer on the menu stay under Other orders. Price per plate is no longer shown there (it stays in Edit event, billing and quotes). The meal menu sheet edits that meal's guests and price per plate (the same numbers as Edit event; locked once guests are counted; the bill is never changed from there). The library picker names the packages that suit the meal ("Choose a package · 8 for High tea"). Screen only: no stored data changes. |
 | 6.0.0 | **CaterDesk Voice: type or speak what happened** (v6.0-A to E). "Type it in words" on Home: English, Hindi, Marathi and Hinglish, typed or spoken (page microphone where online; the keyboard's 🎤 otherwise). `public/nl.js` understands the sentence (Indian amounts such as hazaar, lakh, dedh, sade, "8:30 hajar"; Devanagari and romanised words; event and vendor matching across scripts) and the review shows what it understood and asks for what it cannot decide: which event (two that fit are never picked), paid or credit (never guessed), who was paid. Then the usual form opens filled in: expense, client payment (balance before and after), vendor payment (bills it pays, oldest first; a switch to a new purchase), quick event (an advance is money received, never the bill), labour sheet (workers or a by-order cook), supplier order (other items, delivery time still chosen) or guest count. Nothing is saved until that form is saved. Needs `Permissions-Policy: microphone=(self)` (separate PR) for the page microphone. |
 | 5.6.2 | **Same layout on Events, Expenses and Vendors; events chosen by venue and date** (5.6.2 and 5.6.2 combined, one test run). The Vendors tab starts with the search bar, then Suppliers/Contractors, filters and sort, then the totals. Event pickers for expenses, the expense filter, shared-bill rows and vendor payments show "Venue, Locality · Date" (locality not repeated, long venues drop it; same venue and day adds the start time or the name; no venue: name and date). WhatsApp: vendor messages give venue and date, never the event or client name; client messages keep their event name, then venue and date. Presentation only: event IDs, order and links unchanged. |

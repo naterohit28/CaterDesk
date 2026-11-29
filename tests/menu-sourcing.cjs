@@ -87,9 +87,10 @@ const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' +
     await openEvent(); await order('svc-dinner|spring rolls', { ven: 'vf', qty: 15, unit: 'kg' });
     await openEvent(); await p.locator('[data-action="fs-open"]').click(); await p.waitForSelector('#fs-modal.active');
     const fs = await p.locator('#fs-text').innerText();
-    assert.match(fs, /DINNER · [^\n]*300 guests[^]*- Buy & finish: Spring Rolls\n  Sample Frozen Foods \(9000000034\) · 15 kg · WhatsApp opened/);   // 5.5.0: meal by meal
-    assert.match(fs, /LUNCH · [^\n]*250 guests[^]*- Buy ready-made: Gulab Jamun\n  Sample Sweet Mart[^]*DINNER/);
-    assert.match(fs, /- Our kitchen: [^\n]*Dal Tadka/);
+    // 5.5.0: meal by meal; 6.2.0 layout: one line per bought item, each phone once under Contacts
+    assert.match(fs, /DINNER · [^\n]*300 guests[^]*🛒 Buy & finish: Spring Rolls — Sample Frozen Foods · 15 kg · WhatsApp opened[^]*\*CONTACTS\*[^]*Sample Frozen Foods 9000000034/);
+    assert.match(fs, /LUNCH · [^\n]*250 guests[^]*🛒 Buy ready-made: Gulab Jamun — Sample Sweet Mart[^]*DINNER/);
+    assert.match(fs, /🍳 Our kitchen: [^\n]*Dal Tadka/);
     await p.locator('#fs-modal [data-action="close-modal"]').first().click();
   });
 

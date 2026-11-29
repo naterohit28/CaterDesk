@@ -85,10 +85,11 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [], expenses: [],
     await openEvent(); await p.locator('[data-action="fs-open"]').click(); await p.waitForSelector('#fs-modal.active');
     await p.fill('#fs-timings', 'team reaches 4 pm, dinner 8–11 pm'); await p.fill('#fs-setup', '6 counters, sweets table');
     const t = await p.locator('#fs-text').innerText();
-    for (const re of [/FUNCTION SHEET – Sample Wedding/, /Venue: Sample Lawn, Sample Nagar/, /Client phone: 9000000005/, /Timings: team reaches 4 pm, dinner 8–11 pm/,
-      /GUESTS\n- Dinner: 500/, /Method: Plate tokens issued \(agreed with client\)/, /Who counts: our supervisor at the plate counter/, /Client representative: Sample Rep, 9000000002/,
-      /- Dosa: Masala Dosa\n  Sample Dosa Counter \(9000000001\) · 375 plates · Confirmed/, /- Our kitchen: Paneer Masala/, /STAFF\n- Boys: 12/,
-      /SETUP\n- Electricity: Generator required\n- Setting: Open air\n- 6 counters, sweets table/, /NOTES\nJain food on one counter/]) assert.match(t, re);
+    // 6.2.0: WhatsApp layout (*bold* headings, one line per counter, each phone once under Contacts); "Everything" view
+    for (const re of [/^\*FUNCTION SHEET · Sample Wedding\*/, /· Sample Lawn, Sample Nagar/, /Client phone: 9000000005/, /Timings: team reaches 4 pm, dinner 8–11 pm/,
+      /\*GUESTS\* Dinner 500/, /Method: Plate tokens issued \(agreed with client\)/, /Who counts: our supervisor at the plate counter/, /Client representative: Sample Rep, 9000000002/,
+      /🧑‍🍳 Dosa: Masala Dosa — Sample Dosa Counter · 375 plates · Confirmed/, /🍳 Our kitchen: Paneer Masala/, /\*STAFF\* Boys 12/,
+      /\*SETUP\*\n- Electricity: Generator required\n- Setting: Open air\n- 6 counters, sweets table/, /\*NOTES\*\nJain food on one counter/, /\*CONTACTS\*\nSample Dosa Counter 9000000001$/]) assert.match(t, re);
     assert.doesNotMatch(t, /₹|400000|4,00,000|800/, 'internal sheet carries no prices or bill');
     await p.locator('[data-action="fs-share"]').click(); await p.waitForTimeout(400);
     const shared = await p.evaluate(() => window.__shared);
