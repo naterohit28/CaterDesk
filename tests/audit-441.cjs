@@ -37,11 +37,11 @@ const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' +
   await test('1. orders stay visible when their counter, or every dish, leaves the menu', async () => {
     await seed(base()); await openEvent('Sample Reception');
     await saveMenu('Pani Puri');   // dosa counter removed (its order was cancelled)
-    let card = await p.locator('#menu-orders').innerText();
+    let card = await p.locator('#menu-orders').textContent();
     assert.match(card, /Orders for counters no longer on the menu[\s\S]*Dosa[\s\S]*Cancelled/, 'cancelled order of a removed counter still shown');
     await saveMenu('');            // every dish removed: the confirmed chaat order is now off the menu and flagged
-    card = await p.locator('#menu-orders').innerText();
-    assert.match(card, /No dishes on the menu/);
+    card = await p.locator('#menu-orders').textContent();
+    assert.match(card, /No dishes yet/);
     assert.match(card, /Chaat[\s\S]*Menu changed · resend/); assert.match(card, /Dosa[\s\S]*Cancelled/);
     const e = await ev('e1'); assert.equal(e.orders.length, 2, 'no order deleted');
     // its status sheet still works from there
@@ -73,7 +73,7 @@ const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' +
     const fresh = (await ev('e1')).orders.find(x => !['oc', 'od'].includes(x.id));
     assert.equal(fresh.status, 'opened');
     await openEvent('Sample Reception');
-    assert.match(await p.locator('#menu-orders').innerText(), /WhatsApp opened/);
+    assert.match(await p.locator('#menu-orders').textContent(), /WhatsApp opened/);
     await p.evaluate(async () => { const db = await import('./db.js'); await db.putOne('vendors', { id: 'v9', name: 'Sample No Phone', cat: 'Live Counter' }); });
     await openEvent('Sample Reception');
     await p.locator('#menu-orders [data-action="order-status"]', { hasText: 'WhatsApp opened' }).click(); await p.waitForSelector('#ask-modal.active');

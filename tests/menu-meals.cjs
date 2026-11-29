@@ -25,6 +25,9 @@ const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' +
   const ev = async id => (await dump()).events.find(e => e.id === id);
   const fresh = async () => { await p.reload(); await p.waitForSelector('#kpi .card'); };
   const openEvent = async name => { await fresh(); await p.locator('#n-events:visible').click(); await p.locator('#ev-list [data-action="evdetail"]:visible', { hasText: name }).first().click(); await p.waitForSelector('#tab-evdetail .detail-name'); await p.waitForTimeout(200); };
+  // 6.1.0: one meal is shown at a time; a control in another meal is brought on screen (its tab) before it is tapped
+  const tap = async sel => { const b = p.locator(sel), id = await b.evaluate(el => el.closest(".svc-card")?.dataset.svc || "");
+    if (id && await p.locator("#meal-tabs").count()) await p.locator(`#meal-tabs [data-id="${id}"]`).click(); await b.click(); };
   await p.goto(BASE_URL); await p.waitForSelector('#kpi .card');
   await p.evaluate(async d => { const db = await import('./db.js'); await db.importAllData(d); }, DATA);
   await fresh();
@@ -116,16 +119,16 @@ const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' +
     assert.deepEqual(after.orders.map(o => [o.id, o.status, o.menuChanged]), [['o1', 'confirmed', true]], 'same order, status unchanged, flagged');
     assert.equal(popups, 0, 'nothing was sent');
     await openEvent('Sample Reception');
-    assert.match(await p.locator('#menu-orders').innerText(), /Menu changed · resend/);
+    assert.match(await p.locator('#menu-orders').textContent(), /Menu changed · resend/);
     // Re-sending opens WhatsApp with the current menu; the warning stays until you mark it sent (v4.4.1)
-    await p.locator('[data-action="order-status"]').click(); await p.waitForSelector('#ask-modal.active');
+    await tap('[data-action="order-status"]'); await p.waitForSelector('#ask-modal.active');
     await p.locator('#ask-actions button', { hasText: 'Edit / send again' }).click(); await p.waitForSelector('#ord-modal.active');
     assert.match(await p.locator('#ord-items').innerText(), /Pani Puri/); assert.doesNotMatch(await p.locator('#ord-items').innerText(), /Sev Puri/);
     await pickTime(p, 'ord-time'); await p.locator('#btn-send-ord').click(); await p.waitForTimeout(500); if (await p.locator('#ask-modal.active #ask-actions .btn-wa').count()) { await p.locator('#ask-modal.active #ask-actions .btn-wa').click(); await p.waitForTimeout(400); }
     ctx.off('page', count);
     let o = (await ev('e1')).orders[0];
     assert.equal(o.menuChanged, true, 'still flagged after WhatsApp opened'); assert.equal(o.status, 'opened', 'the revised message is opened, not confirmed (4.9.0 versions)'); assert.equal(o.ref, 'vendor-ref-1', 'other order details kept');
-    await openEvent('Sample Reception'); await p.locator('[data-action="order-status"]').click(); await p.waitForSelector('#ask-modal.active');
+    await openEvent('Sample Reception'); await tap('[data-action="order-status"]'); await p.waitForSelector('#ask-modal.active');
     await p.locator('#ask-actions button', { hasText: 'Vendor confirmed' }).click(); await p.waitForTimeout(400);
     o = (await ev('e1')).orders[0];
     assert.equal(o.menuChanged, undefined, 'cleared once the vendor confirmed the new menu'); assert.equal(o.status, 'confirmed'); assert.equal(o.ref, 'vendor-ref-1');

@@ -53,7 +53,7 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [],
       d.events[0].purchases.push({ ...d.events[0].purchases[0], id: 'PO2', svc: 'svc-all', item: 'Sample Ice', basis: { item: 'Sample Ice', src: 'buy' }, status: 'delivered' }); delete d.events[0]._rev; await db.importAllData(d, 'replace'); });
     await p.reload(); await p.waitForSelector('#kpi .card'); await p.locator('#n-events:visible').click();
     await p.locator('#ev-list [data-action="evdetail"][data-id="e1"]:visible').click(); await p.waitForSelector('#tab-evdetail .detail-name');
-    await p.locator('#buy-list [data-buy="svc-all|sample ice"] [data-action="buy-status"]').click(); await p.waitForSelector('#ask-modal.active');
+    await p.locator('#menu-orders [data-buy="svc-all|sample ice"] [data-action="buy-status"]').click(); await p.waitForSelector('#ask-modal.active');
     await p.locator('#ask-actions button', { hasText: 'Record / link its bill' }).click(); await p.waitForSelector('#exp-modal.active');
     while (await p.locator('#ask-modal.active').count()) { await p.locator('#ask-actions button').last().click(); await p.waitForTimeout(300); }
     assert.equal(await p.locator('#exp-ev').isDisabled(), true, 'locked for the purchase bill');

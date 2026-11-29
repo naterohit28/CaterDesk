@@ -29,7 +29,9 @@ const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' +
   const ev = async id => (await p.evaluate(async () => (await import('./db.js')).exportAllData())).events.find(e => e.id === id);
   const openEvent = async name => { await p.reload(); await p.waitForSelector('#kpi .card'); await p.locator('#n-events:visible').click();
     await p.locator('#ev-list [data-action="evdetail"]:visible', { hasText: name }).first().click(); await p.waitForSelector('#tab-evdetail .detail-name'); await p.waitForTimeout(200); };
-  const openOrder = async counter => { await p.locator(`[data-action="order-new"][data-id^="${counter}"]`).click(); await p.waitForSelector('#ord-modal.active');
+  const openOrder = async counter => { const btn = p.locator(`[data-action="order-new"][data-id^="${counter}"]`), id = await btn.evaluate(el => el.closest('.svc-card')?.dataset.svc || '');
+    if (id && await p.locator('#meal-tabs').count()) await p.locator(`#meal-tabs [data-id="${id}"]`).click();   // 6.1.0: the counter's meal on screen
+    await btn.click(); await p.waitForSelector('#ord-modal.active');
     await p.selectOption('#ord-ven', counter === 'Chaat' ? 'vc' : 'vd'); };
   await p.goto(BASE_URL); await p.waitForSelector('#kpi .card');
   await p.evaluate(async d => { const db = await import('./db.js'); await db.importAllData(d); }, DATA);
@@ -49,7 +51,7 @@ const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' +
     assert.deepEqual([o.plates, o.suggested, 'served' in o, 'actualServed' in o], [400, 375, false, false], 'ordered 400, suggested 375, served unknown');
     assert.deepEqual(e.counterPlan, { 'Dosa – डोसा': { takeUp: 75 } });
     await openEvent('Sample Wedding');
-    assert.match(await p.locator('#menu-orders').innerText(), /Plan 375 \(75% of 500\) · ordered 400/);
+    assert.match(await p.locator('#menu-orders').textContent(), /Plan 375 \(75% of 500\) · ordered 400/);
   });
 
   await test('counter take-ups are independent and need not add up to 100%', async () => {
@@ -75,7 +77,7 @@ const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' +
     const e = await ev('e2'); const o = e.orders[0];
     assert.deepEqual([o.plates, o.suggested, o.belowMinimum], [230, 250, 250]);
     assert.deepEqual(e.counterPlan['Dosa – डोसा'], { takeUp: 73.4, minimum: 250 });
-    await openEvent('Sample Birthday'); assert.match(await p.locator('#menu-orders').innerText(), /below minimum/);
+    await openEvent('Sample Birthday'); assert.match(await p.locator('#menu-orders').textContent(), /below minimum/);
   });
 
   await test('the counter plans from its own meal guests (900 dinner), never 935', async () => {
