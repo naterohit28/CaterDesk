@@ -40,7 +40,7 @@ const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' +
   const ev = async id => (await dump()).events.find(e => e.id === id);
   const library = async () => JSON.stringify((await dump()).menus.map(({ _rev, ...m }) => m).sort((a, b) => a.id.localeCompare(b.id)));
   const openEvent = async name => { await p.reload(); await p.waitForSelector('#kpi .card'); await p.locator('#n-events:visible').click();
-    await p.locator('#ev-list [data-action="evdetail"]:visible', { hasText: name }).first().click(); await p.waitForSelector('#tab-evdetail .detail-name'); await p.waitForTimeout(200); };
+    await p.locator('#ev-list [data-action="evdetail"]:visible', { hasText: name }).first().click(); await p.waitForSelector('#tab-evdetail .detail-name'); await p.waitForTimeout(200); await p.evaluate(() => document.querySelectorAll('details.mo-fold').forEach(d => { d.open = true; })); };   // 6.2.0: kitchen lists start folded; open them like a tap
   const card = meal => p.locator(`.svc-card[data-meal-menu="${meal}"]`);
   // 6.1.0: one meal is shown at a time; its tab brings it on screen
   const showCard = async (meal, i = 0) => { const c = card(meal).nth(i), id = await c.getAttribute('data-svc');
@@ -241,7 +241,7 @@ const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' +
     await p.goto(BASE_URL); await p.waitForSelector('#kpi .card');
     await openEvent('Sample Two Dinners');
     assert.equal(await card('dinner').count(), 2);
-    assert.match(await (await showCard('dinner', 0)).innerText(), /Our kitchen · 1 dishes?\nJeera Rice[\s\S]*Tandoor[\s\S]*\nPaneer Tikka/);
+    assert.match(await (await showCard('dinner', 0)).innerText(), /Our kitchen · 1 dish\nJeera Rice[\s\S]*Tandoor[\s\S]*\nPaneer Tikka/);
     assert.match(await (await showCard('dinner', 1)).innerText(), /Veg Biryani[\s\S]*Started from Sample Reception Dinner menu/);
     assert.match(await (await showCard('breakfast')).innerText(), /08:00[\s\S]*Masala Tea Jain[\s\S]*Medu Vada[\s\S]*Started from Sample Breakfast Menu menu/);
     await openSheet(); await p.selectOption('#svc-meal', 'svc-breakfast');

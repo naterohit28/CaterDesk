@@ -119,7 +119,7 @@ const DATA = { version: 'ffv2', photos: [], vendors: [], vPays: [], cPays: [],
 
   await test('five meals in a day (incl. Late night), 4-digit guests and rates fit, and a discount row is clearly marked', async () => {
     await p.evaluate(async () => { const db = await import('./db.js'); const d = await db.exportAllData(); const { _rev, ...e } = d.events[0];
-      await db.putOne('events', { ...e, id: 'F', name: 'Sample Five Meals', quotes: [], billChanges: [], recon: null, reconHistory: [], meals: ['breakfast', 'lunch', 'hightea', 'dinner', 'latenight'],
+      await db.putOne('events', { ...e, id: 'F', name: 'Sample Five Meals', quotes: [], extras: [], billChanges: [], recon: null, reconHistory: [], meals: ['breakfast', 'lunch', 'hightea', 'dinner', 'latenight'],
         mealPlan: { breakfast: { guests: 1200, rate: 1250 }, lunch: { guests: 1200, rate: 1450 }, hightea: { guests: 900, rate: 350 }, dinner: { guests: 1200, rate: 1850 }, latenight: { guests: 300, rate: 400 } } }); });
     await p.reload(); await p.waitForSelector('#kpi .card'); await p.locator('#n-events:visible').click();
     await p.locator('#ev-list [data-action="evdetail"][data-id="F"]:visible').click(); await p.locator('[data-action="quote-open"]').click(); await p.waitForSelector('#quote-modal.active');
@@ -140,7 +140,7 @@ const DATA = { version: 'ffv2', photos: [], vendors: [], vPays: [], cPays: [],
     assert.equal(await check({ lines: base, gst: { rate: '', taxable: 100000 } }), 'Enter the GST % (e.g. 5)');
     assert.equal(await check({ lines: base, gst: { rate: 5, taxable: 200000 } }), 'GST is charged on more than the quote');
     await p.evaluate(async () => { const db = await import('./db.js'); const d = await db.exportAllData(); const { _rev, ...e } = d.events[0];
-      await db.putOne('events', { ...e, id: 'G', name: 'Sample GST Event', quotes: [], billChanges: [], recon: null, reconHistory: [], billing: 0, meals: ['dinner'], mealPlan: { dinner: { guests: 100, rate: 1000 } } }); });
+      await db.putOne('events', { ...e, id: 'G', name: 'Sample GST Event', quotes: [], extras: [], billChanges: [], recon: null, reconHistory: [], billing: 0, meals: ['dinner'], mealPlan: { dinner: { guests: 100, rate: 1000 } } }); });
     await p.reload(); await p.waitForSelector('#kpi .card'); await p.locator('#n-events:visible').click();
     await p.locator('#ev-list [data-action="evdetail"][data-id="G"]:visible').click(); await p.locator('[data-action="quote-open"]').click(); await p.waitForSelector('#quote-modal.active');
     await p.locator('[data-ql-add="item"]').click(); await line(1, 'label').fill('Counter setup'); await line(1, 'amt').fill('20000');
@@ -178,7 +178,7 @@ const DATA = { version: 'ffv2', photos: [], vendors: [], vPays: [], cPays: [],
 
   await test('several options side by side: B does not replace A; accepting one marks the other "Not chosen"', async () => {
     await p.evaluate(async () => { const db = await import('./db.js'); const d = await db.exportAllData(); const { _rev, ...e } = d.events[0];
-      await db.putOne('events', { ...e, id: 'O', name: 'Sample Options', quotes: [], billChanges: [], recon: null, reconHistory: [], billing: 0, gst: undefined, meals: ['dinner'], mealPlan: { dinner: { guests: 300, rate: 800, menu: 'golden' } } }); });
+      await db.putOne('events', { ...e, id: 'O', name: 'Sample Options', quotes: [], extras: [], billChanges: [], recon: null, reconHistory: [], billing: 0, gst: undefined, meals: ['dinner'], mealPlan: { dinner: { guests: 300, rate: 800, menu: 'golden' } } }); });
     const open = async () => { await p.reload(); await p.waitForSelector('#kpi .card'); await p.locator('#n-events:visible').click();
       await p.locator('#ev-list [data-action="evdetail"][data-id="O"]:visible').click(); await p.locator('[data-action="quote-open"]').click(); await p.waitForSelector('#quote-modal.active'); };
     await open(); await p.locator('[data-action="quote-sent"]').click(); await p.waitForTimeout(400);           // Option A v1 sent

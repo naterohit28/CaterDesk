@@ -867,3 +867,9 @@ span.mo-dish { cursor: default; text-decoration: none; }
 /* owner, 29 Nov: even spacing approval card → meal tabs → meal card (12px each) */
 #menu-orders.mo { margin-top: var(--s3); }
 #menu-orders .meal-tabs { margin: 0 0 var(--s3); }
+
+/* 6.2.0 client extras sheet */
+.f3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: var(--s2); }
+.xt-total { margin: -4px 0 var(--s2); font-weight: 600; color: var(--text); }
+#extras-list .row { min-height: 56px; }
+#fs-modal .btn-row { grid-template-columns: repeat(3, 1fr); }

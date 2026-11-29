@@ -504,6 +504,8 @@ function validDate(value) {
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
     !isNaN(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
 }
+// A quantity: a finite number above 0, up to 1,00,000, with at most two decimals (6.2.0)
+const qtyOk = q => typeof q === 'number' && Number.isFinite(q) && q > 0 && q <= 100000 && Math.abs(q * 100 - Math.round(q * 100)) < .001;
 function amount(value, field) {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1e12 || Math.abs(value * 100 - Math.round(value * 100)) > .001)
     throw new Error('Invalid money amount: ' + field + '. Use a finite number with at most two decimal places.');
@@ -559,6 +561,13 @@ export async function prepareImport(payload) {
       if (row.countPolicy !== undefined && (typeof row.countPolicy !== 'object' || row.countPolicy === null || Array.isArray(row.countPolicy)
         || ['method', 'counter', 'rep', 'repPhone', 'rules'].some(k => row.countPolicy[k] !== undefined && (typeof row.countPolicy[k] !== 'string' || row.countPolicy[k].length > 2000))
         || (row.countPolicy.method && !COUNT_METHOD_IDS.includes(row.countPolicy.method)))) throw new Error('Invalid count arrangement');
+      /* 6.2.0: client extras (what is charged besides the meals): name, how it is charged, the team's details */
+      if (row.extras !== undefined && (!Array.isArray(row.extras) || row.extras.length > 100 || row.extras.some(x => !x || typeof x.id !== 'string' || !x.id || x.id.length > 64
+        || typeof x.name !== 'string' || !x.name.trim() || x.name.length > 80 || !['piece', 'fixed', 'included'].includes(x.charge)
+        || (x.charge === 'piece' ? !qtyOk(x.qty) || x.qty <= 0 || (amount(x.rate, 'extra rate'), false) || !(x.rate > 0) || x.amt !== undefined
+          : x.charge === 'fixed' ? (amount(x.amt, 'extra amount'), false) || !(x.amt > 0) || x.rate !== undefined : x.rate !== undefined || x.amt !== undefined)
+        || (x.qty !== undefined && !qtyOk(x.qty)) || [['unit', 20], ['work', 120], ['note', 300], ['meal', 12]].some(([k, n]) => x[k] !== undefined && (typeof x[k] !== 'string' || x[k].length > n))
+        || (x.meal && !['breakfast', 'lunch', 'hightea', 'dinner', 'latenight'].includes(x.meal)) || (x.time !== undefined && !/^([01]\d|2[0-3]):[0-5]\d$/.test(x.time))))) throw new Error('Invalid client extras');
       if (row.functionSheet !== undefined && (typeof row.functionSheet !== 'object' || row.functionSheet === null || Array.isArray(row.functionSheet)
         || ['timings', 'setup'].some(k => row.functionSheet[k] !== undefined && (typeof row.functionSheet[k] !== 'string' || row.functionSheet[k].length > 4000)))) throw new Error('Invalid function sheet');
       if (row.billChanges !== undefined && (!Array.isArray(row.billChanges) || row.billChanges.some(b => !b || typeof b.reason !== 'string' || (amount(b.from, 'bill'), amount(b.to, 'bill'), false)
@@ -577,7 +586,10 @@ export async function prepareImport(payload) {
       if (row.quotes !== undefined && (!Array.isArray(row.quotes) || row.quotes.length > 100 || row.quotes.some(qt => !qt || !Number.isSafeInteger(qt.v) || qt.v < 1
         || !['draft', 'sent', 'accepted', 'declined'].includes(qt.status) || !Array.isArray(qt.lines) || qt.lines.length > 50
         || qt.lines.some(l => !l || (l.menu !== undefined && (typeof l.menu !== 'string' || l.menu.length > 64)) || (l.kind === 'meal' ? !['breakfast', 'lunch', 'hightea', 'dinner', 'latenight'].includes(l.meal) || !Number.isSafeInteger(l.guests) || l.guests < 0 || (amount(l.rate, 'quote rate'), false)
-          : !['item', 'discount'].includes(l.kind) || typeof l.label !== 'string' || l.label.length > 200 || (amount(l.amt, 'quote amount'), false)))
+          : !['item', 'discount'].includes(l.kind) || typeof l.label !== 'string' || l.label.length > 200 || (amount(l.amt, 'quote amount'), false)
+            // 6.2.0: an item charged per piece keeps its quantity × rate, and its amount is exactly that
+            || (l.qty !== undefined && (l.kind !== 'item' || !qtyOk(l.qty) || (amount(l.rate, 'quote item rate'), false) || Math.round(Math.round(l.qty * 100) * Math.round(l.rate * 100) / 100) !== Math.round(l.amt * 100)))
+            || (l.unit !== undefined && (typeof l.unit !== 'string' || l.unit.length > 20))))
         || [qt.terms, qt.text, qt.by].some(x => x !== undefined && (typeof x !== 'string' || x.length > 5000))
         || (qt.profile !== undefined && (typeof qt.profile !== 'object' || qt.profile === null || Object.values(qt.profile).some(v => typeof v !== 'string' || v.length > 1000)))
         || (qt.snap !== undefined && (!qt.snap || typeof qt.snap.event?.name !== 'string' || typeof qt.snap.event?.date !== 'string' || (qt.snap.event.venue !== undefined && typeof qt.snap.event.venue !== 'string')
@@ -737,7 +749,7 @@ export async function importAllData(payload, mode = 'replace', { migration = fal
     });
   }));
 }
-export const APP_VERSION = '6.1.0';
+export const APP_VERSION = '6.2.0';
 const COUNT_METHOD_IDS = ['tokens', 'tally', 'gate', 'coupons', 'joint', 'other'];
 // v4.18.0 kept menus in their own store (database version 5): copy them into meta once and empty that store
 export async function migrateLegacyMenus() {

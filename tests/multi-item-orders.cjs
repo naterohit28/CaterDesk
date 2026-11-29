@@ -68,7 +68,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
     await p.locator('#ask-actions button', { hasText: 'I have sent it' }).click(); await p.waitForTimeout(500);
     assert.deepEqual((await ev()).purchases.map(x => x.status), ['sent', 'sent', 'sent', 'sent']);
     await p.locator('[data-action="fs-open"]').first().click(); await p.waitForSelector('#fs-modal.active');
-    assert.match(await p.locator('#fs-text').innerText(), /OTHER ITEMS\n- Cooking Oil: 5 litres\n  Sample Frozen Foods \(9000000034\) · Sent/, '5.5.1: on the function sheet');
+    assert.match(await p.locator('#fs-text').innerText(), /\*OTHER ITEMS\*\n🛒 Cooking Oil — Sample Frozen Foods · 5 litres · Sent[^]*Sample Frozen Foods 9000000034/, '5.5.1: on the function sheet');
     await p.locator('#fs-modal [data-action="close-modal"]').first().click(); await p.waitForTimeout(200);
   });
 
