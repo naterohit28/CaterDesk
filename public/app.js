@@ -28,7 +28,7 @@ import * as drive from './drive-backup.js';
 import { DRIVE_CLIENT_ID, DRIVE_ORIGINS } from './drive-config.js';
 
 // Shown in Settings; bump with each release so the phone can confirm which code it runs
-const APP_BUILD = '6.0.0';
+const APP_BUILD = '6.1.0';
 
 /* ── STATE ───────────────────────────────────────── */
 // drafts: bills snapped but not filled in yet. Stored in the expenses store with
@@ -362,6 +362,7 @@ function saveExpSnapshot() {
    the app so it works offline. Each release adds one entry (version, release date, English and Marathi). No popup after
    updates: only an entry marked `intro` (a notable change) shows a small card on Home once, which can be dismissed. */
 const WHATS_NEW = [
+  { v: '6.1.0', date: '2026-11-29', intro: true, en: 'One Menu & orders section on the event page: tap a meal (Breakfast, Lunch, High tea, Dinner) to see only that meal. Each dish is listed once, under who makes it: our kitchen, a counter with its order, or an item to buy. A dot shows a meal with something still to order. Guests and price per plate can now be changed in the meal’s menu sheet, and breakfast and high tea packages are easier to find there.', mr: 'कार्यक्रमात एकच "मेनू व ऑर्डर" विभाग: जेवण निवडा (नाश्ता, दुपारचे, हाय टी, रात्रीचे), फक्त त्याचाच मेनू दिसेल. प्रत्येक पदार्थ एकदाच, बनवणाऱ्याखाली: आपले किचन, काउंटर व त्याची ऑर्डर, किंवा विकत घ्यायचे. ठिपका म्हणजे अजून ऑर्डर बाकी. जेवणाच्या मेनूमध्येच पाहुणे व प्रति ताट दर बदलता येतो; नाश्ता व हाय टी पॅकेज सहज सापडतात.' },
   { v: '6.0.0', date: '2026-11-28', intro: true, en: 'Type it in words: on Home, write or speak what happened ("Sabzi ka 4500 cash diya", "Client ne 50 thousand advance diya", "Dinner ke liye 15 boys"), in English, Hindi or Marathi. CaterDesk shows what it understood, asks what it is not sure of (which event, paid or credit), then opens the usual form filled in. Nothing is saved until you check it and press Save. The microphone works where the phone is online; offline, use the 🎤 on your keyboard.', mr: 'शब्दांत लिहा: होमवर काय झाले ते लिहा किंवा बोला (इंग्रजी, हिंदी, मराठी). CaterDesk समजलेले दाखवते, शंका असेल ते विचारते, मग नेहमीचा फॉर्म भरून उघडते. तपासून जतन केल्याशिवाय काहीही जतन होत नाही.' },
   { v: '5.6.2', date: '2026-11-28', intro: true, en: 'Events, Expenses and Vendors all open with the search bar on top. When you choose an event for an expense, a shared bill or a vendor payment, it now shows the venue and date ("Sample Lawns, Vashi · 12 Dec"); two functions at the same place on the same day also show the time or name. WhatsApp messages to vendors name the venue and date, never the client.', mr: 'तिन्ही टॅबमध्ये शोध सर्वात वर. खर्च, वाटलेले बिल किंवा विक्रेता देयकासाठी कार्यक्रम निवडताना ठिकाण आणि तारीख दिसते. विक्रेत्यांना WhatsApp वर ठिकाण आणि तारीख जाते, ग्राहकाचे नाव नाही.' },
   { v: '5.6.0', date: '2026-11-27', intro: true, en: 'A closing report for each event: bill, GST, money received, costs by supplier and contractor, contribution and what is still open. Home lists pending work: cooks and orders to confirm, labour rates, events to reconcile. Quick event for a small job. Hinglish as a language in Settings. More expense items, the ones you use first.', mr: 'प्रत्येक कार्यक्रमाचा हिशोब अहवाल. होमवर बाकी कामे. छोट्या कामासाठी छोटा कार्यक्रम. सेटिंग्जमध्ये Hinglish भाषा. खर्चाचे अधिक प्रकार, नेहमीचे आधी.' },
@@ -1380,11 +1381,9 @@ async function showEvDetail(id, { fromHistory = false } = {}) {
 
     ${ev.notes ? `<div class="card pad"><div class="label">Notes – नोंदी</div><div class="notes-text" data-nl>${esc(ev.notes)}</div></div>` : ''}
 
-    ${mealMenuCard(ev)}
+    ${menuSection(ev)}
     ${menu && !MEAL_ORDER.some(m => ev.mealPlan?.[m]?.menu) ? `<details class="card pad"><summary class="label" style="cursor:pointer">${tr(`${esc(menu.name)} menu · ${menu.items.length} items`, `${esc(menu.name)} मेनू · ${menu.items.length}`)}</summary>
       <ul class="notes-text" data-nl style="margin:var(--s2) 0 0;padding-left:1.2em">${menu.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul></details>` : ''}
-
-    ${menuOrdersCard(ev)}
 
     ${labourCard(ev)}
 
@@ -1983,45 +1982,6 @@ function movedOrders(ev) {
     ...(ev.purchases || []).filter(p => offDate(ev, p)).map(p => ({ what: p.item, ven: D.vendors.find(v => v.id === p.venId)?.name || '', date: p.date }))];
 }
 
-function menuOrdersCard(ev) {
-  const dishes = ev.dishes || [];
-  if (!dishes.length && !(ev.orders || []).length) return `
-    <div class="sec"><span class="sec-title">Menu & orders – मेनू व ऑर्डर</span></div>
-    <div class="card pad"><div class="meta">${tr('Add the dishes agreed with the client. Counter items become vendor orders you can send on WhatsApp.', 'ग्राहकाशी ठरलेले पदार्थ जोडा. काउंटरचे पदार्थ विक्रेत्यांना ऑर्डर म्हणून WhatsApp वर पाठवता येतात.')}</div>
-      <button type="button" class="btn-sm" style="margin-top:var(--s3)" data-action="menu-edit">${icon('plus', 16)}${tr('Add menu', 'मेनू जोडा')}</button></div>${buyCard(ev)}`;   // purchases already made stay reachable when the menu is emptied
-  const groups = dishGroups(ev), rows = counterRows(ev);
-  const orders = ev.orders || [];
-  const counters = rows.map(r => {
-    const { head, names } = r;
-    const o = [...orders].reverse().find(x => x.status !== 'cancelled' && rowOf(ev, x, rows)?.key === r.key);
-    const ven = D.vendors.find(v => v.id === (o?.venId || (ev.outsourced ? ev.outVenId : counterVendor(head))));
-    const st = o && orderStatus(o, ev);
-    return `<div class="row" style="min-height:56px" data-counter="${esc(r.key)}">
-      <div class="row-ic">${icon('utensils', 18)}</div>
-      <div class="row-body"><div class="title-sm trunc">${ev.outsourced ? tr('Whole event', 'संपूर्ण कार्यक्रम') : esc(short(head))}${r.label ? ` · ${esc(r.label)}` : ''}${ven ? ` · <span data-nl>${esc(ven.name)}</span>` : ''}</div>
-        <div class="meta trunc" data-nl>${esc(names.join(', '))}</div>${counterPlanLine(ev, head, o, r.svcId)}${offDate(ev, o) ? `<div class="meta due" data-off-date>${offDateText(o.date)}</div>` : ''}</div>
-      ${o ? `<button type="button" class="chip ${o.menuChanged ? 'due' : st.tone}" data-action="order-status" data-id="${esc(o.id)}">${o.menuChanged ? tr('Menu changed · resend', 'मेनू बदलला · पुन्हा पाठवा') : (x => tr(st.en + x, st.mr + x))(o.plates ? ' · ' + o.plates : '')}</button>`
-          : `<button type="button" class="btn-sm" data-action="order-new" data-id="${esc(head)}" data-svc="${esc(r.svcId)}">${icon('message', 16)}${tr('Order', 'ऑर्डर')}</button>`}
-    </div>`;
-  }).join('');
-  const kitchen = groups.get('') || [];
-  return `
-    <div class="sec"><span class="sec-title">Menu & orders – मेनू व ऑर्डर</span>
-      <button type="button" class="btn-sm" data-action="menu-edit">${icon('pencil', 16)}${tr('Edit', 'बदला')}</button></div>
-    <div class="card list" id="menu-orders">
-      ${counters || (dishes.length ? '' : `<div class="list-empty">${tr('No dishes on the menu.', 'मेनूमध्ये पदार्थ नाहीत.')}</div>`) || `<div class="list-empty">${tr('No counter items found. Tap a dish below to say which counter supplies it.', 'काउंटरचे पदार्थ सापडले नाहीत. खालील पदार्थावर टॅप करा.')}</div>`}
-      ${kitchen.length ? `<div class="row" style="min-height:48px"><div class="row-ic">${icon('basket', 18)}</div>
-        <div class="row-body"><div class="title-sm">${tr('Our kitchen', 'आपले किचन')}</div><div class="meta" data-nl>${esc(kitchen.join(', '))}</div></div></div>` : ''}
-      ${ev.outsourced ? `<div class="meta" style="padding:var(--s3) var(--s4)">${tr('Outsourced event: the full menu goes to the caterer doing the event.', 'आउटसोर्स कार्यक्रम: संपूर्ण मेनू त्या केटररला जातो.')}</div>` : `<div style="padding:var(--s3) var(--s4)">
-        <div class="meta" style="margin-bottom:var(--s2)">${tr('Tap a dish to change where it comes from', 'पदार्थ कुठून येतो ते बदलण्यासाठी टॅप करा')}</div>
-        <div class="chips-row" style="margin:0;padding:0;flex-wrap:wrap">${dishes.map((d, i) =>
-          `<button type="button" class="f-chip" data-action="dish-assign" data-id="${i}" data-nl style="max-width:100%;overflow:hidden;text-overflow:ellipsis">${esc(d.name)}${d.src ? ` · ${esc(SRC_NAME[d.src])}` : ''}${d.head ? ` · ${esc(short(d.head))}` : ''}${d.part ? ' · part' : ''}${d.at === 'venue' ? ' · at venue' : ''}${d.meal ? ` · ${esc(MEALS[d.meal] || '')}${isUnassigned(ev, d) ? ' (not in this event)' : ''}` : ''}</button>`).join('')}</div>
-        ${dishes.some(d => isUnassigned(ev, d)) ? `<div class="meta" style="margin-top:var(--s2);color:var(--due)">${tr('Some dishes are for a meal no longer in this event. They are kept but not ordered: edit the menu to choose a meal for them.', 'काही पदार्थ आता नसलेल्या जेवणाचे आहेत. मेनू बदलून जेवण निवडा.')}</div>` : ''}
-      </div>`}
-      ${offMenuOrders(ev)}
-    </div>${buyCard(ev)}`;
-}
-
 /* ── PURCHASES (4.28.0): things bought ready-made, or bought and finished by us ──────────────
    Kept apart from counter orders (ev.orders). One purchase is one item for one meal (or for every meal, when the dish
    is served at every meal): supplier, quantity and unit, delivery date and time, instructions and an optional
@@ -2039,7 +1999,7 @@ function buyRows(ev) {
     if (!d.src || d.preview) continue;
     const svc = d.shared ? '' : s.id, key = buyKey(svc, d.name);
     if (seen.has(key)) continue; seen.add(key);
-    rows.push({ key, svc, name: d.name, src: d.src, meal: d.shared ? '' : s.meal,
+    rows.push({ key, svc, ref: d.ref, name: d.name, src: d.src, meal: d.shared ? '' : s.meal,
       label: d.shared ? (services.length > 1 ? 'Every meal' : '') : s.meal ? svcLabel(ev, s, services) : '' });
   }
   return rows;
@@ -2065,23 +2025,6 @@ function buyStatus(p) {
   return purchaseBillOf(p) ? { en: 'Delivered · billed', mr: 'आले · बिल', tone: 'pos' } : { en: 'Delivered · bill not in', mr: 'आले · बिल नाही', tone: 'due' };
 }
 const qtyText = p => `${p.qty} ${UNIT_NAME[p.unit] || p.unit}`;
-function buyCard(ev) {
-  const rows = buyRows(ev), keys = new Set(rows.map(r => r.key));
-  const off = new Map();
-  for (const p of ev.purchases || []) if (p.status !== 'cancelled' && !keys.has(buyKey(p.svc, p.item))) off.set(buyKey(p.svc, p.item), p);
-  if (!rows.length && !off.size) return '';
-  const chip = p => { const st = buyStatus(p), ven = D.vendors.find(v => v.id === p.venId);
-    return `<button type="button" class="chip ${p.changed ? 'due' : st.tone}" data-action="buy-status" data-id="${esc(p.id)}">${p.changed ? tr('Menu changed · review', 'मेनू बदलला · तपासा') : tr(st.en, st.mr)}</button>`; };
-  // warn: the "sent for another date" line (built with tr(), so it is HTML and must not go through esc() — 4.31.23)
-  const line = (title, meta, end, key, warn = '') => `<div class="row" style="min-height:56px"${key ? ` data-buy="${esc(key)}"` : ''}><div class="row-ic">${icon('basket', 18)}</div>
-      <div class="row-body"><div class="title-sm trunc" data-nl>${title}</div><div class="meta trunc" data-nl>${meta}</div>${warn}</div>${end}</div>`;
-  return `<div class="sec"><span class="sec-title">${tr('To buy', 'विकत घ्यायचे')}</span><span class="meta">${tr('bought ready-made or to finish', 'तयार / आपण पूर्ण करू')}</span></div>
-    <div class="card list" id="buy-list">${rows.map(r => { const p = buyOf(ev, r.key), ven = p && D.vendors.find(v => v.id === p.venId);
-      return line(esc(r.name), [r.label, SRC_NAME[r.src], p ? `${ven?.name || ''} · ${qtyText(p)}` : ''].filter(Boolean).map(esc).join(' · '),
-        p ? chip(p) : `<button type="button" class="btn-sm" data-action="buy-new" data-id="${esc(r.key)}">${icon('message', 16)}${tr('Order', 'ऑर्डर')}</button>`, r.key,
-        offDate(ev, p) ? `<div class="meta due" data-off-date>${offDateText(p.date)}</div>` : ''); }).join('')}
-    ${[...off.values()].map(p => line(esc(p.item), `${p.extra ? tr('Other item', 'इतर वस्तू') : tr('Not on the current menu', 'सध्याच्या मेनूत नाही')} · ${esc(qtyText(p))}${p.grp ? ` · ${esc(D.vendors.find(v => v.id === p.venId)?.name || '')}` : ''}`, chip(p))).join('')}</div>`;
-}
 // Purchases already given to a supplier whose item later left the menu, moved to another meal or changed sourcing
 function purchasesHit(before, after) {
   const was = new Map(buyRows(before).map(r => [r.key, r])), now = new Map(buyRows(after).map(r => [r.key, r]));
@@ -3094,35 +3037,140 @@ function dishCourses(dishes) {
   return order.map(k => `<div class="svc-cat">${single ? '' : `<div class="cat-l">${esc(k ? CAT_NAME[k] || k : 'Other dishes')}</div>`}
     <div class="dish-pills">${groups.get(k).map(dishPill).join('')}</div></div>`).join('');
 }
-function mealMenuCard(ev) {
-  // No meals chosen: the dishes are one general menu, which can still be approved and sent
-  if (!(ev.meals || []).length) return approvalBar(ev);
+/* ── MENU & ORDERS (event page, 6.1.0) ──
+   Owner, 29 Nov 2026: "Menu by meal", "Menu & orders" and "To buy" listed the same dishes three times; with a full
+   package and several meals the page ran to about 12 screens. They are one section now. Meal tabs show one meal at a
+   time (a dot marks a meal with something still to do). Each meal lists its dishes once, under whoever makes them: our
+   kitchen (by course), each counter with its vendor order, each bought item with its purchase. A dish is tapped to
+   change where it comes from, as before. Orders and purchases no longer on the menu stay under Other orders. Only the
+   screen changed: menus, orders, purchases, guests and rates are stored exactly as before. */
+const mealTab = {};          // event id → the meal tab on screen (this visit only)
+const KITCHEN_FOLD = 8;      // more kitchen dishes than this: the list folds to one line until tapped
+const sepJoin = parts => parts.join('<span class="mo-sep">, </span>');
+// One dish as a tap target (where it comes from), with its food-type mark and diet marks
+let moMarks = true;   // food-type marks: shown only where a meal mixes veg with non-veg or egg
+function moDish(ev, d, name = d.name) {
+  const diet = (d.diet || []).map(x => DIET_NAME[x]).join(', ');
+  const inner = `${d.type && moMarks ? `<i class="ft ft-${d.type}" aria-hidden="true"></i><span class="sr">${TYPE_NAME[d.type]}: </span>` : ''}${esc(name)}${diet ? ` <small>${esc(diet)}</small>` : ''}`;
+  return ev.outsourced || !Number.isInteger(d.ref) ? `<span class="mo-dish" data-nl>${inner}</span>`
+    : `<button type="button" class="mo-dish" data-action="dish-assign" data-id="${d.ref}" data-nl>${inner}</button>`;
+}
+// Our kitchen's dishes, a line per course ("Starter: …"); one plain line when no course is set
+function moCourses(ev, dishes) {
+  const groups = new Map();
+  for (const d of dishes) { const k = d.cat || ''; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(d); }
+  const order = [...DISH_CATS.map(([k]) => k).filter(k => groups.has(k)), ...[...groups.keys()].filter(k => k && !CAT_NAME[k]), ...(groups.has('') ? [''] : [])];
+  const list = k => sepJoin(groups.get(k).map(d => moDish(ev, d, kitchenName(d))));
+  if (order.length === 1 && order[0] === '') return `<div class="mo-line">${list('')}</div>`;
+  return order.map(k => `<div class="mo-line"><b class="mo-cl">${esc(k ? CAT_NAME[k] || k : 'Other')}:</b> ${list(k)}</div>`).join('');
+}
+// The newest order still standing for a counter row
+const rowOrder = (ev, r, rows) => [...(ev.orders || [])].reverse().find(x => x.status !== 'cancelled' && rowOf(ev, x, rows)?.key === r.key);
+const orderChip = (ev, o) => { const st = orderStatus(o, ev);
+  return `<button type="button" class="chip ${o.menuChanged ? 'due' : st.tone}" data-action="order-status" data-id="${esc(o.id)}">${o.menuChanged ? tr('Menu changed · resend', 'मेनू बदलला · पुन्हा पाठवा') : (x => tr(st.en + x, st.mr + x))(o.plates ? ' · ' + o.plates : '')}</button>`; };
+const buyChip = p => { const st = buyStatus(p);
+  return `<button type="button" class="chip ${p.changed ? 'due' : st.tone}" data-action="buy-status" data-id="${esc(p.id)}">${p.changed ? tr('Menu changed · review', 'मेनू बदलला · तपासा') : tr(st.en, st.mr)}</button>`; };
+function moCounterRow(ev, r, rows) {
+  const o = rowOrder(ev, r, rows);
+  const ven = D.vendors.find(v => v.id === (o?.venId || (ev.outsourced ? ev.outVenId : counterVendor(r.head))));
+  return `<div class="row mo-row" data-counter="${esc(r.key)}">
+      <div class="row-body"><div class="mo-top"><div class="title-sm trunc">${ev.outsourced ? tr('Whole event', 'संपूर्ण कार्यक्रम') : esc(short(r.head))}${ven ? ` · <span data-nl>${esc(ven.name)}</span>` : ''}</div>
+        ${o ? orderChip(ev, o) : `<button type="button" class="btn-sm" data-action="order-new" data-id="${esc(r.head)}" data-svc="${esc(r.svcId)}">${icon('message', 16)}${tr('Order', 'ऑर्डर')}</button>`}</div>
+        <div class="meta mo-dishes">${ev.outsourced ? `<span data-nl>${esc(r.names.join(', '))}</span>` : sepJoin(r.dishes.map(d => moDish(ev, d)))}</div>${counterPlanLine(ev, r.head, o, r.svcId)}${offDate(ev, o) ? `<div class="meta due" data-off-date>${offDateText(o.date)}</div>` : ''}</div>
+    </div>`;
+}
+function moBuyRow(ev, r, withMeal = false) {
+  const p = buyOf(ev, r.key), ven = p && D.vendors.find(v => v.id === p.venId);
+  const meta = [withMeal ? r.label : '', SRC_NAME[r.src], p ? `${ven?.name || ''} · ${qtyText(p)}` : ''].filter(Boolean).map(esc).join(' · ');
+  const d = Number.isInteger(r.ref) ? (ev.dishes || [])[r.ref] : null;
+  return `<div class="row mo-row" data-buy="${esc(r.key)}">
+      <div class="row-body"><div class="mo-top"><div class="title-sm trunc">${d ? moDish(ev, { ...d, ref: r.ref }) : `<span data-nl>${esc(r.name)}</span>`}</div>
+        ${p ? buyChip(p) : `<button type="button" class="btn-sm" data-action="buy-new" data-id="${esc(r.key)}">${icon('message', 16)}${tr('Order', 'ऑर्डर')}</button>`}</div>
+        <div class="meta trunc" data-nl>${meta}</div>${offDate(ev, p) ? `<div class="meta due" data-off-date>${offDateText(p.date)}</div>` : ''}</div></div>`;
+}
+// Orders and purchases whose dishes are no longer on the menu (or items bought apart from the menu): kept in view
+function otherOrders(ev) {
+  const keys = new Set(buyRows(ev).map(r => r.key)), off = new Map();
+  for (const p of ev.purchases || []) if (p.status !== 'cancelled' && !keys.has(buyKey(p.svc, p.item))) off.set(buyKey(p.svc, p.item), p);
+  const buys = [...off.values()].map(p => `<div class="row mo-row" data-buy-off="${esc(p.id)}">
+      <div class="row-body"><div class="mo-top"><div class="title-sm trunc" data-nl>${esc(p.item)}</div>${buyChip(p)}</div><div class="meta trunc" data-nl>${p.extra ? tr('Other item', 'इतर वस्तू') : tr('Not on the current menu', 'सध्याच्या मेनूत नाही')} · ${esc(qtyText(p))}${p.grp ? ` · ${esc(D.vendors.find(v => v.id === p.venId)?.name || '')}` : ''}</div>${offDate(ev, p) ? `<div class="meta due" data-off-date>${offDateText(p.date)}</div>` : ''}</div></div>`).join('');
+  const orders = offMenuOrders(ev);
+  if (!orders && !buys) return '';
+  return `<div class="card list" id="other-orders">${orders}${buys ? `<div class="meta" style="padding:var(--s3) var(--s4) 0">${tr('Other things bought', 'इतर खरेदी')}</div>${buys}` : ''}</div>`;
+}
+// What a meal still needs: a library menu not confirmed, a counter or bought item not ordered, or an order to look at again
+function mealToDo(ev, s, cs, bs, rows) {
+  if (s.fromTemplate) return true;
+  if (cs.some(r => { const o = rowOrder(ev, r, rows); return !o || o.menuChanged || offDate(ev, o); })) return true;
+  return bs.some(r => { const p = buyOf(ev, r.key); return !p || p.changed || offDate(ev, p); });
+}
+function showMealTab(id) {
+  mealTab[curRef] = id;
+  document.querySelectorAll('#meal-menus .svc-card').forEach(c => { c.hidden = c.dataset.svc !== id; });
+  document.querySelectorAll('#meal-tabs [data-action="meal-tab"]').forEach(b => { const on = b.dataset.id === id; b.setAttribute('aria-selected', String(on)); b.setAttribute('aria-pressed', String(on)); });
+}
+function menuSection(ev) {
+  const dishes = ev.dishes || [], noMeals = !(ev.meals || []).length;
+  const other = otherOrders(ev);
+  if (noMeals && !dishes.length && !(ev.orders || []).length) return `
+    <div class="sec"><span class="sec-title">Menu & orders – मेनू व ऑर्डर</span></div>
+    <div class="card pad"><div class="meta">${tr('Add the dishes agreed with the client. Counter items become vendor orders you can send on WhatsApp.', 'ग्राहकाशी ठरलेले पदार्थ जोडा. काउंटरचे पदार्थ विक्रेत्यांना ऑर्डर म्हणून WhatsApp वर पाठवता येतात.')}</div>
+      <button type="button" class="btn-sm" style="margin-top:var(--s3)" data-action="menu-edit">${icon('plus', 16)}${tr('Add menu', 'मेनू जोडा')}</button></div>${other}`;   // purchases already made stay reachable when the menu is emptied
   const { services, unassigned, changedElsewhere } = eventServices(ev);
-  const shared = (services[0]?.dishes || []).filter(d => d.shared);
+  const rows = counterRows(ev), buys = buyRows(ev), many = services.length > 1;
+  const sel = services.some(s => s.id === mealTab[ev.id]) ? mealTab[ev.id] : services[0].id;
+  const shared = many ? (services[0]?.dishes || []).filter(d => d.shared) : [];
+  const todo = {};
   const cards = services.map(s => {
-    const own = s.dishes.filter(d => !d.shared);
-    const facts = [s.date ? fmtDate(s.date) : '', s.time || '', s.guests ? `${s.guests} guests` : '', s.rate ? `${fmtCurrency(s.rate)} / plate` : ''].filter(Boolean).join(' · ');
+    const own = s.dishes.filter(d => !d.preview && !(many && d.shared));
+    moMarks = new Set(s.dishes.filter(d => !d.preview).map(d => d.type || 'veg')).size > 1;
+    const kitchen = ev.outsourced ? [] : own.filter(d => d.part || (!d.head && !d.src));
+    const cs = ev.outsourced ? [] : rows.filter(r => r.svc?.id === s.id);
+    const bs = buys.filter(r => r.svc === s.id || (!many && r.svc === ''));
+    todo[s.id] = !ev.outsourced && mealToDo(ev, s, cs, bs, rows);
+    const done = cs.filter(r => rowOrder(ev, r, rows)).length + bs.filter(r => buyOf(ev, r.key)).length, total = cs.length + bs.length;
+    const facts = [s.date ? fmtDate(s.date) : '', s.time || '', s.guests ? `${s.guests} guests` : '', own.length ? `${own.length} dish${own.length > 1 ? 'es' : ''}` : ''].filter(Boolean).join(' · ');
+    const title = noMeals ? tr('Menu', 'मेनू') : esc(svcTitle(s, services));
+    const kRow = kitchen.length ? (kitchen.length > KITCHEN_FOLD
+      ? `<div class="row mo-row" data-kitchen><div class="row-body"><details class="mo-fold"><summary class="title-sm">${tr(`Our kitchen · ${kitchen.length} dishes`, `आपले किचन · ${kitchen.length} पदार्थ`)}</summary><div class="meta mo-dishes">${moCourses(ev, kitchen)}</div></details></div></div>`
+      : `<div class="row mo-row" data-kitchen><div class="row-body"><div class="title-sm">${tr('Our kitchen', 'आपले किचन')}</div><div class="meta mo-dishes">${moCourses(ev, kitchen)}</div></div></div>`) : '';
+    const list = kRow + cs.map(r => moCounterRow(ev, r, rows)).join('') + bs.map(r => moBuyRow(ev, r)).join('');
     const tplLine = s.fromTemplate
-      ? `<div class="svc-from"><div class="meta">${tr(`From ${esc(s.template.name)} menu · ${own.length} dishes · not confirmed yet`, `${esc(s.template.name)} मेनू · ${own.length} पदार्थ · अजून पक्के नाही`)}</div>
+      ? `<div class="svc-from"><div class="meta">${tr(`From ${esc(s.template.name)} menu · ${s.dishes.filter(d => d.preview).length} dishes · not confirmed yet`, `${esc(s.template.name)} मेनू · अजून पक्के नाही`)}</div>
           <button type="button" class="btn-sm" data-action="svc-use" data-id="${esc(s.id)}">${icon('check', 16)}${tr('Use these dishes', 'हे पदार्थ घ्या')}</button></div>`
       : s.template ? `<div class="meta svc-tpl">${tr(`Started from ${esc(s.template.name)} menu`, `${esc(s.template.name)} मेनूवरून`)}</div>` : '';
-    return `<div class="card pad svc-card" data-svc="${esc(s.id)}" data-meal-menu="${esc(s.meal)}">
-      <div class="svc-h"><div class="svc-t"><div class="title-sm">${esc(svcTitle(s, services))}${s.fromTemplate ? ` <span class="chip due" data-preview>${tr('Preview · not saved', 'फक्त पाहणी')}</span>` : ''}</div>${facts ? `<div class="meta" data-nl>${esc(facts)}</div>` : ''}</div>
-        <button type="button" class="btn-sm" data-action="svc-edit" data-id="${esc(s.id)}" aria-label="Edit ${esc(svcTitle(s, services))} menu">${icon('pencil', 16)}${tr('Edit', 'बदला')}</button></div>
-      ${own.length ? dishCourses(own) : `<div class="meta">${tr('No dishes yet', 'अजून पदार्थ नाहीत')}</div>`}
-      ${tplLine}
+    return `<div class="card svc-card mo-card" data-svc="${esc(s.id)}" data-meal-menu="${esc(s.meal || 'all')}"${many && s.id !== sel ? ' hidden' : ''}>
+      <div class="mo-h"><div class="title-sm">${title}${s.fromTemplate ? ` <span class="chip due" data-preview>${tr('Preview · not saved', 'फक्त पाहणी')}</span>` : ''}</div>
+        <button type="button" class="btn-sm mo-edit" ${noMeals ? 'data-action="menu-edit"' : `data-action="svc-edit" data-id="${esc(s.id)}"`} aria-label="Edit ${title} menu">${icon('pencil', 14)}${tr('Edit', 'बदला')}</button></div>
+      ${facts ? `<div class="meta" data-nl>${esc(facts)}</div>` : ''}
+      ${total ? `<div class="mo-prog"><span class="chip ${done < total ? 'due' : 'pos'}" data-progress>${tr(`${done} of ${total} ordered`, `${total} पैकी ${done} ऑर्डर`)}</span></div>` : ''}
+      ${s.fromTemplate ? `${dishCourses(s.dishes.filter(d => d.preview))}${tplLine}` : ''}
+      ${ev.outsourced && own.length ? dishCourses(own) : ''}
+      ${list ? `<div class="list mo-list">${list}</div>` : !own.length && !s.fromTemplate ? `<div class="meta">${tr('No dishes yet', 'अजून पदार्थ नाहीत')}</div>` : ''}
+      ${s.fromTemplate ? '' : tplLine}
     </div>`;
   }).join('');
-  return `<div class="sec"><span class="sec-title">Menu by meal – जेवणानुसार मेनू</span>
-      <button type="button" class="btn-sm" data-action="svc-add">${icon('plus', 16)}${tr('Add menu', 'मेनू जोडा')}</button></div>
+  const tabs = many ? `<div class="chips-row meal-tabs" id="meal-tabs" role="tablist" aria-label="Meals">${services.map(s => `<button type="button" class="f-chip" role="tab" data-action="meal-tab" data-id="${esc(s.id)}" aria-selected="${s.id === sel}" aria-pressed="${s.id === sel}">${esc(svcTitle(s, services))}${todo[s.id] ? `<span class="tab-dot" role="img" aria-label="needs action"></span>` : ''}</button>`).join('')}</div>` : '';
+  moMarks = new Set(dishes.map(d => d.type || 'veg')).size > 1;
+  const sharedBuys = many ? buys.filter(r => r.svc === '') : [];
+  const outRow = ev.outsourced && rows.length ? `<div class="card list">${rows.map(r => moCounterRow(ev, r, rows)).join('')}
+      <div class="meta" style="padding:var(--s3) 0">${tr('Outsourced event: the full menu goes to the caterer doing the event.', 'आउटसोर्स कार्यक्रम: संपूर्ण मेनू त्या केटररला जातो.')}</div></div>` : '';
+  const tip = !ev.outsourced && dishes.some(d => !isUnassigned(ev, d)) ? `<div class="meta mo-tip">${tr('Tap a dish to change where it comes from', 'पदार्थ कुठून येतो ते बदलण्यासाठी टॅप करा')}</div>` : '';
+  // Two ways in, as before: Add menu (one meal) and Edit (every meal at once, e.g. a pasted menu with meal headings)
+  return `<div class="sec"><span class="sec-title">Menu & orders – मेनू व ऑर्डर</span>
+      <div class="row-btns mo-btns">${noMeals ? '' : `<button type="button" class="btn-sm" data-action="svc-add">${icon('plus', 16)}${tr('Add menu', 'मेनू जोडा')}</button>`}
+        <button type="button" class="btn-sm" data-action="menu-edit" aria-label="Edit the whole menu">${icon('pencil', 16)}${tr('Edit', 'बदला')}</button></div></div>
     ${approvalBar(ev)}
     ${changedElsewhere ? `<div class="card pad due-note" role="status">${tr('This menu was changed in an older version of the app. Check each meal before sending it to the client or vendors.', 'हा मेनू जुन्या आवृत्तीत बदलला. पाठवण्याआधी प्रत्येक जेवण तपासा.')}</div>` : ''}
-    <div class="svc-list" id="meal-menus">${cards}
-      ${shared.length ? `<div class="meta svc-shared" data-nl>${tr('Every meal', 'सर्व जेवण')}: ${esc(shared.map(d => d.name).join(', '))}</div>` : ''}
-      ${unassigned.length ? `<div class="card pad due-note" id="svc-unassigned"><div class="title-sm">${tr('Not in any meal', 'कोणत्याही जेवणात नाही')}</div>
-        <div class="meta" data-nl>${esc(unassigned.map(d => `${d.name} (${MEALS[d.meal] || d.meal})`).join(', '))}</div>
-        <div class="meta">${tr('Their meal is no longer in this event. They are kept, but not served or ordered. Choose a meal for them in Event menu.', 'त्यांचे जेवण आता कार्यक्रमात नाही. ठेवले आहेत, पण वाढले/ऑर्डर होत नाहीत.')}</div></div>` : ''}
-    </div>`;
+    <div class="mo" id="menu-orders">${outRow}${tabs}
+      <div class="svc-list" id="meal-menus">${cards}
+        ${shared.length ? `<div class="meta svc-shared" data-nl>${tr('Every meal', 'सर्व जेवण')}: ${sepJoin(shared.map(d => moDish(ev, d, kitchenName(d))))}</div>` : ''}
+        ${sharedBuys.length ? `<div class="card list mo-list" data-shared-buys>${sharedBuys.map(r => moBuyRow(ev, r, true)).join('')}</div>` : ''}
+        ${unassigned.length ? `<div class="card pad due-note" id="svc-unassigned"><div class="title-sm">${tr('Not in any meal', 'कोणत्याही जेवणात नाही')}</div>
+          <div class="meta" data-nl>${esc(unassigned.map(d => `${d.name} (${MEALS[d.meal] || d.meal})`).join(', '))}</div>
+          <div class="meta">${tr('Their meal is no longer in this event. They are kept, but not served or ordered. Choose a meal for them in Event menu.', 'त्यांचे जेवण आता कार्यक्रमात नाही. ठेवले आहेत, पण वाढले/ऑर्डर होत नाहीत.')}</div></div>` : ''}
+        ${tip}
+      </div>${other}</div>`;
 }
 
 /* ── CLIENT-APPROVED MENU (event page) ── */
@@ -3343,7 +3391,8 @@ function svcLabel(ev, s, all) {
   const repeat = all.filter(x => x.meal === s.meal).length > 1, other = s.date && s.date !== ev.date;
   return svcTitle(s, all) + (repeat || other ? ` · ${fmtDate(s.date || ev.date)}` : '');
 }
-const svcDirty = () => !!svcState?.id && (svcDishKey(svcState.draft) !== svcState.base || q('svc-date').value !== svcState.date0 || q('svc-time').value !== svcState.time0 || q('svc-tpl').value !== svcState.tpl0);
+const svcDirty = () => !!svcState?.id && (svcDishKey(svcState.draft) !== svcState.base || q('svc-date').value !== svcState.date0 || q('svc-time').value !== svcState.time0 || q('svc-tpl').value !== svcState.tpl0
+  || q('svc-guests').value !== svcState.guests0 || q('svc-rate').value !== svcState.rate0);
 function openServiceSheet(id = '') {
   const ev = D.events.find(e => e.id === curRef); if (!ev) return;
   const all = eventServices(ev).services;
@@ -3359,7 +3408,8 @@ function openServiceSheet(id = '') {
 function libraryOptions(meal, sel) {
   const g = menusForMeal(meal), opt = m => `<option value="${esc(m.id)}"${m.id === sel ? ' selected' : ''}>${esc(m.name)} · ${(m.items || []).length} dishes</option>`;
   const kept = sel && !allMenus().some(m => m.id === sel) && menuById(sel) ? opt(menuById(sel)) : '';
-  return `<option value="">No library menu – लायब्ररी मेनू नाही</option>${kept}`
+  // 6.1.0: the empty choice says how many packages suit this meal, so breakfast and high tea packages are found (owner, 29 Nov 2026)
+  return `<option value="">${g.suited.length ? `Choose a package · ${g.suited.length} for ${esc(MEALS[meal] || 'this meal')} – पॅकेज निवडा` : 'No package – पॅकेज नाही'}</option>${kept}`
     + (g.suited.length ? `<optgroup label="For ${MEALS[meal] || 'this meal'}">${g.suited.map(opt).join('')}</optgroup>` : '')
     + (g.general.length ? `<optgroup label="Any meal">${g.general.map(opt).join('')}</optgroup>` : '')
     + (g.other.length ? `<optgroup label="Other meals">${g.other.map(opt).join('')}</optgroup>` : '')
@@ -3375,11 +3425,16 @@ function loadService(id) {
   q('svc-date').value = s.date || ev.date || ''; q('svc-time').value = s.time || '';
   q('svc-tpl').innerHTML = libraryOptions(s.meal || 'dinner', s.template?.id || '');
   q('svc-libname').value = ''; q('svc-libprice').value = ''; clearFieldErrors();
-  svcState = { id: s.id, meal: s.meal, label, rate: s.rate || 0, existing: own.length, draft: structuredClone(own), base: svcDishKey(own), shared: s.dishes.filter(d => d.shared).map(d => d.name),
+  // Guests and price per plate of this meal (6.1.0): the same numbers as in Edit event; fixed once guests are being counted
+  const counting = guestCountStatus(ev, s.meal || 'all').started;
+  q('svc-guests').value = s.guests > 0 ? String(s.guests) : ''; q('svc-rate').value = s.rate > 0 ? String(s.rate) : '';
+  q('svc-guests').disabled = q('svc-rate').disabled = counting;
+  q('svc-gr-note').hidden = !counting; q('svc-gr-note').textContent = counting ? 'Guests are being counted at the event: guests and price stay as booked – मोजणी सुरू' : '';
+  svcState = { id: s.id, meal: s.meal, label, rate: s.rate || 0, guests0: q('svc-guests').value, rate0: q('svc-rate').value, main: !!s.main, existing: own.length, draft: structuredClone(own), base: svcDishKey(own), shared: s.dishes.filter(d => d.shared).map(d => d.name),
     date0: q('svc-date').value, time0: '' + (s.time || ''), tpl0: q('svc-tpl').value, from: '', mode: 'event' };
   // A meal whose library menu was chosen but has no dishes yet: its dishes are shown to review (saved only with Save)
   if (!own.length && s.fromTemplate) svcState.draft = s.dishes.filter(d => d.preview).map(d => ({ name: d.name, ...dishSource(d.name, learnedDishes(D.events)) })), svcState.from = s.template.name, svcState.previewKey = svcDishKey(svcState.draft);
-  q('svc-facts').textContent = [s.guests ? `${s.guests} guests` : '', s.rate ? `${fmtCurrency(s.rate)} / plate` : 'No price yet', own.length ? `${own.length} dish${own.length > 1 ? 'es' : ''} saved` : 'No dishes saved yet'].filter(Boolean).join(' · ');
+  q('svc-facts').textContent = [own.length ? `${own.length} dish${own.length > 1 ? 'es' : ''} saved` : 'No dishes saved yet'].filter(Boolean).join(' · ');
   setServiceMode('event');
   setServiceTitle(`${label} menu – मेनू`, `Save ${label} menu – जतन करा`, false);
   q('svc-add').value = '';
@@ -3484,11 +3539,18 @@ async function saveServiceSheet() {
     menuRec = { id: uid('MN'), name: name.slice(0, 80), meals: st.meal ? [st.meal] : [], slabs: [{ min: 0, rate: price }], items: st.draft.map(d => d.name).slice(0, 120) };
   }
   const date = q('svc-date').value, time = q('svc-time').value, v = q('svc-tpl').value;
+  // Guests and price per plate: a whole number of guests; a price needs guests (a meal is priced per guest)
+  const gRaw = q('svc-guests').value.trim(), rRaw = q('svc-rate').value.trim(), guests = Number(gRaw), rate = Number(rRaw || 0), gErr = {};
+  if (gRaw && !(Number.isInteger(guests) && guests >= 1 && guests <= 100000)) gErr['svc-guests'] = 'Guests: a whole number, 1 or more – पाहुण्यांची संख्या';
+  if (!gRaw && (rate > 0 || st.guests0)) gErr['svc-guests'] = 'Enter the guests for this meal – पाहुणे लिहा';
+  if (rRaw && !(rate >= 0 && Math.round(rate * 100) === rate * 100)) gErr['svc-rate'] = 'Price per plate, up to 2 decimals – दर लिहा';
+  if (Object.keys(gErr).length) { showFieldErrors(gErr); return; }
+  const grChanged = gRaw !== st.guests0 || rRaw !== st.rate0;
   const tplId = menuRec ? menuRec.id : v && v !== '__new' ? v : '';
   const all = eventServices(ev).services.map(s => {
     if (s.id !== st.id) return { ...s, dishes: s.dishes.filter(d => !d.preview) };
     const clean = st.draft.map(d => { const x = { ...d, head: d.head || '' }; if (!x.cat) delete x.cat; if (!x.type) delete x.type; if (!x.diet?.length) delete x.diet; return x; });
-    return { ...s, date: date && date !== ev.date ? date : undefined, time: time || undefined, template: tplId ? { id: tplId, name: menuRec?.name || menuById(tplId)?.name || tplId } : null,
+    return { ...s, date: date && date !== ev.date ? date : undefined, time: time || undefined, ...(grChanged ? { guests: gRaw ? guests : 0, rate: gRaw ? rate : 0 } : {}), template: tplId ? { id: tplId, name: menuRec?.name || menuById(tplId)?.name || tplId } : null,
       dishes: [...clean, ...s.dishes.filter(d => d.shared)] };
   });
   const patch = applyServices(ev, all);
@@ -3511,9 +3573,12 @@ async function saveServiceSheet() {
     } else await patchEvent(ev.id, patch);
   } catch (e) { btn.disabled = false; btn.textContent = label; showToast(e.message || 'Could not save. Nothing was changed.', 'error'); return; }
   btn.disabled = false; btn.textContent = label;
-  closeModals(); svcState = null;
+  closeModals(); svcState = null; mealTab[ev.id] = st.id;   // the saved meal is the one shown
   const flagged = (patch.orders || []).filter(o => o.menuChanged).length;
-  showToast(`${st.label} menu saved${menuRec ? ` · ${menuRec.name} added to the Menu Library` : ' for this event'}${flagged ? ` · ${flagged} order${flagged > 1 ? 's' : ''} sent earlier may need updating` : ''} – जतन झाले`, flagged ? 'error' : 'success');
+  // The bill is never changed from here: when the meal prices no longer add up to it, say so (the event page shows it too)
+  const after = D.events.find(e => e.id === ev.id), mt = after && mealPlanTotal(after.mealPlan || {});
+  const billOff = grChanged && mt?.lines.length && Math.round(Number(after.billing || 0) * 100) !== mt.totalPaise;
+  showToast(`${st.label} menu saved${menuRec ? ` · ${menuRec.name} added to the Menu Library` : ' for this event'}${flagged ? ` · ${flagged} order${flagged > 1 ? 's' : ''} sent earlier may need updating` : ''}${billOff ? ` · meals now come to ${fmtCurrency(mt.total)}; the bill is unchanged (Edit event to change it)` : ''} – जतन झाले`, flagged || billOff ? 'error' : 'success');
   refreshCurrent();
 }
 // "Use these dishes" on the event page: the library menu's dishes become the meal's own dishes
@@ -7275,6 +7340,7 @@ function bindAllEvents() {
       case 'menu-edit':    openMenuModal(); break;
       case 'svc-edit':     openServiceSheet(id); break;
       case 'svc-add':      openServiceSheet(); break;
+      case 'meal-tab':     showMealTab(id); break;
       case 'menu-approve': openApproveSheet(); break;
       case 'menu-versions': openVersionsSheet(); break;
       case 'menu-send':    openMenuDocSheet(); break;

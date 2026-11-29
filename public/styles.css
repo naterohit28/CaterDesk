@@ -797,3 +797,39 @@ button.d-brand:focus-visible { outline: 2px solid var(--brand-text); outline-off
 .link-btn { background: none; border: 0; padding: var(--s1, 4px) 0; color: var(--text-2); text-decoration: underline; font: inherit; font-size: var(--fs-sm); cursor: pointer; min-height: 32px; }
 #say-lang { margin-top: var(--s2); }
 .say-filled { margin: 0 0 var(--s3); padding: var(--s2) var(--s3); border-radius: 10px; background: var(--info-soft); color: var(--info); font-weight: 600; }
+
+/* ── MENU & ORDERS (6.1.0): meal tabs, one card per meal, each dish once under who makes it ── */
+.meal-tabs { margin: 0 0 var(--s3); padding: 0 0 2px; }
+.meal-tabs .f-chip { padding-left: 12px; padding-right: 12px; }
+.meal-tabs .f-chip { flex: none; }
+.tab-dot { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--due); vertical-align: middle; }
+.f-chip[aria-pressed="true"] .tab-dot { box-shadow: 0 0 0 2px var(--bg); }
+.mo-card { padding: var(--s4) var(--s4) var(--s1); gap: var(--s1); }
+.mo-card[hidden] { display: none; }
+.mo-h { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
+.mo-edit { flex: none; white-space: nowrap; }
+.mo-prog { margin: 2px 0 var(--s1); }
+.mo-list { padding: 0; margin-top: var(--s1); border-top: 1px solid var(--line); }
+.mo-row { align-items: flex-start; min-height: 0; }
+.mo-row .row-ic { width: 32px; height: 32px; margin-top: 2px; }
+.mo-row > .chip, .mo-row > .btn-sm { flex: none; margin-top: 2px; }
+.mo-dishes { line-height: 1.55; overflow-wrap: anywhere; }
+.mo-line + .mo-line { margin-top: 2px; }
+.mo-cl { font-weight: 600; color: var(--text); }
+.mo-dish { display: inline; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer;
+  text-decoration: underline dotted color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px; }
+.mo-dish .ft { width: 10px; height: 10px; margin-right: 4px; vertical-align: -1px; }
+.mo-dish small { color: var(--text-3); }
+span.mo-dish { cursor: default; text-decoration: none; }
+.title-sm .mo-dish { font-weight: 600; }
+.mo-fold > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 6px; min-height: 32px; }
+.mo-fold > summary::-webkit-details-marker { display: none; }
+.mo-fold > summary::after { content: '▸'; color: var(--text-3); font-size: var(--fs-sm); }
+.mo-fold[open] > summary::after { content: '▾'; }
+.mo-tip { padding: 0 var(--s1); }
+.mo-row { padding: var(--s2) 0; }
+.mo-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); min-height: 36px; }
+.mo-top > .title-sm { flex: 1; }
+.mo-top > .chip, .mo-top > .btn-sm { flex: none; }
+.mo-btns { flex-wrap: nowrap; flex: none; }
+.mo-card > .svc-tpl { padding: var(--s1) 0 var(--s2); }

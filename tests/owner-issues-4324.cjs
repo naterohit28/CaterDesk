@@ -128,8 +128,8 @@ const pickTime = async (p, id) => { await p.fill(`#${id}-t`, '7:30'); await p.lo
     const text = await p.locator('#menu-orders').innerText();
     assert.match(text, /Our kitchen\s*Paneer Tikka \(rest\), Dal Tadka · at venue/);
     assert.match(text, /Pani Puri, Paneer Tikka/, 'the vendor gets it on the Chaat order');
-    // Back to all from the kitchen clears both marks
-    await p.locator('[data-action="dish-assign"]', { hasText: 'Paneer Tikka' }).click(); await p.waitForSelector('#ask-modal.active');
+    // Back to all from the kitchen clears both marks (6.1.0: the dish is listed under both; either can be tapped)
+    await p.locator('[data-action="dish-assign"]', { hasText: 'Paneer Tikka' }).first().click(); await p.waitForSelector('#ask-modal.active');
     await p.locator('#ask-actions button', { hasText: 'Our kitchen' }).first().click(); await p.waitForTimeout(600);
     assert.equal((await ev()).dishes.find(d => d.name === 'Paneer Tikka').part, undefined);
     // Backups refuse a malformed mark
@@ -145,8 +145,8 @@ const pickTime = async (p, id) => { await p.fill(`#${id}-t`, '7:30'); await p.lo
       [B('Gulab Jamun'), B('Rasmalai'), B('Papad'), B('Ice Cream'), F('Spring Rolls'), F('Samosa'), F('Paneer Cubes'),
        C('Pani Puri', 'Chaat – चाट'), C('Sev Puri', 'Chaat – चाट'), C('Masala Dosa', 'Dosa – डोसा'), C('Jalebi', 'Dessert Counter'), C('Pasta', 'Pizza / Italian Counter'), { name: 'Dal Tadka', meal: 'dinner' }]);
     await openEvent();
-    const buy = await p.locator('#buy-list').innerText(), menu = await p.locator('#menu-orders').innerText();
-    for (const n of ['Gulab Jamun', 'Rasmalai', 'Papad', 'Ice Cream', 'Spring Rolls', 'Samosa', 'Paneer Cubes']) assert.match(buy, new RegExp(n), n + ' under To buy');
+    const buy = (await p.locator('#menu-orders [data-buy]').allInnerTexts()).join(' | '), menu = await p.locator('#menu-orders').innerText();   // 6.1.0: bought items in the meal's card
+    for (const n of ['Gulab Jamun', 'Rasmalai', 'Papad', 'Ice Cream', 'Spring Rolls', 'Samosa', 'Paneer Cubes']) assert.match(buy, new RegExp(n), n + ' as a bought item');
     assert.equal((buy.match(/Buy & finish/g) || []).length >= 3 || /finish/i.test(buy), true, 'bought-and-finished are marked');
     assert.match(menu, /Pani Puri, Sev Puri/); assert.match(menu, /Masala Dosa/); assert.match(menu, /Jalebi/); assert.match(menu, /Pasta/);
     assert.match(menu, /Our kitchen[\s\S]*Dal Tadka/);

@@ -32,29 +32,35 @@ const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' +
   const openEvent = async () => { await p.reload(); await p.waitForSelector('#kpi .card'); await p.locator('#n-events:visible').click();
     await p.locator('#ev-list [data-action="evdetail"][data-id="e1"]:visible').click(); await p.waitForSelector('#tab-evdetail .detail-name');
     await p.evaluate(() => { window.__opened = []; window.open = u => { window.__opened.push(u); return {}; }; }); };
-  const buyRow = key => p.locator(`#buy-list [data-buy="${key}"]`);
+  // 6.1.0: bought items are listed in their meal's card; the meal's tab brings it on screen
+  const buyRow = key => p.locator(`#menu-orders [data-buy="${key}"]`);
+  const reveal = async key => { const id = await buyRow(key).evaluate(el => el.closest('.svc-card')?.dataset.svc || '');
+    if (id && await p.locator('#meal-tabs').count()) await p.locator(`#meal-tabs [data-id="${id}"]`).click(); return buyRow(key); };
   const lastMessage = async () => decodeURIComponent((await p.evaluate(() => window.__opened.at(-1))).split('text=')[1]);
   const order = async (key, { ven, qty, unit, est, notes }) => {
-    await buyRow(key).locator('[data-action="buy-new"]').click(); await p.waitForSelector('#buy-modal.active');
+    await (await reveal(key)).locator('[data-action="buy-new"]').click(); await p.waitForSelector('#buy-modal.active');
     await p.selectOption('#buy-ven', ven); await p.fill('#buy-qty', String(qty)); await p.selectOption('#buy-unit', unit);
     if (est != null) await p.fill('#buy-est', String(est)); if (notes) await p.fill('#buy-notes', notes);
     await pickTime(p, 'buy-time'); await p.locator('#btn-send-buy').click(); await p.waitForTimeout(500); if (await p.locator('#ask-modal.active #ask-actions .btn-wa').count()) { await p.locator('#ask-modal.active #ask-actions .btn-wa').click(); await p.waitForTimeout(400); } };
-  const status = async (key, label) => { await buyRow(key).locator('[data-action="buy-status"]').click(); await p.waitForSelector('#ask-modal.active');
+  const status = async (key, label) => { await (await reveal(key)).locator('[data-action="buy-status"]').click(); await p.waitForSelector('#ask-modal.active');
     await p.locator('#ask-actions button', { hasText: label }).click(); await p.waitForTimeout(500); };
   await p.goto(BASE_URL); await p.waitForSelector('#kpi .card');
   await p.evaluate(async d => { const db = await import('./db.js'); await db.importAllData(d); }, DATA);
 
-  await test('the menu lists bought items under To buy; kitchen dishes and the Chaat counter stay where they were (scenarios 5, 6, 7)', async () => {
+  await test('the menu lists bought items in their meal (6.1.0: one section); kitchen dishes and the Chaat counter stay where they were (scenarios 5, 6, 7)', async () => {
     await openEvent();
-    assert.deepEqual(await p.locator('#buy-list [data-buy]').evaluateAll(r => r.map(x => x.dataset.buy)),
-      ['svc-lunch|gulab jamun', '*|mineral water', 'svc-dinner|ice cream', 'svc-dinner|spring rolls']);
-    assert.match(await buyRow('svc-lunch|gulab jamun').innerText(), /Gulab Jamun\nLunch · Buy ready-made/);
-    assert.match(await buyRow('svc-dinner|spring rolls').innerText(), /Spring Rolls\nDinner · Buy & finish/);
-    assert.match(await buyRow('*|mineral water').innerText(), /Mineral Water\nEvery meal · Buy ready-made/);
-    const kitchen = await p.locator('#menu-orders').innerText();
-    assert.match(kitchen, /Our kitchen\nDal Tadka, Gulab Jamun/, 'Gulab Jamun at dinner is made by us; at lunch it is bought');
-    assert.match(await p.locator(`#menu-orders [data-counter="svc-dinner|${CHAAT}"]`).innerText(), /Chaat · Dinner/, 'the counter is still a counter order');
-    assert.equal(await p.locator('#buy-list').innerText().then(t => /Pani Puri|Dal Tadka/.test(t)), false);
+    assert.deepEqual((await p.locator('#menu-orders [data-buy]').evaluateAll(r => r.map(x => x.dataset.buy))).sort(),
+      ['*|mineral water', 'svc-dinner|ice cream', 'svc-dinner|spring rolls', 'svc-lunch|gulab jamun']);
+    assert.equal(await p.locator('.svc-card[data-svc="svc-lunch"] [data-buy="svc-lunch|gulab jamun"]').count(), 1, 'in the lunch card');
+    assert.match(await (await reveal('svc-lunch|gulab jamun')).innerText(), /Gulab Jamun\nOrder\nBuy ready-made/);
+    assert.match(await (await reveal('svc-dinner|spring rolls')).innerText(), /Spring Rolls\nOrder\nBuy & finish/);
+    assert.match(await (await reveal('*|mineral water')).innerText(), /Mineral Water\nOrder\nEvery meal · Buy ready-made/);
+    assert.match(await p.locator('.svc-card[data-svc="svc-dinner"] [data-kitchen]').textContent(), /Gulab Jamun/, 'Gulab Jamun at dinner is made by us');
+    assert.doesNotMatch(await p.locator('.svc-card[data-svc="svc-lunch"] [data-kitchen]').textContent(), /Gulab Jamun/, 'at lunch it is bought');
+    assert.match(await p.locator('.svc-card[data-svc="svc-lunch"] [data-kitchen]').textContent(), /Dal Tadka/);
+    assert.match(await p.locator(`#menu-orders [data-counter="svc-dinner|${CHAAT}"]`).innerText(), /Chaat/, 'the counter is still a counter order');
+    for (const k of ['*|mineral water', 'svc-dinner|ice cream', 'svc-dinner|spring rolls', 'svc-lunch|gulab jamun'])
+      assert.equal(/Pani Puri|Dal Tadka/.test(await buyRow(k).textContent()), false);
   });
 
   await test('Gulab Jamun from a sweet supplier: quantity and unit, delivery from the meal, WhatsApp, no expense made (scenario 1)', async () => {
@@ -64,7 +70,7 @@ const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' +
     const pu = (await ev()).purchases[0];
     assert.deepEqual([pu.item, pu.src, pu.svc, pu.qty, pu.unit, pu.time, pu.status, pu.basis], ['Gulab Jamun', 'buy', 'svc-lunch', 300, 'pcs', '12:30', 'opened', { item: 'Gulab Jamun', src: 'buy', meal: 'lunch' }]);
     assert.equal((await dump()).expenses.length, 0, 'preparing or sending makes no expense');
-    await openEvent(); assert.match(await buyRow('svc-lunch|gulab jamun').innerText(), /Sample Sweet Mart · 300 pieces\nWhatsApp opened/);
+    await openEvent(); assert.match(await (await reveal('svc-lunch|gulab jamun')).innerText(), /WhatsApp opened\nBuy ready-made · Sample Sweet Mart · 300 pieces/);
   });
 
   await test('mineral water in cartons and ice cream in tubs with an estimate that is never a cost (scenarios 2, 3)', async () => {
@@ -103,7 +109,7 @@ const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' +
       const e = d.events.find(x => x.id === 'e1'); e.menuApproved = [u.approvedVersion(e, { by: 'written' })];
       e.purchases = e.purchases.map(x => x.item === 'Ice Cream' ? { ...x, status: 'sent' } : x); delete e._rev; await db.importAllData(d, 'replace'); });
     await openEvent();
-    await p.locator('.svc-card[data-meal-menu="dinner"] [data-action="svc-edit"]').click(); await p.waitForSelector('#svc-modal.active');
+    await p.locator('#meal-tabs [data-id="svc-dinner"]').click(); await p.locator('.svc-card[data-meal-menu="dinner"] [data-action="svc-edit"]').click(); await p.waitForSelector('#svc-modal.active');
     const sel = p.locator('#svc-dishes .svc-dish').filter({ has: p.locator('input[data-k="name"][value="Ice Cream"]') }).locator('[data-k="head"]');
     assert.equal(await sel.inputValue(), '@buy');
     assert.deepEqual((await sel.locator('option').allInnerTexts()).slice(0, 4), ['Our kitchen', 'We cook it at the venue', 'Buy ready-made', 'Buy & finish']);
@@ -112,13 +118,13 @@ const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' +
     assert.match(await p.locator('#menu-approval').innerText(), /Approved v1/, 'sourcing is internal: no new client approval');
     const pu = (await ev()).purchases.find(x => x.item === 'Ice Cream');
     assert.equal(pu.changed, true); assert.equal(pu.status, 'sent', 'nothing resent');
-    assert.match(await p.locator('#buy-list').innerText(), /Ice Cream\nNot on the current menu · 10 tubs\nMenu changed · review/);
+    assert.match(await p.locator('#other-orders').innerText(), /Ice Cream\nMenu changed · review\nNot on the current menu · 10 tubs/);
     await p.locator('[data-action="menu-versions"]').click(); await p.waitForSelector('#mv-modal.active');
     await p.locator('#mv-modal [data-action="close-modal"]').first().click();
     const diff = await p.evaluate(async () => { const u = await import('./utils.js'), db = await import('./db.js'); const e = (await db.exportAllData()).events[0]; return u.menuSinceApproved(e); });
     assert.equal(diff.count, 0); assert.deepEqual(diff.meals.flatMap(m => m.changed).map(c => [c.name, c.what, c.from, c.to, c.internal]), [['Ice Cream', 'source', 'buy', 'kitchen', true]]);
     // marking it sent again (after reissuing) clears the flag
-    await openEvent(); await p.locator('#buy-list [data-action="buy-status"]', { hasText: 'Menu changed' }).click(); await p.waitForSelector('#ask-modal.active');
+    await openEvent(); await p.locator('#other-orders [data-action="buy-status"]', { hasText: 'Menu changed' }).click(); await p.waitForSelector('#ask-modal.active');
     await p.locator('#ask-actions button', { hasText: 'Cancel purchase' }).click(); await p.waitForTimeout(400);
     assert.equal((await ev()).purchases.find(x => x.item === 'Ice Cream').status, 'cancelled');
   });
@@ -132,7 +138,7 @@ const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' +
     const d = await dump(), water = d.events[0].purchases.find(x => x.item === 'Mineral Water');
     const bills = d.expenses.filter(x => x.purchase === water.id);
     assert.equal(bills.length, 1); assert.deepEqual([bills[0].venId, bills[0].amt, bills[0].evId], ['vw', 2400, 'e1']);
-    await openEvent(); assert.match(await buyRow('*|mineral water').innerText(), /Delivered · billed/);
+    await openEvent(); assert.match(await (await reveal('*|mineral water')).innerText(), /Delivered · billed/);
     await buyRow('*|mineral water').locator('[data-action="buy-status"]').click(); await p.waitForSelector('#ask-modal.active');
     assert.equal(await p.locator('#ask-actions button', { hasText: 'Record / link its bill' }).count(), 0);
     await p.keyboard.press('Escape');
@@ -161,7 +167,7 @@ const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' +
     for (const lang of ['en', 'mr', 'both']) {
       await p.evaluate(l => localStorage.setItem('ffv2_lang', l), lang); await openEvent();
       assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, `page ${lang}`);
-      await buyRow('svc-dinner|spring rolls').locator('[data-action="buy-status"]').click(); await p.waitForSelector('#ask-modal.active');
+      await (await reveal('svc-dinner|spring rolls')).locator('[data-action="buy-status"]').click(); await p.waitForSelector('#ask-modal.active');
       await p.locator('#ask-actions button', { hasText: /send again|बदला/ }).click(); await p.waitForSelector('#buy-modal.active');
       const sheet = await p.locator('#buy-modal .sheet').boundingBox();
       for (const id of ['#buy-ven', '#buy-qty', '#buy-unit', '#buy-est']) { const b = await p.locator(id).boundingBox(); assert.ok(b.x >= sheet.x && b.x + b.width <= sheet.x + sheet.width + 1, `${id} ${lang}`); }
@@ -192,7 +198,7 @@ const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' +
 
   await test('a sourcing-only edit in the meal sheet is not lost when switching meals (Codex P2)', async () => {
     await openEvent();
-    await p.locator('.svc-card[data-meal-menu="dinner"] [data-action="svc-edit"]').click(); await p.waitForSelector('#svc-modal.active');
+    await p.locator('#meal-tabs [data-id="svc-dinner"]').click(); await p.locator('.svc-card[data-meal-menu="dinner"] [data-action="svc-edit"]').click(); await p.waitForSelector('#svc-modal.active');
     const sel = p.locator('#svc-dishes .svc-dish').filter({ has: p.locator('input[data-k="name"][value="Spring Rolls"]') }).locator('[data-k="head"]');
     await sel.selectOption('@buy');
     const meal = await p.locator('#svc-meal option').evaluateAll(o => o.map(x => x.value));
@@ -207,9 +213,9 @@ const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' +
     await p.evaluate(async () => { const db = await import('./db.js'); const d = await db.exportAllData(); delete d.manifest;
       const e = d.events.find(x => x.id === 'e1'); e.dishes = []; delete e._rev; await db.importAllData(d, 'replace'); });
     await openEvent();
-    assert.equal(await p.locator('#buy-list').count(), 1);
-    assert.match(await p.locator('#buy-list').innerText(), /Gulab Jamun\nNot on the current menu/);
-    assert.ok(await p.locator('#buy-list [data-action="buy-status"]').count() >= 1, 'a status control to review or cancel');
+    assert.equal(await p.locator('#other-orders').count(), 1);
+    assert.match(await p.locator('#other-orders').innerText(), /Gulab Jamun\n.*\nNot on the current menu/);
+    assert.ok(await p.locator('#other-orders [data-action="buy-status"]').count() >= 1, 'a status control to review or cancel');
   });
 
   assert.deepEqual(errors, []);

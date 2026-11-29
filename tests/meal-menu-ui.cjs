@@ -42,6 +42,9 @@ const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' +
   const openEvent = async name => { await p.reload(); await p.waitForSelector('#kpi .card'); await p.locator('#n-events:visible').click();
     await p.locator('#ev-list [data-action="evdetail"]:visible', { hasText: name }).first().click(); await p.waitForSelector('#tab-evdetail .detail-name'); await p.waitForTimeout(200); };
   const card = meal => p.locator(`.svc-card[data-meal-menu="${meal}"]`);
+  // 6.1.0: one meal is shown at a time; its tab brings it on screen
+  const showCard = async (meal, i = 0) => { const c = card(meal).nth(i), id = await c.getAttribute('data-svc');
+    if (await p.locator('#meal-tabs').count()) await p.locator(`#meal-tabs [data-id="${id}"]`).click(); return c; };
   const sheetDish = name => p.locator('#svc-dishes .svc-dish').filter({ has: p.locator(`input[data-k="name"][value="${name}"]`) });
   const noOverflow = () => p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
   const openSheet = async () => { await p.locator('[data-action="svc-add"]').click(); await p.waitForSelector('#svc-modal.active'); };
@@ -55,23 +58,25 @@ const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' +
   await test('event page: each meal its own dishes, guests and rate; every-meal dishes once; a chosen library menu shown not confirmed and not ordered', async () => {
     await openEvent('Sample Lunch Dinner');
     assert.equal(await p.locator('.svc-card').count(), 2);
-    const lunch = await card('lunch').innerText(), dinner = await card('dinner').innerText();
-    assert.match(lunch, /^Lunch\n250 guests · ₹450 \/ plate/); assert.match(lunch, /Jeera Rice/); assert.match(lunch, /Pani Puri\n· Chaat/); assert.doesNotMatch(lunch, /Mineral Water/);
+    const lunch = await (await showCard('lunch')).innerText();
+    assert.match(lunch, /^Lunch\nEdit\n250 guests · 2 dishes/); assert.doesNotMatch(lunch, /₹/, 'no price per plate on the event page menu (6.1.0)');
+    assert.match(lunch, /Jeera Rice/); assert.match(lunch, /Chaat[\s\S]*Pani Puri/); assert.doesNotMatch(lunch, /Mineral Water/);
     assert.match(await p.locator('#meal-menus').innerText(), /Every meal: Mineral Water/);
+    const dinner = await (await showCard('dinner')).innerText();
     assert.match(dinner, /From Golden menu · \d+ dishes · not confirmed yet/);
     assert.equal(await card('dinner').locator('.dish-pill.preview').count(), golden.length);
-    assert.doesNotMatch(await p.locator('#menu-orders').innerText(), new RegExp(golden[0].replace(/[()]/g, '.')), 'unconfirmed dishes are not ordered');
+    assert.doesNotMatch((await p.locator('#menu-orders [data-counter], #menu-orders [data-kitchen]').allTextContents()).join('\n'), new RegExp(golden[0].replace(/[()]/g, '.')), 'unconfirmed dishes are not ordered');
     assert.equal(await noOverflow(), true);
   });
 
   await test('D2: "Use these dishes" on the event page makes the library menu that meal\'s own dishes, so counters and orders see them', async () => {
-    await card('dinner').locator('[data-action="svc-use"]').click(); await p.waitForTimeout(500);
+    await (await showCard('dinner')).locator('[data-action="svc-use"]').click(); await p.waitForTimeout(500);
     assert.match(await toast(), new RegExp(`Dinner: ${golden.length} dishes added from Golden`));
     const e = await ev('e1');
     assert.deepEqual(e.dishes.filter(d => d.meal === 'dinner').map(d => d.name), golden);
     assert.equal(e.dishes.some(d => 'preview' in d || 'ref' in d || 'shared' in d), false);
     await openEvent('Sample Lunch Dinner');
-    assert.match(await p.locator('#menu-orders').innerText(), new RegExp(golden[0].replace(/[()]/g, '.')));
+    assert.match((await card('dinner').locator('[data-kitchen], [data-counter]').allTextContents()).join('\n'), new RegExp(golden[0].replace(/[()]/g, '.')));
     assert.equal(await library(), lib0, 'Menu Library unchanged');
   });
 
@@ -84,7 +89,8 @@ const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' +
     await p.selectOption('#svc-meal', 'svc-d2');
     assert.equal(await p.locator('#svc-mtitle').innerText(), `Dinner 2 · ${await fmt(day(21))} menu`);
     assert.equal(await p.locator('#btn-save-svc').innerText(), `Save Dinner 2 · ${await fmt(day(21))} menu`);
-    assert.match(await p.locator('#svc-facts').innerText(), /80 guests · ₹500 \/ plate · No dishes saved yet/);
+    assert.match(await p.locator('#svc-facts').innerText(), /No dishes saved yet/);
+    assert.deepEqual([await p.inputValue('#svc-guests'), await p.inputValue('#svc-rate')], ['80', '500'], 'guests and price per plate are edited here (6.1.0)');
     await p.locator('#svc-modal [data-action="close-modal"]').click();
   });
 
@@ -96,7 +102,8 @@ const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' +
     assert.equal(groups[0][1].filter(t => t.startsWith('Breakfast / High Tea – ')).length, 8);
     assert.equal(groups[1][0], 'Any meal'); assert.ok(groups[1][1].includes(`Golden · ${golden.length} dishes`));
     assert.equal(groups.at(-1)[0], 'Other meals'); assert.ok(groups.at(-1)[1].includes('Sample Dinner Menu · 4 dishes'), 'other saved menus still choosable');   // 5.5.0: with Late Night and Punjabi
-    assert.deepEqual(await p.locator('#svc-tpl > option').allInnerTexts(), ['No library menu', '+ Create new menu']);
+    // 6.1.0: the empty choice says how many packages suit the meal, so breakfast / high tea packages are found
+    assert.deepEqual(await p.locator('#svc-tpl > option').allInnerTexts(), ['Choose a package · 9 for Breakfast', '+ Create new menu']);
     await p.selectOption('#svc-meal', 'svc-dinner');
     assert.deepEqual((await p.locator('#svc-tpl optgroup').first().evaluate(g => [g.label, [...g.children].map(o => o.textContent)])), ['For Dinner', ['Punjabi · 12 dishes', 'Sample Dinner Menu · 4 dishes']]);   // 5.5.0: Punjabi starter menu
     await p.locator('#svc-modal [data-action="close-modal"]').click();
@@ -180,8 +187,8 @@ const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' +
     const before = await ev('e3');
     await openEvent('Sample Two Dinners');
     assert.equal(await card('dinner').count(), 2);
-    assert.match(await card('dinner').nth(1).innerText(), new RegExp(`^Dinner 2\\n${await fmt(day(21))} · 20:30 · 80 guests · ₹500 / plate`));
-    await card('dinner').nth(0).locator('[data-action="svc-edit"]').click(); await p.waitForSelector('#svc-modal.active');
+    assert.match(await (await showCard('dinner', 1)).innerText(), new RegExp(`^Dinner 2\\nEdit\\n${await fmt(day(21))} · 20:30 · 80 guests`));
+    await (await showCard('dinner', 0)).locator('[data-action="svc-edit"]').click(); await p.waitForSelector('#svc-modal.active');
     assert.equal(await p.inputValue('#svc-meal'), 'svc-dinner');
     await p.fill('#svc-add', 'Jeera Rice'); await p.locator('#btn-svc-add').click();
     await p.locator('#btn-save-svc').click(); await p.waitForTimeout(600);
@@ -195,13 +202,13 @@ const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' +
     await p.evaluate(async () => { const db = await import('./db.js'); const d = await db.exportAllData(); delete d.manifest;
       const e = d.events.find(x => x.id === 'e1'); e.dishes.push({ name: 'Chicken Lollipop', head: '', meal: 'lunch', type: 'nonveg' }); delete e._rev; await db.importAllData(d, 'replace'); });
     await openEvent('Sample Lunch Dinner');
-    await card('lunch').locator('[data-action="svc-edit"]').click(); await p.waitForSelector('#svc-modal.active');
+    await (await showCard('lunch')).locator('[data-action="svc-edit"]').click(); await p.waitForSelector('#svc-modal.active');
     await sheetDish('Chicken Lollipop').locator('[data-diet-toggle]').click();
     for (const k of ['jain', 'no_onion_garlic', 'vegan']) assert.equal(await sheetDish('Chicken Lollipop').locator(`[data-diet="${k}"]`).isDisabled(), true, k);
     assert.equal(await sheetDish('Chicken Lollipop').locator('[data-diet="nut_free"]').isDisabled(), false);
     await p.locator('#svc-modal [data-action="close-modal"]').click();
     const before = await ev('e1');
-    await openEvent('Sample Lunch Dinner'); await card('lunch').locator('[data-action="svc-edit"]').click(); await p.waitForSelector('#svc-modal.active');
+    await openEvent('Sample Lunch Dinner'); await (await showCard('lunch')).locator('[data-action="svc-edit"]').click(); await p.waitForSelector('#svc-modal.active');
     await p.locator('#btn-save-svc').click(); await p.waitForTimeout(500);
     // The dish added outside the app made the change marker stale; saving here only refreshes that marker
     const after = await ev('e1'); for (const x of [after, before]) { delete x._rev; delete x.servicesSig; }
@@ -212,7 +219,7 @@ const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' +
     await openEvent('Sample Changed Elsewhere');
     assert.match(await p.locator('#tab-evdetail').innerText(), /This menu was changed in an older version of the app/);
     assert.match(await p.locator('#svc-unassigned').innerText(), /Not in any meal\nUpma \(Breakfast\)/);
-    assert.match(await card('dinner').innerText(), /20:00/);
+    assert.match(await (await showCard('dinner')).innerText(), /20:00/);
   });
 
   await test('removing lunch keeps its dishes recoverable, not moved to another meal; ticking lunch again brings them back', async () => {
@@ -221,10 +228,10 @@ const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' +
     await p.locator('#hdr-edit').click(); await p.waitForSelector('#ev-modal.active'); await p.locator('#ev-meals [data-meal="lunch"]').click(); await save();
     await openEvent('Sample Two Dinners');
     assert.equal(await card('lunch').count(), 0); assert.match(await p.locator('#svc-unassigned').innerText(), /Dal Tadka \(Lunch\)/);
-    for (const m of ['breakfast', 'dinner']) for (let i = 0; i < await card(m).count(); i++) assert.doesNotMatch(await card(m).nth(i).innerText(), /Dal Tadka/);
+    for (const m of ['breakfast', 'dinner']) for (let i = 0; i < await card(m).count(); i++) assert.doesNotMatch(await card(m).nth(i).textContent(), /Dal Tadka/);
     await p.locator('#hdr-edit').click(); await p.waitForSelector('#ev-modal.active'); await p.locator('#ev-meals [data-meal="lunch"]').click(); await save();
     await openEvent('Sample Two Dinners');
-    assert.match(await card('lunch').innerText(), /Dal Tadka/); assert.equal(await p.locator('#svc-unassigned').count(), 0);
+    assert.match(await (await showCard('lunch')).innerText(), /Dal Tadka/); assert.equal(await p.locator('#svc-unassigned').count(), 0);
   });
 
   await test('after closing and reopening the app: meals, menus, diet marks, who prepares and both dinners are all still there; library as left', async () => {
@@ -234,9 +241,9 @@ const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' +
     await p.goto(BASE_URL); await p.waitForSelector('#kpi .card');
     await openEvent('Sample Two Dinners');
     assert.equal(await card('dinner').count(), 2);
-    assert.match(await card('dinner').nth(0).innerText(), /Paneer Tikka\n· Tandoor[\s\S]*Jeera Rice/);
-    assert.match(await card('dinner').nth(1).innerText(), /Veg Biryani[\s\S]*Started from Sample Reception Dinner menu/);
-    assert.match(await card('breakfast').innerText(), /08:00[\s\S]*Masala Tea\nJain[\s\S]*Medu Vada[\s\S]*Started from Sample Breakfast Menu menu/);
+    assert.match(await (await showCard('dinner', 0)).innerText(), /Our kitchen\nJeera Rice[\s\S]*Tandoor[\s\S]*\nPaneer Tikka/);
+    assert.match(await (await showCard('dinner', 1)).innerText(), /Veg Biryani[\s\S]*Started from Sample Reception Dinner menu/);
+    assert.match(await (await showCard('breakfast')).innerText(), /08:00[\s\S]*Masala Tea Jain[\s\S]*Medu Vada[\s\S]*Started from Sample Breakfast Menu menu/);
     await openSheet(); await p.selectOption('#svc-meal', 'svc-breakfast');
     assert.equal(await p.inputValue('#svc-tpl'), 'MNbf', 'chosen menu kept'); assert.equal(await p.locator('#svc-dishes .svc-dish').count(), 5);
     assert.equal(await library(), lib);

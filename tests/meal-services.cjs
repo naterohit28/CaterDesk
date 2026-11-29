@@ -102,8 +102,8 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [], expenses: [], 
     assert.deepEqual(view.services.map(s => [s.meal, s.dishes.map(d => d.name).sort()]), [['dinner', ['Mineral Water', 'Paneer Tikka']]], 'not moved into dinner');
     assert.deepEqual(view.unassigned.map(d => [d.name, d.meal]), [['Upma', 'breakfast']]); assert.equal(view.changedElsewhere, false);
     await openEvent('Sample Breakfast Dinner');
-    const card = await p.locator('#menu-orders').innerText();
-    assert.match(card, /Upma · Breakfast \(not in this event\)/); assert.match(card, /kept but not ordered/);
+    const card = await p.locator('#svc-unassigned').innerText();   // 6.1.0: one list of dishes not in any meal
+    assert.match(card, /Upma \(Breakfast\)/); assert.match(card, /kept, but not served or ordered/);
     // The menu sheet lists it under its own heading; saving without changes keeps it
     await p.locator('[data-action="menu-edit"]').first().click(); await p.waitForSelector('#menu-modal.active');
     assert.match(await p.inputValue('#menu-text'), /Breakfast \(not in this event\):\nUpma/);

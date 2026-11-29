@@ -25,7 +25,11 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
   const openEvent = async () => { await p.reload(); await p.waitForSelector('#kpi', { state: 'attached' }); await p.locator('#n-events:visible').click();
     await p.locator('#ev-list [data-action="evdetail"][data-id="e1"]:visible').click(); await p.waitForSelector('#tab-evdetail .detail-name');
     await p.evaluate(() => { window.__opened = []; window.open = u => { window.__opened.push(u); return {}; }; }); };
-  const buyRow = key => p.locator(`#buy-list [data-buy="${key}"]`);
+  // 6.1.0: bought items are listed in their meal's card (the meal's tab shows it); a row is revealed before use
+  const buyLoc = key => p.locator(`#menu-orders [data-buy="${key}"]`);
+  const buyRow = key => ({ locator: sel => ({ click: async () => { const id = await buyLoc(key).evaluate(el => el.closest('.svc-card')?.dataset.svc || '');
+    if (id && await p.locator('#meal-tabs').count()) await p.locator(`#meal-tabs [data-id="${id}"]`).click(); await buyLoc(key).locator(sel).click(); } }),
+    innerText: () => buyLoc(key).textContent() });
   const more = name => p.locator('#buy-more [data-bm]', { hasText: name });
   await p.goto(BASE_URL); await p.waitForSelector('#kpi', { state: 'attached' });
   await p.evaluate(async d => { await (await import('./db.js')).importAllData(d, 'replace'); }, DATA());
@@ -59,7 +63,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
 
   await test('marking one item sent marks the order; the grocery item shows as an other item', async () => {
     await openEvent();
-    assert.match(await p.locator('#buy-list').innerText(), /Cooking Oil\nOther item · 5 litres · Sample Frozen Foods/);
+    assert.match(await p.locator('#other-orders').innerText(), /Cooking Oil\n.*\nOther item · 5 litres · Sample Frozen Foods/);
     await buyRow('svc-dinner|veg crispy').locator('[data-action="buy-status"]').click(); await p.waitForSelector('#ask-modal.active');
     await p.locator('#ask-actions button', { hasText: 'I have sent it' }).click(); await p.waitForTimeout(500);
     assert.deepEqual((await ev()).purchases.map(x => x.status), ['sent', 'sent', 'sent', 'sent']);
@@ -94,7 +98,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
       d.expenses.push({ id: 'EXb', evId: 'e1', cat: 'Raw Material', head: 'Frozen Food', amt: 9000, date: d.events[0].date, pay: 'credit', venId: 'vf', purchase: id, billIds: [] });
       await db.importAllData(d, 'replace'); }, lead);
     await openEvent();
-    const t = await p.locator('#buy-list').innerText();
+    const t = await p.locator('#menu-orders').textContent();
     assert.equal((t.match(/Delivered · billed/g) || []).length, 4, t);
   });
 

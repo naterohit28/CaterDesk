@@ -32,7 +32,12 @@ const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' +
   const openEvent = async () => { await p.reload(); await p.waitForSelector('#kpi .card'); await p.locator('#n-events:visible').click();
     await p.locator('#ev-list [data-action="evdetail"]:visible', { hasText: 'Sample Order Wedding' }).first().click(); await p.waitForSelector('#tab-evdetail .detail-name');
     await p.evaluate(() => { window.__opened = []; window.open = u => { window.__opened.push(u); return {}; }; }); };
-  const row = key => p.locator(`#menu-orders [data-counter="${key}"]`);
+  // 6.1.0: one meal is shown at a time; a counter row is brought on screen (its meal's tab) before it is read or tapped
+  const rowLoc = key => p.locator(`#menu-orders [data-counter="${key}"]`);
+  const showRow = async key => { const id = await rowLoc(key).evaluate(el => el.closest('.svc-card')?.dataset.svc || '');
+    if (id && await p.locator('#meal-tabs').count()) await p.locator(`#meal-tabs [data-id="${id}"]`).click(); return rowLoc(key); };
+  const row = key => ({ innerText: async () => (await showRow(key)).innerText(),
+    locator: sel => ({ click: async o => (await showRow(key)).locator(sel).click(o), count: () => rowLoc(key).locator(sel).count() }) });
   const lastMessage = async () => decodeURIComponent((await p.evaluate(() => window.__opened.at(-1))).split('text=')[1]);
   await p.goto(BASE_URL); await p.waitForSelector('#kpi .card');
   await p.evaluate(async d => { const db = await import('./db.js'), u = await import('./utils.js');
@@ -40,9 +45,10 @@ const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' +
 
   await test('a counter used at two meals gets a row and an order for each meal; an older order is listed for all meals', async () => {
     await openEvent();
-    assert.match(await row(`svc-lunch|${CHAAT}`).innerText(), /^Chaat · Lunch\nPani Puri/);
-    assert.match(await row(`svc-dinner|${CHAAT}`).innerText(), /^Chaat · Dinner\nSev Puri/);
-    assert.match(await row(`svc-dinner|${TANDOOR}`).innerText(), /^Barbeque \/ Tandoor · Dinner/);
+    // 6.1.0: the row sits in its meal's card, so the title no longer repeats the meal; the status is on the title line
+    assert.match(await row(`svc-lunch|${CHAAT}`).innerText(), /^Chaat\n.*\nPani Puri/);
+    assert.match(await row(`svc-dinner|${CHAAT}`).innerText(), /^Chaat\n.*\nSev Puri/);
+    assert.match(await row(`svc-dinner|${TANDOOR}`).innerText(), /^Barbeque \/ Tandoor/);
     for (const k of [`svc-lunch|${CHAAT}`, `svc-dinner|${CHAAT}`]) assert.equal(await row(k).locator('[data-action="order-new"]').count(), 1, 'each meal has its own Order button');
     assert.match(await p.locator('#menu-orders [data-off-order="old1"]').innerText(), /Chaat · Sample Chaat Stall\nOlder order · all meals/);
   });
@@ -77,7 +83,7 @@ const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' +
     await p.locator('#ask-actions button', { hasText: 'Vendor confirmed' }).click(); await p.waitForTimeout(400);
     const opened = await p.evaluate(() => window.__opened.length);
     await openEvent();
-    await p.locator('.svc-card[data-svc="svc-dinner"] [data-action="svc-edit"]').click(); await p.waitForSelector('#svc-modal.active');
+    await p.locator('#meal-tabs [data-id="svc-dinner"]').click(); await p.locator('.svc-card[data-svc="svc-dinner"] [data-action="svc-edit"]').click(); await p.waitForSelector('#svc-modal.active');
     await p.fill('#svc-add', 'Bhel Puri'); await p.locator('#btn-svc-add').click();
     await p.locator('#svc-dishes .svc-dish').filter({ has: p.locator('input[value="Bhel Puri"]') }).locator('[data-k="head"]').selectOption(CHAAT);
     await p.locator('#btn-save-svc').click(); await p.waitForTimeout(600);
