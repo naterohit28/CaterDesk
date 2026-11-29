@@ -2256,7 +2256,7 @@ function renderMenuReview() {
     + menuDraft.map((d, i) => `<div class="check-row" style="flex-direction:column;align-items:stretch;gap:6px;cursor:default">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:var(--s2)"><span class="title-sm trunc" data-nl>${esc(d.name)}</span>
         <button type="button" class="icon-btn" data-md-del="${i}" aria-label="Remove dish">${icon('x', 16)}</button></div>
-      <div style="display:flex;gap:var(--s2)">
+      <div class="field md-sels" style="display:flex;gap:var(--s2);margin:0">
         ${ev.outsourced ? '' : sel(i, 'head', [['', 'Our kitchen – आपले किचन'], ['@venue', 'We cook it at the venue – साइटवर'], ...SRC_OPTS, ...heads.map(h => [h, h])], whoValue(d))}${d.part ? `<span class="meta" style="align-self:center">${tr('part', 'थोडे')}</span>` : ''}
         ${meals.length > 1 || isUnassigned(ev, d) ? sel(i, 'meal', [...(isUnassigned(ev, d) ? [[d.meal, `${MEALS[d.meal]} (not in this event) – choose`]] : []), ['', 'All meals – सर्व जेवण'], ...meals.map(m => [m, MEALS[m]])], d.meal || '') : ''}
       </div></div>`).join('') : '');
@@ -3046,12 +3046,14 @@ function dishCourses(dishes) {
    screen changed: menus, orders, purchases, guests and rates are stored exactly as before. */
 const mealTab = {};          // event id → the meal tab on screen (this visit only)
 const KITCHEN_FOLD = 8;      // more kitchen dishes than this: the list folds to one line until tapped
-const kitchenOpen = new Set();   // "event|meal" kitchen lists opened (kept while the event page is redrawn, this visit)
+const kitchenOpen = new Map();   // "event|meal" → kitchen list opened or closed by hand (kept while the page is redrawn, this visit)
 document.addEventListener('toggle', e => { const d = e.target;
-  if (d?.matches?.('details.mo-fold[data-fold]')) d.open ? kitchenOpen.add(d.dataset.fold) : kitchenOpen.delete(d.dataset.fold); }, true);
+  if (d?.matches?.('details.mo-fold[data-fold]')) kitchenOpen.set(d.dataset.fold, d.open); }, true);
 const dishName = n => String(n || '').toLowerCase().replace(/\s+/g, ' ').trim();
-/* Our kitchen for one meal. Folded past 8 dishes, the line still says how many per course and, once cooks are being
-   given dishes (cooking assignments on the labour sheet), how many of this meal's kitchen dishes no cook has yet. */
+/* Our kitchen for one meal, the same way in every meal (owner's phone test, 29 Nov 2026): "Our kitchen · N dishes" with
+   how many per course, opening to a line per course. Open at first up to 8 dishes, folded above; a list opened or closed
+   by hand stays so. Once cooks are given dishes for the meal (cooking assignments on the labour sheet), it also says how
+   many of its kitchen dishes no cook has yet. */
 function kitchenRow(ev, s, kitchen) {
   if (!kitchen.length) return '';
   // Only cooks given dishes for this meal (or the whole event) count: no assignments for a meal, nothing is said
@@ -3059,12 +3061,11 @@ function kitchenRow(ev, s, kitchen) {
   const cooked = d => jobs.some(r => (r.dishes || []).some(n => dishName(n) === dishName(d.name)));
   const noCook = jobs.length ? kitchen.filter(d => !cooked(d)).length : 0;
   const need = noCook ? `<div class="meta due" data-no-cook>${tr(`${noCook} not given to a cook yet`, `${noCook} पदार्थ अजून आचाऱ्याला नाहीत`)}</div>` : '';
-  if (kitchen.length <= KITCHEN_FOLD) return `<div class="row mo-row" data-kitchen><div class="row-body"><div class="title-sm">${tr('Our kitchen', 'आपले किचन')}</div><div class="meta mo-dishes">${moCourses(ev, kitchen)}</div>${need}</div></div>`;
   const per = new Map(); for (const d of kitchen) { const k = d.cat || ''; per.set(k, (per.get(k) || 0) + 1); }
   const order = [...DISH_CATS.map(([k]) => k).filter(k => per.has(k)), ...[...per.keys()].filter(k => k && !CAT_NAME[k]), ...(per.has('') ? [''] : [])];
   const counts = order.map(k => `${esc(k ? CAT_NAME[k] || k : 'Other')} ${per.get(k)}`).join(' · ');
-  const key = `${ev.id}|${s.id}`;
-  return `<div class="row mo-row" data-kitchen><div class="row-body"><details class="mo-fold" data-fold="${esc(key)}"${kitchenOpen.has(key) ? ' open' : ''}><summary><span class="title-sm mo-ft">${tr(`Our kitchen · ${kitchen.length} dishes`, `आपले किचन · ${kitchen.length} पदार्थ`)}</span><span class="meta mo-sum" data-courses>${counts}</span></summary>
+  const key = `${ev.id}|${s.id}`, open = kitchenOpen.has(key) ? kitchenOpen.get(key) : kitchen.length <= KITCHEN_FOLD;
+  return `<div class="row mo-row" data-kitchen><div class="row-body"><details class="mo-fold" data-fold="${esc(key)}"${open ? ' open' : ''}><summary><span class="title-sm mo-ft">${tr(`Our kitchen · ${kitchen.length} dishes`, `आपले किचन · ${kitchen.length} पदार्थ`)}</span><span class="meta mo-sum" data-courses>${counts}</span></summary>
       <div class="meta mo-dishes">${moCourses(ev, kitchen)}</div></details>${need}</div></div>`;
 }
 const sepJoin = parts => parts.join('<span class="mo-sep">, </span>');
@@ -3187,14 +3188,14 @@ function menuSection(ev) {
       <div class="mo-h"><div class="title-sm">${title}${s.fromTemplate ? ` <span class="chip due" data-preview>${tr('Preview · not saved', 'फक्त पाहणी')}</span>` : ''}</div>
         <button type="button" class="btn-sm mo-edit" ${noMeals ? 'data-action="menu-edit"' : `data-action="svc-edit" data-id="${esc(s.id)}"`} aria-label="Edit ${title} menu">${icon('pencil', 14)}${tr('Edit', 'बदला')}</button></div>
       ${facts ? `<div class="meta" data-nl>${esc(facts)}</div>` : ''}
-      ${total ? `<div class="mo-prog">${stagesLine(stages)}</div>` : ''}
+      ${total ? `<div class="mo-prog">${stagesLine(stages)}</div>` : own.length && !ev.outsourced ? `<div class="mo-prog"><span class="chip" data-progress>${tr('Nothing to order: all from our kitchen', 'ऑर्डर नाही: सर्व आपल्या किचनमध्ये')}</span></div>` : ''}
       ${s.fromTemplate ? `${dishCourses(s.dishes.filter(d => d.preview))}${tplLine}` : ''}
       ${ev.outsourced && own.length ? dishCourses(own) : ''}
       ${list ? `<div class="list mo-list">${list}</div>` : !own.length && !s.fromTemplate ? `<div class="meta">${tr('No dishes yet', 'अजून पदार्थ नाहीत')}</div>` : ''}
       ${s.fromTemplate ? '' : tplLine}
     </div>`;
   }).join('');
-  const tabs = many ? `<div class="chips-row meal-tabs" id="meal-tabs" role="tablist" aria-label="Meals">${services.map(s => `<button type="button" class="f-chip" role="tab" data-action="meal-tab" data-id="${esc(s.id)}" aria-selected="${s.id === sel}" aria-pressed="${s.id === sel}">${esc(svcTitle(s, services))}${todo[s.id] ? `<span class="tab-dot" role="img" aria-label="needs action"></span>` : ''}</button>`).join('')}</div>` : '';
+  const tabs = many ? `<div class="meal-tabs" id="meal-tabs" role="tablist" aria-label="Meals" style="--tabs:${Math.min(services.length, 4)}">${services.map(s => `<button type="button" class="f-chip" role="tab" data-action="meal-tab" data-id="${esc(s.id)}" aria-selected="${s.id === sel}" aria-pressed="${s.id === sel}"${todo[s.id] ? ` data-todo aria-label="${esc(svcTitle(s, services))}, needs action"` : ''}>${esc(svcTitle(s, services))}</button>`).join('')}</div>` : '';
   moMarks = new Set(dishes.map(d => d.type || 'veg')).size > 1;
   const sharedBuys = many ? buys.filter(r => r.svc === '') : [];
   const outRow = ev.outsourced && rows.length ? `<div class="card list">${rows.map(r => moCounterRow(ev, r, rows)).join('')}
@@ -3203,7 +3204,7 @@ function menuSection(ev) {
   // Two ways in, as before: Add menu (one meal) and Edit (every meal at once, e.g. a pasted menu with meal headings)
   return `<div class="sec"><span class="sec-title">Menu & orders – मेनू व ऑर्डर</span>
       <div class="row-btns mo-btns">${noMeals ? '' : `<button type="button" class="btn-sm" data-action="svc-add">${icon('plus', 16)}${tr('Add menu', 'मेनू जोडा')}</button>`}
-        <button type="button" class="btn-sm" data-action="menu-edit" aria-label="Edit the whole menu">${icon('pencil', 16)}${tr('Edit', 'बदला')}</button></div></div>
+        <button type="button" class="btn-sm" data-action="menu-edit" aria-label="Edit the whole menu, every meal">${icon('pencil', 16)}${tr('All meals', 'सर्व जेवण')}</button></div></div>
     ${approvalBar(ev)}
     ${changedElsewhere ? `<div class="card pad due-note" role="status">${tr('This menu was changed in an older version of the app. Check each meal before sending it to the client or vendors.', 'हा मेनू जुन्या आवृत्तीत बदलला. पाठवण्याआधी प्रत्येक जेवण तपासा.')}</div>` : ''}
     <div class="mo" id="menu-orders">${outRow}${tabs}

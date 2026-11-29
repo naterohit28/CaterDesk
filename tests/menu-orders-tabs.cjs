@@ -62,13 +62,15 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
     assert.equal(await p.locator('.svc-card:visible').count(), 1);
     assert.equal(await card('svc-breakfast').isVisible(), true);
     assert.equal(await tab('svc-breakfast').getAttribute('aria-selected'), 'true');
+    // Phone test (29 Nov): a kitchen-only meal has the same parts as the others: a progress line and the kitchen heading
+    assert.match(await card('svc-breakfast').innerText(), /^Breakfast\nEdit\n08:00 · 100 guests · 2 dishes\nNothing to order: all from our kitchen\nOur kitchen · 2 dishes\n/);
   });
 
   await test('a dot marks only the meals with something still to do (dinner: Dosa not ordered)', async () => {
-    assert.equal(await tab('svc-dinner').locator('.tab-dot').count(), 1);
-    assert.equal(await tab('svc-lunch').locator('.tab-dot').count(), 0, 'lunch chaat is ordered');
-    assert.equal(await tab('svc-breakfast').locator('.tab-dot').count(), 0);
-    assert.equal(await tab('svc-dinner').locator('.tab-dot').getAttribute('aria-label'), 'needs action');
+    assert.equal(await tab('svc-dinner').locator('xpath=self::*[@data-todo]').count(), 1);
+    assert.equal(await tab('svc-lunch').locator('xpath=self::*[@data-todo]').count(), 0, 'lunch chaat is ordered');
+    assert.equal(await tab('svc-breakfast').locator('xpath=self::*[@data-todo]').count(), 0);
+    assert.equal(await tab('svc-dinner').getAttribute('aria-label'), 'Dinner, needs action');
   });
 
   await test('dinner: each dish once, under who makes it; counters with their orders; the bought item with its purchase', async () => {
@@ -94,7 +96,13 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
     assert.equal(await card('svc-dinner').locator('details.mo-fold').evaluate(d => d.open), true, 'kept open after leaving and coming back');
     assert.equal(await card('svc-breakfast').locator('[data-no-cook]').count(), 0, 'no cooks given dishes for breakfast: nothing said');
     await tab('svc-lunch').click();
-    assert.match(await card('svc-lunch').locator('[data-kitchen]').innerText(), /Our kitchen\n.*Dal Tadka/s, 'two dishes: not folded');
+    assert.match(await card('svc-lunch').locator('[data-kitchen]').innerText(), /^Our kitchen · 2 dishes\n.*Dal Tadka/s, 'two dishes: open at first, same heading as a folded list');
+    assert.match(await card('svc-lunch').locator('[data-progress]').innerText(), /1 confirmed/);
+    // Tabs: one even row, the same width each; the dot does not change a tab's width
+    const widths = await p.locator('#meal-tabs [data-action="meal-tab"]').evaluateAll(b => b.map(x => Math.round(x.getBoundingClientRect().width)));
+    assert.equal(new Set(widths).size, 1, widths.join(','));
+    const tops = await p.locator('#meal-tabs [data-action="meal-tab"]').evaluateAll(b => b.map(x => Math.round(x.getBoundingClientRect().top)));
+    assert.equal(new Set(tops).size, 1, 'one row');
   });
 
   await test('every-meal dishes are listed once below the meals; the tip is shown once', async () => {
@@ -110,7 +118,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
     assert.equal(ev.dishes.find(d => d.name === 'Fafda').head, CHAAT);
     assert.equal(await card('svc-hightea').isVisible(), true, 'the same meal stays on screen');
     assert.equal(await card('svc-hightea').locator(`[data-counter="svc-hightea|${CHAAT}"] [data-action="order-new"]`).count(), 1);
-    assert.equal(await tab('svc-hightea').locator('.tab-dot').count(), 1, 'a counter not ordered: dot');
+    assert.equal(await tab('svc-hightea').locator('xpath=self::*[@data-todo]').count(), 1, 'a counter not ordered: dot');
   });
 
   await test('meal sheet: guests and price per plate edit the meal plan; the bill stays as it was', async () => {
@@ -129,7 +137,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
     // The lunch Chaat order was made for 300 guests: kept as it was, flagged to check its plates
     assert.match(await card('svc-lunch').locator(`[data-counter="svc-lunch|${CHAAT}"] [data-guests-moved]`).innerText(), /^Ordered for 300 guests, now 320: check the plates$/);
     assert.match(await card('svc-lunch').locator('[data-progress]').innerText(), /1 confirmed · 1 to check \(guests changed\)/);
-    assert.equal(await tab('svc-lunch').locator('.tab-dot').count(), 1);
+    assert.equal(await tab('svc-lunch').locator('xpath=self::*[@data-todo]').count(), 1);
     const o2 = ev.orders.find(o => o.id === 'o2'); assert.deepEqual([o2.plates, o2.status, o2.basis.guests], [250, 'confirmed', 300], 'the order is not changed');
   });
 

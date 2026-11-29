@@ -241,7 +241,7 @@ const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' +
     await p.goto(BASE_URL); await p.waitForSelector('#kpi .card');
     await openEvent('Sample Two Dinners');
     assert.equal(await card('dinner').count(), 2);
-    assert.match(await (await showCard('dinner', 0)).innerText(), /Our kitchen\nJeera Rice[\s\S]*Tandoor[\s\S]*\nPaneer Tikka/);
+    assert.match(await (await showCard('dinner', 0)).innerText(), /Our kitchen · 1 dishes?\nJeera Rice[\s\S]*Tandoor[\s\S]*\nPaneer Tikka/);
     assert.match(await (await showCard('dinner', 1)).innerText(), /Veg Biryani[\s\S]*Started from Sample Reception Dinner menu/);
     assert.match(await (await showCard('breakfast')).innerText(), /08:00[\s\S]*Masala Tea Jain[\s\S]*Medu Vada[\s\S]*Started from Sample Breakfast Menu menu/);
     await openSheet(); await p.selectOption('#svc-meal', 'svc-breakfast');

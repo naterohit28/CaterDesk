@@ -126,7 +126,7 @@ const pickTime = async (p, id) => { await p.fill(`#${id}-t`, '7:30'); await p.lo
     assert.equal(dishes.find(d => d.name === 'Dal Tadka').at, 'venue');
     await openEvent();
     const text = await p.locator('#menu-orders').innerText();
-    assert.match(text, /Our kitchen\s*Paneer Tikka \(rest\), Dal Tadka · at venue/);
+    assert.match(text, /Our kitchen · \d+ dishes\s*Paneer Tikka \(rest\), Dal Tadka · at venue/);
     assert.match(text, /Pani Puri, Paneer Tikka/, 'the vendor gets it on the Chaat order');
     // Back to all from the kitchen clears both marks (6.1.0: the dish is listed under both; either can be tapped)
     await p.locator('[data-action="dish-assign"]', { hasText: 'Paneer Tikka' }).first().click(); await p.waitForSelector('#ask-modal.active');

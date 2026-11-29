@@ -824,8 +824,6 @@ span.mo-dish { cursor: default; text-decoration: none; }
 .title-sm .mo-dish { font-weight: 600; }
 .mo-fold > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 6px; min-height: 32px; }
 .mo-fold > summary::-webkit-details-marker { display: none; }
-.mo-fold > summary::after { content: '▸'; color: var(--text-3); font-size: var(--fs-sm); }
-.mo-fold[open] > summary::after { content: '▾'; }
 .mo-tip { padding: 0 var(--s1); }
 .mo-row { padding: var(--s2) 0; }
 .mo-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); min-height: 36px; }
@@ -842,3 +840,27 @@ span.mo-dish { cursor: default; text-decoration: none; }
 .mo-fold[open] .mo-sum { display: none; }
 /* 6.1.0 review: every meal tab stays in view on a narrow phone; tabs wrap to a second line instead of hiding off-screen */
 .meal-tabs { flex-wrap: wrap; overflow: visible; row-gap: var(--s2); }
+/* 6.1.0 phone test (owner, 29 Nov): meal tabs as one even row (up to 4 a row), the same size in every meal; the dot sits
+   in the corner so it never changes a tab's width */
+.meal-tabs { display: grid; grid-template-columns: repeat(var(--tabs, 4), minmax(0, 1fr)); gap: 6px; margin: 0 0 var(--s3); padding: 0; overflow: visible; }
+.meal-tabs .f-chip { position: relative; justify-content: center; min-width: 0; padding: 0 6px; font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.meal-tabs .tab-dot { position: absolute; top: 5px; right: 7px; width: 7px; height: 7px; margin: 0; }
+/* the kitchen reads like the other rows: course names in the muted text colour, dish names the same size */
+.mo-cl { color: var(--text-2); font-weight: 600; }
+/* dish names are tap targets: a taller line so a finger hits the right one */
+.mo-dishes { line-height: 2; }
+.mo-dish { padding-block: 4px; }
+/* whole-menu sheet: the who / meal pickers in the app's own field style */
+.md-sels select { flex: 1; min-width: 0; min-height: 40px; padding: 8px 30px 8px 10px; font-size: var(--fs-sm); background-position: right 8px center; }
+.mo-fold > summary::marker { content: ''; }
+.mo-dishes { line-height: 1.7; }
+.mo-dish { padding-block: 2px; }
+/* both languages on a 360px phone: the two header buttons wrap under the title instead of widening the page */
+.sec:has(.mo-btns) { flex-wrap: wrap; }
+.mo-btns { flex-wrap: wrap; flex: 0 1 auto; justify-content: flex-end; }
+/* four tabs on a 360px phone: "Breakfast" fits whole */
+.meal-tabs { gap: 4px; }
+.meal-tabs .f-chip { padding: 0 2px; font-size: 13px; }
+/* the "needs action" dot is drawn by the tab itself (its label says so to screen readers) */
+.meal-tabs .f-chip[data-todo]::after { content: ''; position: absolute; top: 5px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--due); }
+.meal-tabs .f-chip[data-todo][aria-pressed="true"]::after { box-shadow: 0 0 0 2px var(--bg); }
