@@ -24,12 +24,19 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
       ...dinnerKitchen.map((n, i) => D(n, 'dinner', ['main', 'main', 'main', 'bread', 'bread', 'rice', 'rice', 'dal', 'dessert', 'dessert'][i])),
       D('Sev Puri', 'dinner', 'snacks', { head: CHAAT }), D('Mini Dosa', 'dinner', 'snacks', { head: DOSA }), D('Spring Rolls', 'dinner', 'starter', { src: 'buy' }),
       { name: 'Mineral Water', cat: 'beverage', type: 'veg' }],
-    orders: [{ id: 'o1', head: CHAAT, svc: 'svc-dinner', venId: 'cs', plates: 300, status: 'sent', date: day(6), time: '19:30', at: new Date().toISOString(), messages: [] },
-      { id: 'o2', head: CHAAT, svc: 'svc-lunch', venId: 'cs', plates: 250, status: 'confirmed', date: day(6), time: '12:00', at: new Date().toISOString(), messages: [] }],
+    orders: [{ id: 'o1', head: CHAAT, svc: 'svc-dinner', venId: 'cs', plates: 300, status: 'sent', date: day(6), time: '19:30', at: new Date().toISOString(), messages: [], basis: { guests: 400, from: 'meal' } },
+      { id: 'o2', head: CHAAT, svc: 'svc-lunch', venId: 'cs', plates: 250, status: 'confirmed', date: day(6), time: '12:00', at: new Date().toISOString(), messages: [], basis: { guests: 300, from: 'meal' } }],
+    labour: { rows: [{ id: 'j1', job: true, role: 'Cook – स्वयंपाकी', meal: 'dinner', people: 2, dishes: ['Paneer Lababdar', 'Veg Kolhapuri'] }] },
     purchases: [{ id: 'p1', item: 'Spring Rolls', src: 'buy', svc: 'svc-dinner', venId: 'ff', qty: 400, unit: 'pcs', date: day(6), time: '18:00', status: 'confirmed', at: new Date().toISOString(), messages: [] }] },
   { id: 'C', name: 'Sample Counted Lunch', date: day(-1), venue: 'Sample Hall', type: 'Birthday – वाढदिवस', billing: 60000, guests: 100, photoIds: [],
     meals: ['lunch'], mealPlan: { lunch: { guests: 100, rate: 600 } }, dishes: [D('Dal Tadka', 'lunch', 'dal')],
-    guestCounts: { lunch: { contracted: 100, rate: 600, counts: [{ n: 104, at: new Date().toISOString() }], requests: [] } } }] });
+    guestCounts: { lunch: { contracted: 100, rate: 600, counts: [{ n: 104, at: new Date().toISOString() }], requests: [] } } },
+  { id: 'X', name: 'Sample Two Dinners', date: day(8), venue: 'Sample Club', type: 'Wedding – लग्न', billing: 180000, guests: 200, photoIds: [],
+    meals: ['dinner'], mealPlan: { dinner: { guests: 200, rate: 700 } },
+    services: [{ id: 'svc-dinner', meal: 'dinner', time: '20:00' }, { id: 'svc-d2', meal: 'dinner', date: day(9), time: '20:30', guests: 80, rate: 500 }],
+    dishes: [D('Dal Makhani', 'dinner', 'dal'), D('Pani Puri', 'dinner', 'snacks', { head: CHAAT }), D('Veg Pulao', 'dinner', 'rice', { svc: 'svc-d2' }), D('Sev Puri', 'dinner', 'snacks', { head: CHAAT, svc: 'svc-d2' })],
+    orders: [{ id: 'x1', head: CHAAT, svc: 'svc-dinner', venId: 'cs', plates: 200, status: 'confirmed', date: day(8), time: '19:30', at: new Date().toISOString(), messages: [], basis: { guests: 200, from: 'meal' } },
+      { id: 'x2', head: CHAAT, svc: 'svc-d2', venId: 'cs', plates: 80, status: 'sent', date: day(9), time: '20:00', at: new Date().toISOString(), messages: [], basis: { guests: 80, from: 'meal' } }] }] });
 
 (async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true });
@@ -69,19 +76,23 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
     assert.equal(await card('svc-dinner').isVisible(), true); assert.equal(await card('svc-breakfast').isVisible(), false);
     const t = await card('svc-dinner').innerText();
     assert.match(t, /^Dinner/); assert.match(t, /20:00 · 400 guests · 13 dishes/); assert.doesNotMatch(t, /₹|\/ plate/, 'no price per plate here');
-    assert.match(t, /2 of 3 ordered/);
+    assert.match(t, /1 to order · 1 sent · 1 confirmed/, 'what is only sent is not shown as confirmed (6.1.0 review)');
     for (const n of ['Sev Puri', 'Mini Dosa', 'Spring Rolls']) assert.equal(t.split(n).length - 1, 1, n + ' listed once');
     assert.match(await card('svc-dinner').locator(`[data-counter="svc-dinner|${CHAAT}"]`).innerText(), /Chaat · Sample Chaat Stall[\s\S]*Sent · 300[\s\S]*Sev Puri/);
     assert.equal(await card('svc-dinner').locator(`[data-counter="svc-dinner|${DOSA}"] [data-action="order-new"]`).count(), 1);
     assert.match(await card('svc-dinner').locator('[data-buy="svc-dinner|spring rolls"]').innerText(), /Spring Rolls[\s\S]*Confirmed[\s\S]*Sample Frozen Foods · 400 pieces/);
   });
 
-  await test('our kitchen: more than 8 dishes fold to one line; opened, a line per course', async () => {
+  await test('our kitchen: more than 8 dishes fold to one line with course counts and dishes no cook has; opened, a line per course; stays open', async () => {
     const k = card('svc-dinner').locator('[data-kitchen]');
-    assert.match(await k.innerText(), /^Our kitchen · 10 dishes$/);
+    assert.equal(await k.innerText(), 'Our kitchen · 10 dishes\nMain course 3 · Bread 2 · Rice 2 · Dal 1 · Dessert 2\n8 not given to a cook yet');
     await k.locator('summary').click();
     const t = await k.innerText();
     assert.match(t, /Main course: Paneer Lababdar, Veg Kolhapuri, Mix Veg Handi/); assert.match(t, /Dessert: Gulab Jamun, Rasmalai/);
+    assert.match(t, /8 not given to a cook yet/, 'still shown when open');
+    await openEvent('Sample Four Meal Wedding'); await tab('svc-dinner').click();
+    assert.equal(await card('svc-dinner').locator('details.mo-fold').evaluate(d => d.open), true, 'kept open after leaving and coming back');
+    assert.equal(await card('svc-breakfast').locator('[data-no-cook]').count(), 0, 'no cooks given dishes for breakfast: nothing said');
     await tab('svc-lunch').click();
     assert.match(await card('svc-lunch').locator('[data-kitchen]').innerText(), /Our kitchen\n.*Dal Tadka/s, 'two dishes: not folded');
   });
@@ -115,6 +126,26 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
     assert.deepEqual(ev.mealPlan.dinner, { guests: 400, rate: 750 }, 'other meals untouched');
     assert.equal(ev.dishes.filter(d => d.meal === 'lunch').length, 3, 'dishes untouched');
     assert.match(await card('svc-lunch').innerText(), /12:30 · 320 guests/);
+    // The lunch Chaat order was made for 300 guests: kept as it was, flagged to check its plates
+    assert.match(await card('svc-lunch').locator(`[data-counter="svc-lunch|${CHAAT}"] [data-guests-moved]`).innerText(), /^Ordered for 300 guests, now 320: check the plates$/);
+    assert.match(await card('svc-lunch').locator('[data-progress]').innerText(), /1 confirmed · 1 to check \(guests changed\)/);
+    assert.equal(await tab('svc-lunch').locator('.tab-dot').count(), 1);
+    const o2 = ev.orders.find(o => o.id === 'o2'); assert.deepEqual([o2.plates, o2.status, o2.basis.guests], [250, 'confirmed', 300], 'the order is not changed');
+  });
+
+  await test('meal sheet: prices like 10.12 and 1.13 are kept to the paisa; too large or not a number is refused (shared money check)', async () => {
+    const save = async v => { await card('svc-lunch').locator('[data-action="svc-edit"]').click(); await p.waitForSelector('#svc-modal.active');
+      await p.locator('#svc-rate').fill(v); await p.locator('#btn-save-svc').click(); await p.waitForTimeout(500); };
+    for (const [v, want] of [['10.12', 10.12], ['1.13', 1.13], ['2490.29', 2490.29]]) {
+      await save(v); assert.equal(await p.locator('#svc-modal.active').count(), 0, v + ' saved');
+      assert.equal((await dump()).events.find(e => e.id === 'E').mealPlan.lunch.rate, want, v);
+    }
+    for (const v of ['100001', '1e15', '12.345']) {
+      await save(v); assert.equal(await p.locator('#svc-modal.active').count(), 1, v + ' refused');
+      await p.locator('#svc-modal [data-action="close-modal"]').first().click(); await p.waitForTimeout(300);
+      if (await p.locator('#ask-modal.active').count()) { await p.locator('#ask-actions button').first().click(); await p.waitForTimeout(300); }
+      assert.equal((await dump()).events.find(e => e.id === 'E').mealPlan.lunch.rate, 2490.29, v + ' not saved');
+    }
   });
 
   await test('meal sheet: guests must be a whole number; clearing them is refused', async () => {
@@ -147,9 +178,28 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
     await p.locator('.modal-ov.active [data-action="close-modal"]').first().click(); await p.waitForTimeout(300);
   });
 
+  await test('a second dinner keeps its own guests and price; the first dinner, the bill and the other order stay as they were', async () => {
+    await openEvent('Sample Two Dinners');
+    assert.equal(await p.locator('#meal-tabs [data-action="meal-tab"]').count(), 2);
+    await tab('svc-d2').click();
+    await card('svc-d2').locator('[data-action="svc-edit"]').click(); await p.waitForSelector('#svc-modal.active');
+    assert.deepEqual([await p.inputValue('#svc-guests'), await p.inputValue('#svc-rate')], ['80', '500']);
+    await p.locator('#svc-guests').fill('90'); await p.locator('#svc-rate').fill('525.50');
+    await p.locator('#btn-save-svc').click(); await p.waitForTimeout(600);
+    const x = (await dump()).events.find(e => e.id === 'X'), d2 = x.services.find(s => s.id === 'svc-d2');
+    assert.deepEqual([d2.guests, d2.rate], [90, 525.5]);
+    assert.deepEqual(x.mealPlan.dinner, { guests: 200, rate: 700 }, 'the first dinner is unchanged');
+    assert.equal(x.billing, 180000, 'the bill is unchanged');
+    assert.deepEqual(x.orders.map(o => [o.id, o.plates, o.status]), [['x1', 200, 'confirmed'], ['x2', 80, 'sent']], 'orders kept as they were');
+    assert.equal(await card('svc-d2').locator('[data-guests-moved]').innerText(), 'Ordered for 80 guests, now 90: check the plates');
+    await tab('svc-dinner').click();
+    assert.equal(await card('svc-dinner').locator('[data-guests-moved]').count(), 0, 'the order for the first dinner is not flagged');
+  });
+
   await test('360px: nothing in the section is wider than the screen', async () => {
     await openEvent('Sample Four Meal Wedding'); await tab('svc-dinner').click();
-    const wide = await p.evaluate(() => [...document.querySelectorAll('#menu-orders *')].filter(el => el.offsetParent && el.getBoundingClientRect().right > innerWidth + 1 && !el.closest('#meal-tabs')).map(el => el.className || el.tagName).slice(0, 5));
+    const wide = await p.evaluate(() => [...document.querySelectorAll('#menu-orders *')].filter(el => el.offsetParent && el.getBoundingClientRect().right > innerWidth + 1).map(el => el.className || el.tagName).slice(0, 5));
+    assert.deepEqual(wide, [], 'every meal tab is in view: tabs wrap, none hidden off the edge');
     assert.deepEqual(wide, []);
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   });

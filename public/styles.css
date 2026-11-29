@@ -833,3 +833,12 @@ span.mo-dish { cursor: default; text-decoration: none; }
 .mo-top > .chip, .mo-top > .btn-sm { flex: none; }
 .mo-btns { flex-wrap: nowrap; flex: none; }
 .mo-card > .svc-tpl { padding: var(--s1) 0 var(--s2); }
+/* 6.1.0 review: the folded kitchen line keeps its course counts in view; the arrow sits on the title */
+.mo-fold > summary { display: block; min-height: 0; padding: 2px 0; }
+.mo-fold > summary::after { content: none; }
+.mo-ft::after { content: ' ▸'; color: var(--text-3); font-size: var(--fs-sm); }
+.mo-fold[open] .mo-ft::after { content: ' ▾'; }
+.mo-sum { display: block; margin-top: 2px; }
+.mo-fold[open] .mo-sum { display: none; }
+/* 6.1.0 review: every meal tab stays in view on a narrow phone; tabs wrap to a second line instead of hiding off-screen */
+.meal-tabs { flex-wrap: wrap; overflow: visible; row-gap: var(--s2); }
