@@ -873,3 +873,5 @@ span.mo-dish { cursor: default; text-decoration: none; }
 .xt-total { margin: -4px 0 var(--s2); font-weight: 600; color: var(--text); }
 #extras-list .row { min-height: 56px; }
 #fs-modal .btn-row { grid-template-columns: repeat(3, 1fr); }
+/* 6.2.1: a long dish name in a cook's line wraps inside its chip instead of pushing the labour sheet sideways */
+.lab-dishes .f-chip { flex-shrink: 1; max-width: 100%; white-space: normal; height: auto; min-height: 36px; padding-top: 6px; padding-bottom: 6px; text-align: left; overflow-wrap: anywhere; }

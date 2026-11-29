@@ -28,7 +28,7 @@ import * as drive from './drive-backup.js';
 import { DRIVE_CLIENT_ID, DRIVE_ORIGINS } from './drive-config.js';
 
 // Shown in Settings; bump with each release so the phone can confirm which code it runs
-const APP_BUILD = '6.2.0';
+const APP_BUILD = '6.2.1';
 
 /* ── STATE ───────────────────────────────────────── */
 // drafts: bills snapped but not filled in yet. Stored in the expenses store with
@@ -362,6 +362,7 @@ function saveExpSnapshot() {
    the app so it works offline. Each release adds one entry (version, release date, English and Marathi). No popup after
    updates: only an entry marked `intro` (a notable change) shows a small card on Home once, which can be dismissed. */
 const WHATS_NEW = [
+  { v: '6.2.1', date: '2026-11-29', intro: true, en: 'Orders and purchases delivered a day or two before the event are no longer marked “sent for another date”; only a moved event is. The labour card has “+ Add”, and a new worker line opens ready to fill. A long dish name no longer makes the labour sheet scroll sideways.', mr: 'कार्यक्रमाच्या आदल्या दिवशी येणाऱ्या ऑर्डरवर आता “दुसऱ्या तारखेसाठी” असे दिसत नाही; फक्त कार्यक्रम हलवल्यास दिसते. मजूर कार्डवर “+ जोडा”; नवीन ओळ लगेच भरता येते. लांब पदार्थाच्या नावाने मजूर शीट बाजूला सरकत नाही.' },
   { v: '6.2.0', date: '2026-11-29', intro: true, en: 'Extras for the client: on the event, add counter setup, a bhatji package, nadaswaram, thamboolam or any item, charged per piece, as a fixed amount, or included in the package. The bill shows meals + extras, quotes list them (quantity × rate, or the amount only), and your usual rates fill in. The function sheet now asks who it is for (Everything, Kitchen or Vendors) and which meal, and can be sent as text or as pictures, made on the phone even offline.', mr: 'ग्राहकासाठी अतिरिक्त: कार्यक्रमात काउंटर सेटअप, भटजी, नादस्वरम, तांबूलम किंवा कोणतीही बाब जोडा: नगानुसार, ठरलेली रक्कम किंवा पॅकेजमध्ये. बिलात जेवण + अतिरिक्त दिसते, दरपत्रकात त्या ओळी येतात. फंक्शन शीट आता कोणासाठी (सर्व, किचन, विक्रेते) व कोणते जेवण विचारते, आणि मजकूर किंवा चित्र म्हणून पाठवता येते.' },
   { v: '6.1.0', date: '2026-11-29', intro: true, en: 'One Menu & orders section on the event page: tap a meal (Breakfast, Lunch, High tea, Dinner) to see only that meal. Each dish is listed once, under who makes it: our kitchen, a counter with its order, or an item to buy. A dot shows a meal with something still to order. Guests and price per plate can now be changed in the meal’s menu sheet, and breakfast and high tea packages are easier to find there.', mr: 'कार्यक्रमात एकच "मेनू व ऑर्डर" विभाग: जेवण निवडा (नाश्ता, दुपारचे, हाय टी, रात्रीचे), फक्त त्याचाच मेनू दिसेल. प्रत्येक पदार्थ एकदाच, बनवणाऱ्याखाली: आपले किचन, काउंटर व त्याची ऑर्डर, किंवा विकत घ्यायचे. ठिपका म्हणजे अजून ऑर्डर बाकी. जेवणाच्या मेनूमध्येच पाहुणे व प्रति ताट दर बदलता येतो; नाश्ता व हाय टी पॅकेज सहज सापडतात.' },
   { v: '6.0.0', date: '2026-11-28', intro: true, en: 'Type it in words: on Home, write or speak what happened ("Sabzi ka 4500 cash diya", "Client ne 50 thousand advance diya", "Dinner ke liye 15 boys"), in English, Hindi or Marathi. CaterDesk shows what it understood, asks what it is not sure of (which event, paid or credit), then opens the usual form filled in. Nothing is saved until you check it and press Save. The microphone works where the phone is online; offline, use the 🎤 on your keyboard.', mr: 'शब्दांत लिहा: होमवर काय झाले ते लिहा किंवा बोला (इंग्रजी, हिंदी, मराठी). CaterDesk समजलेले दाखवते, शंका असेल ते विचारते, मग नेहमीचा फॉर्म भरून उघडते. तपासून जतन केल्याशिवाय काहीही जतन होत नाही.' },
@@ -1533,6 +1534,7 @@ function labourCard(ev) {
   const labVens = [...new Set(rows.map(r => r.venId).filter(id => id && D.vendors.some(v => v.id === id)))];
   return `
     <div class="sec"><span class="sec-title">Labour – मजूर</span>
+      ${rows.length ? `<button type="button" class="btn-sm" data-action="lab-add" aria-label="Add workers">${icon('plus', 16)}${tr('Add', 'जोडा')}</button>` : ''}
       <button type="button" class="btn-sm" data-action="lab-edit">${icon(rows.length ? 'pencil' : 'plus', 16)}${rows.length ? tr('Edit', 'बदला') : tr('Labour sheet', 'मजूर यादी')}</button></div>
     ${rows.length ? `<div class="card list" id="labour-card">${rows.map(r => `
       <div class="row" style="min-height:52px">
@@ -1649,6 +1651,14 @@ function renderLabRows() {
 
 // The meals of the event whose labour sheet is open
 const labEvent = () => D.events.find(e => e.id === curRef);
+/* 6.2.1 (owner: "after adding 1 item it is not allowing to add another unless I click Edit and scroll down"): a new
+   worker line is brought into view with its first box ready, from the sheet's button or the card's "+ Add". */
+function addLabWorker() {
+  labRows.push(newWorkerRow(LAB_ROLES().find(h => !labRows.some(r => r.role === h)) || LAB_ROLES()[0]));
+  renderLabRows();
+  const box = [...document.querySelectorAll('#lab-rows [data-lab]')].at(-1);
+  if (box) { box.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); box.querySelector('select, input')?.focus({ preventScroll: true }); }
+}
 /* The meal's dishes from our kitchen, to tick for this assignment (5.4.3). Ticking makes no order and no expense.
    A dish ticked earlier stays listed even if the menu changed since; one given to another line says whose it is. */
 function jobDishPicker(r, i) {
@@ -1977,7 +1987,12 @@ function offMenuOrders(ev) {
 }
 
 // An order or purchase still open with a vendor whose delivery date is not the event's date (the event was moved after it was sent)
-const offDate = (ev, x) => !!x && ACTIVE_ORDER.includes(x.status) && !!x.date && !!ev.date && x.date !== ev.date;
+/* 6.2.1 (owner, 29 Nov 2026: "we order some items earlier day of the event as well"): an order or purchase remembers the
+   event date it was made for (forDate). Only a change of that date (the event was moved) is flagged; a delivery planned
+   for the day before is fine. Older records without forDate: a delivery up to 3 days before the event is taken as planned. */
+const daysBefore = (a, b) => Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 864e5);
+const offDate = (ev, x) => !!x && ACTIVE_ORDER.includes(x.status) && !!x.date && !!ev.date
+  && (x.forDate ? x.forDate !== ev.date : x.date !== ev.date && !(daysBefore(x.date, ev.date) >= 1 && daysBefore(x.date, ev.date) <= 3));
 const offDateText = d => tr(`Sent for ${fmtDate(d)}, not the event date: tell the vendor, or Edit / send again`, `${fmtDate(d)} साठी पाठवले – कार्यक्रमाची तारीख नाही`);
 function movedOrders(ev) {
   return [...(ev.orders || []).filter(o => offDate(ev, o)).map(o => ({ what: short(o.head), ven: D.vendors.find(v => v.id === o.venId)?.name || '', date: o.date })),
@@ -2092,7 +2107,7 @@ async function sendBuy() {
   const all = eventServices(ev).services, s = qv('buy-svc') ? all.find(x => x.id === qv('buy-svc')) : null;
   const now = new Date().toISOString();
   const status = !old || old.status === 'cancelled' ? 'prepared' : old.status;   // saved first, sent second (offerWhatsApp)
-  const p = { ...(old || {}), id, item: qv('buy-item'), src: qv('buy-src'), venId, qty, unit, date, status, at: now, ...(q('buy-item').dataset.free ? { extra: true } : {}),
+  const p = { ...(old || {}), id, item: qv('buy-item'), src: qv('buy-src'), venId, qty, unit, date, forDate: ev.date, status, at: now, ...(q('buy-item').dataset.free ? { extra: true } : {}),
     basis: { item: qv('buy-item'), src: qv('buy-src'), meal: s?.meal || '' } };
   if (qv('buy-svc')) p.svc = qv('buy-svc'); else delete p.svc;
   for (const [k, v] of [['time', qv('buy-time')], ['notes', qv('buy-notes').trim()]]) if (v) p[k] = v; else delete p[k];
@@ -2472,7 +2487,7 @@ async function sendOrder(mode = 'send') {
   // tap after the save (offerWhatsApp). Opening WhatsApp makes it 'opened', never 'sent': only you mark it sent, or
   // the vendor's confirmation moves it on. A menu-change warning stays until then.
   const status = !old || old.status === 'cancelled' ? 'prepared' : old.status;
-  const o = { ...(old || {}), id, head: qv('ord-head'), venId, plates, date: qv('ord-date'), time: qv('ord-time'),
+  const o = { ...(old || {}), id, head: qv('ord-head'), venId, plates, date: qv('ord-date'), time: qv('ord-time'), forDate: ev.date,
               notes: qv('ord-notes'), status, at: new Date().toISOString() };
   // The meal it is for, the approved menu it follows (only when the menu is unchanged since), the guests it is planned on
   if (qv('ord-svc')) o.svc = qv('ord-svc'); else delete o.svc;
@@ -7700,6 +7715,7 @@ function bindAllEvents() {
       case 'menu-send':    openMenuDocSheet(); break;
       case 'svc-use':      useServiceTemplate(id); break;
       case 'lab-edit':     openLabModal(); break;
+      case 'lab-add':      openLabModal(); setTimeout(addLabWorker, 320); break;   // 6.2.1: straight to a new worker line
       case 'dish-assign':  assignDish(Number(id)); break;
       case 'lab-send':     sendLabourList(id); break;
       case 'buy-new':      openBuyModal({ key: id }); break;
@@ -7891,10 +7907,7 @@ function bindAllEvents() {
   q('btn-save-event').addEventListener('click', () => runSave('event', saveEvent));
   q('btn-save-menu').addEventListener('click', () => runSave('menu', saveMenu));
   q('btn-save-lab').addEventListener('click', () => runSave('labour', saveLabour));
-  q('btn-lab-add').addEventListener('click', () => {
-    labRows.push(newWorkerRow(LAB_ROLES().find(h => !labRows.some(r => r.role === h)) || LAB_ROLES()[0]));
-    renderLabRows();
-  });
+  q('btn-lab-add').addEventListener('click', addLabWorker);
   q('btn-lab-extra').addEventListener('click', () => {
     const extra = ['travel', 'fee', 'other'].find(x => !labRows.some(r => isExtra(r) && r.extra === x)) || 'other';
     labRows.push({ id: uid('LB'), kind: 'x', extra, label: '', count: 1, rate: '' });
