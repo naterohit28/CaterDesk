@@ -44,16 +44,16 @@ const pickTime = async (p, id) => { await p.fill(`#${id}-t`, '7:30'); await p.lo
   });
 
   await test('1: no rates at all but a contractor\'s bill: the bill is saved as the expense', async () => {
-    await saveLabour(async () => { await p.locator('[data-lab="1"] [data-k="rate"]').fill(''); await p.fill('#lab-bill', '5000'); await p.locator('#lab-bill').dispatchEvent('input'); });
+    await saveLabour(async () => { await p.locator('[data-lab="1"] > .lab-sum').click(); await p.locator('[data-lab="1"] [data-k="rate"]').fill(''); await p.fill('#lab-bill', '5000'); await p.locator('#lab-bill').dispatchEvent('input'); });
     const xs = await labourExp();
     assert.equal(xs.length, 1); assert.equal(xs[0].amt, 5000);
     assert.equal((await ev()).labour.rows.length, 2, 'both lines kept');
   });
 
   await test('1: no rates and no bill: the sheet is kept, nothing is called cleared, and an earlier amount is not deleted for a blank rate', async () => {
-    await saveLabour(async () => { await p.locator('[data-lab="1"] [data-k="rate"]').fill('600'); await p.fill('#lab-bill', ''); await p.locator('#lab-bill').dispatchEvent('input'); });
+    await saveLabour(async () => { await p.locator('[data-lab="1"] > .lab-sum').click(); await p.locator('[data-lab="1"] [data-k="rate"]').fill('600'); await p.fill('#lab-bill', ''); await p.locator('#lab-bill').dispatchEvent('input'); });
     assert.deepEqual((await labourExp()).map(x => [x.head, x.amt]), [[HELPER, 1200]]);
-    await saveLabour(async () => { await p.locator('[data-lab="1"] [data-k="rate"]').fill(''); });
+    await saveLabour(async () => { await p.locator('[data-lab="1"] > .lab-sum').click(); await p.locator('[data-lab="1"] [data-k="rate"]').fill(''); });
     assert.match(await p.locator('#toast-msg').innerText(), /Labour ₹1,200 saved\. No rate yet for Cook: not in the total\. Helper: rate cleared, earlier amount still counted/);   // audit F-05
     assert.equal((await ev()).labour.rows.length, 2);
     assert.deepEqual((await labourExp()).map(x => [x.head, x.amt]), [[HELPER, 1200]], 'the earlier Helper amount stays');
@@ -62,7 +62,7 @@ const pickTime = async (p, id) => { await p.fill(`#${id}-t`, '7:30'); await p.lo
   await test('1: labour is ordered by heads per shift: a new worker line or a copied sheet gets no rate (it comes with the bill); the last rate is only a hint', async () => {
     await openEvent(); await p.locator('[data-action="lab-edit"]').click(); await p.waitForSelector('#lab-modal.active');
     await p.locator('#btn-lab-add').click(); await p.waitForTimeout(200);
-    const row = p.locator('[data-lab]').last();
+    const row = p.locator('#lab-rows .lab-line.open');   // 6.2.1: the new line opens
     await row.locator('[data-k="role"]').selectOption('Boys – बॉईज'); await p.waitForTimeout(150);
     assert.equal(await row.locator('[data-k="rate"]').inputValue(), '', 'no rate filled in');
     assert.equal(await row.locator('[data-k="rate"]').getAttribute('placeholder'), 'From the bill', 'no earlier rate: the box says the rate comes from the bill');   // a remembered rate shows as "Last time ₹…" (regression.cjs)

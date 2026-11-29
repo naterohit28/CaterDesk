@@ -23,6 +23,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
   const test = async (name, fn) => { try { await fn(); console.log(name + ' PASS'); } catch (e) { failed++; console.error(e); console.log(name + ' FAIL'); } };
   const dump = () => p.evaluate(async () => (await import('./db.js')).exportAllData());
   const line = i => p.locator(`#lab-rows [data-lab="${i}"]`);
+  const openLine = async i => { const s = p.locator(`#lab-rows [data-lab="${i}"] > .lab-sum`); if (await s.getAttribute('aria-expanded') !== 'true') { await s.click(); await p.waitForTimeout(150); } };   // 6.2.1 compact sheet
   const chips = i => line(i).locator('[data-lab-dish]').evaluateAll(els => els.map(e => e.dataset.name));
   const save = async () => { await p.locator('#btn-save-lab').click(); await p.waitForTimeout(700); if (await p.locator('#ask-modal.active').count()) await p.locator('#ask-actions button').first().click(); await p.waitForTimeout(200); };
   const edit = async () => { await p.locator('[data-action="lab-edit"]').click(); await p.waitForSelector('#lab-modal.active'); };
@@ -77,14 +78,14 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
   });
 
   await test('an agreed charge becomes one amount owed with the dishes in its note; a final charge replaces it', async () => {
-    await edit();
+    await edit(); await openLine(0);
     await line(0).locator('[data-k="rate"]').fill('3000'); await p.waitForTimeout(100);
     assert.equal(await line(0).locator('[data-stage]').getAttribute('data-stage'), 'agreed');
     await save();
     let d = await dump();
     assert.deepEqual(d.expenses.map(x => [x.head, x.amt, x.venId, x.pay]), [[CHINESE, 3000, 'cc', 'credit']]);
     assert.match(d.expenses[0].notes, /Chinese Cook by order \(Dinner · Hakka Noodles, Manchurian\), 2 people: agreed ₹3,000/);
-    await edit(); await line(0).locator('[data-k="final"]').fill('3200'); await save();
+    await edit(); await openLine(0); await line(0).locator('[data-k="final"]').fill('3200'); await save();
     d = await dump();
     assert.deepEqual(d.expenses.map(x => x.amt), [3200]);
     assert.match((await p.locator('#labour-card').innerText()).replace(/\s+/g, ' '), /Final charge By order/);

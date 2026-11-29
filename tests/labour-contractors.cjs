@@ -30,8 +30,9 @@ DATA.photos = [{ id: 'ph1', evId: 'E0', expId: 'old1', mime: 'image/png', data: 
     await p.evaluate(() => { window.__opened = []; window.open = u => { window.__opened.push(u); return {}; }; }); };
   const openSheet = async id => { await openEvent(id); await p.locator('[data-action="lab-edit"]').click(); await p.waitForSelector('#lab-modal.active'); };
   const line = i => p.locator(`[data-lab="${i}"]`);
+  const openLine = async i => { const s = p.locator(`#lab-rows [data-lab="${i}"] > .lab-sum`); if (await s.getAttribute('aria-expanded') !== 'true') { await s.click(); await p.waitForTimeout(150); } };   // 6.2.1 compact sheet
   const setLine = async (i, role, evening, venId) => {
-    if (!(await line(i).count())) { await p.locator('#btn-lab-add').click(); await p.waitForTimeout(150); }
+    if (!(await line(i).count())) { await p.locator('#btn-lab-add').click(); await p.waitForTimeout(150); } else await openLine(i);
     await line(i).locator('[data-k="role"]').selectOption(role); await p.waitForTimeout(150);
     if (venId !== undefined) { await line(i).locator('[data-k="venId"]').selectOption(venId); await p.waitForTimeout(100); }
     await line(i).locator('[data-k="c-e"]').fill(String(evening));
@@ -67,7 +68,7 @@ DATA.photos = [{ id: 'ph1', evId: 'E0', expId: 'old1', mime: 'image/png', data: 
 
   await test('with rates, each line is its own expense owed to its own contractor (two Ghati contractors stay apart)', async () => {
     await openSheet('E1');
-    await line(0).locator('[data-k="rate"]').fill('700'); await line(4).locator('[data-k="rate"]').fill('700'); await line(2).locator('[data-k="rate"]').fill('600');
+    await openLine(0); await line(0).locator('[data-k="rate"]').fill('700'); await openLine(4); await line(4).locator('[data-k="rate"]').fill('700'); await openLine(2); await line(2).locator('[data-k="rate"]').fill('600');
     await p.locator('#btn-save-lab').click(); await p.waitForTimeout(600);
     assert.deepEqual(await labExp('E1'), [['Boys', 'b2', 2400], ['Ghati', 'ga', 2100], ['Ghati', 'ge', 700]]);
     const x = (await dump()).expenses.filter(e => e.evId === 'E1'); assert.ok(x.every(e => e.pay === 'credit'));
@@ -93,7 +94,7 @@ DATA.photos = [{ id: 'ph1', evId: 'E0', expId: 'old1', mime: 'image/png', data: 
   await test('a line without a contractor asks how it was paid directly; one bill total for several contractors is refused', async () => {
     await openSheet('E1');
     assert.equal(await p.locator('#lab-mode-field').isHidden(), true, 'every line has a contractor: nothing paid directly');
-    await line(2).locator('[data-k="venId"]').selectOption('');
+    await openLine(2); await line(2).locator('[data-k="venId"]').selectOption('');
     assert.equal(await p.locator('#lab-mode-field').isVisible(), true, '5.1.3: a line with no contractor was paid directly');
     await line(2).locator('[data-k="venId"]').selectOption('b2');
     await p.fill('#lab-bill', '9000'); await p.locator('#lab-bill').dispatchEvent('input'); await p.locator('#btn-save-lab').click(); await p.waitForTimeout(400);
@@ -103,7 +104,7 @@ DATA.photos = [{ id: 'ph1', evId: 'E0', expId: 'old1', mime: 'image/png', data: 
 
   await test('+ New vendor on a line opens a Labour contractor with that worker type, and puts them on that line', async () => {
     await openSheet('E1'); await p.fill('#lab-bill', ''); await p.locator('#lab-bill').dispatchEvent('input');
-    await line(1).locator('[data-k="venId"]').selectOption('__new'); await p.waitForSelector('#ven-modal.active');
+    await openLine(1); await line(1).locator('[data-k="venId"]').selectOption('__new'); await p.waitForSelector('#ven-modal.active');
     assert.equal(await p.inputValue('#ven-cat'), 'Labour'); assert.equal(await p.inputValue('#ven-specialty'), ROJIYA);
     await p.fill('#ven-name', 'Sample New Rojiya'); await p.fill('#ven-phone', '9000000777'); await p.locator('#btn-save-ven').click(); await p.waitForTimeout(500);
     const id = (await dump()).vendors.find(v => v.name === 'Sample New Rojiya').id;
@@ -114,7 +115,7 @@ DATA.photos = [{ id: 'ph1', evId: 'E0', expId: 'old1', mime: 'image/png', data: 
 
   await test('a sheet saved before 5.1.0 (one contractor) keeps its expense, bill photo and dues when opened and saved', async () => {
     await openSheet('E0');
-    assert.equal(await line(0).locator('[data-k="venId"]').inputValue(), 'b1', 'the sheet\'s contractor shows on its line');
+    await openLine(0); assert.equal(await line(0).locator('[data-k="venId"]').inputValue(), 'b1', 'the sheet\'s contractor shows on its line');
     await p.locator('#btn-save-lab').click(); await p.waitForTimeout(600);
     const d = await dump(), x = d.expenses.filter(e => e.evId === 'E0');
     assert.deepEqual(x.map(e => [e.id, e.venId, e.amt, e.billIds]), [['old1', 'b1', 1000, ['ph1']]], 'same expense, same photo, same contractor');

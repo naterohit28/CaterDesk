@@ -4,6 +4,8 @@
 // 2. "after adding 1 item (specialist cook) it is not allowing to add another unless I click Edit and scroll down": the
 //    labour card has "+ Add", and a new worker line opens in view with its first box ready.
 // 3. "labour sheet has a side ways scroll": a long dish name in a cook's line wraps instead of widening the sheet.
+// 4. "in any big event there will be 4-5 types of labours ... and specialist cooks": the sheet is compact, grouped lines
+//    with one summary row each; a line opens to change it, one at a time; money and saved data unchanged.
 // Synthetic sample data only.
 const BASE_URL = process.env.TEST_BASE_URL; if (!BASE_URL || !/^http:\/\/127\.0\.0\.1:\d+$/.test(BASE_URL)) throw new Error('Use npm test to run against the isolated local test server.');
 const { chromium, devices } = require('playwright');
@@ -71,12 +73,52 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
     await openEvent();
     await p.locator('[data-action="lab-add"]').click(); await p.waitForSelector('#lab-modal.active'); await p.waitForTimeout(900);
     assert.equal(await p.locator('#lab-rows [data-lab]').count(), 2);
-    const last = p.locator('#lab-rows [data-lab]').last(), box = await last.boundingBox();
+    const box = await p.locator('#lab-rows [data-lab="1"]').boundingBox();
     assert.ok(box.y >= 0 && box.y < 600, `new line in view (top ${Math.round(box.y)})`);
-    assert.equal(await p.evaluate(() => !!document.activeElement?.closest('#lab-rows [data-lab]:last-child')), true, 'its first box has the focus');
+    assert.equal(await p.evaluate(() => document.activeElement?.closest('#lab-rows [data-lab]')?.dataset.lab), '1', 'its first box has the focus');
     await p.locator('#btn-lab-add').click(); await p.waitForTimeout(700);
     assert.equal(await p.locator('#lab-rows [data-lab]').count(), 3);
-    const b3 = await p.locator('#lab-rows [data-lab]').last().boundingBox(); assert.ok(b3.y >= 0 && b3.y < 600, 'the next one too');
+    const b3 = await p.locator('#lab-rows [data-lab="2"]').boundingBox(); assert.ok(b3.y >= 0 && b3.y < 600, 'the next one too');
+    assert.equal(await p.locator('#lab-rows .lab-line.open').count(), 1, 'one line open at a time');
+  });
+
+  await test('compact sheet: lines grouped by shift / by order / fare, one summary row each; tap opens one; missing details in orange; money unchanged', async () => {
+    await p.locator('#lab-modal [data-action="close-modal"]').first().click(); await p.waitForTimeout(300);
+    if (await p.locator('#ask-modal.active').count()) { await p.locator('#ask-actions button').first().click(); await p.waitForTimeout(300); }
+    const R = (id, role, x) => ({ id, role, rate: 700, ...x });
+    await setData(`d.events[0].labour = { rows: [${JSON.stringify([R('r1', 'Rojiya Labour – रोजीया मजूर', { counts: { m: 10, e: 25, n: 8 }, asked: 40 }), R('r2', 'Ghati – घाटी', { counts: { e: 12 } }),
+      R('r3', 'Boys – बॉईज', { counts: { e: 30, n: 10 }, rate: 600 }), R('r4', 'Manager – मॅनेजर', { counts: { f: 1 }, rate: 0 }),
+      { id: 'j1', job: true, role: COOK, meal: 'dinner', people: 2, rate: 6000, venId: 'cc', dishes: ['Dal Makhani'] }, { id: 'j2', job: true, role: 'Cook – स्वयंपाकी', meal: 'dinner', people: 4, rate: 8000 },
+      { id: 'x1', kind: 'x', extra: 'travel', label: '', count: 2, rate: 1500 }]).slice(1, -1)}] };`);
+    await openEvent(); await p.locator('[data-action="lab-edit"]').click(); await p.waitForSelector('#lab-modal.active'); await p.waitForTimeout(500);
+    assert.deepEqual(await p.locator('#lab-rows [data-lab-grp]').evaluateAll(g => g.map(x => x.innerText.replace(/\s+/g, ' ').trim())),
+      ['Workers by shift 4 types · 96 shifts', 'Cooks by order 2 · 6 people', 'Fare and fees 1'], 'groups with their counts');
+    assert.equal(await p.locator('#lab-rows .lab-line.open').count(), 0, 'a sheet of many lines opens as summaries');
+    assert.equal(await p.locator('#lab-rows [data-k]').count(), 0, 'no boxes until a line is opened');
+    const sum = i => p.locator(`#lab-rows [data-lab="${i}"] > .lab-sum`);
+    assert.match(await sum(0).innerText(), /Rojiya Labour[\s\S]*Morning 10 · Evening 25 · Night 8 · asked 40 · 15 short · ₹700[\s\S]*₹30,100/);
+    assert.equal(await p.locator('#lab-rows [data-lab="0"] [data-short]').count(), 1, '"short" flagged');
+    assert.equal(await p.locator('#lab-rows [data-lab="3"] [data-no-rate]').count(), 1, 'rate not set flagged');
+    assert.match(await sum(4).innerText(), /Specialist Cook[\s\S]*Sample Cook Team · Dinner · Dal Makhani · 2 people · Charge agreed[\s\S]*₹6,000/);
+    assert.equal(await p.locator('#lab-rows [data-lab="5"] [data-no-dishes]').count(), 1, 'a cook with no dishes is flagged');
+    assert.equal(await p.locator('#lab-total').innerText(), '₹79,500', 'same total as before');
+    await sum(1).click(); await p.waitForTimeout(300);
+    assert.equal(await sum(1).getAttribute('aria-expanded'), 'true');
+    await p.locator('#lab-rows [data-lab="1"] [data-k="c-e"]').fill('14');
+    assert.match(await sum(1).innerText(), /Evening 14 · ₹700[\s\S]*₹9,800/, 'the summary follows the boxes');
+    await sum(2).click(); await p.waitForTimeout(300);
+    assert.deepEqual(await p.locator('#lab-rows .lab-line.open').evaluateAll(l => l.map(x => x.dataset.lab)), ['2'], 'opening another closes the first');
+    await sum(2).click(); await p.waitForTimeout(200);
+    assert.equal(await p.locator('#lab-rows .lab-line.open').count(), 0, 'tap again to close');
+    await p.locator('#btn-lab-cook').click(); await p.waitForTimeout(700);
+    assert.deepEqual(await p.locator('#lab-rows .lab-line.open').evaluateAll(l => l.map(x => [x.dataset.lab, x.closest('.lab-card').previousElementSibling.dataset.labGrp])), [['7', 'j']], '+ Cook by order: a new cook line opens under Cooks by order');
+    assert.equal(await p.locator('#lab-rows [data-lab="7"] [data-lab-job][data-v="true"]').getAttribute('aria-pressed'), 'true');
+    await p.locator('#btn-save-lab').click(); await p.waitForTimeout(700);
+    if (await p.locator('#ask-modal.active').count()) { await p.locator('#ask-actions button').first().click(); await p.waitForTimeout(400); }
+    const rows = (await dump()).events[0].labour.rows;
+    assert.deepEqual(rows.slice(0, 7).map(r => r.id), ['r1', 'r2', 'r3', 'r4', 'j1', 'j2', 'x1'], 'saved in the same order');
+    assert.equal(rows[1].counts.e, 14);
+    await p.locator('[data-action="lab-edit"]').click(); await p.waitForSelector('#lab-modal.active'); await p.waitForTimeout(300);
   });
 
   await test('labour sheet: no sideways scroll at 360 px, even with a long dish name and both languages', async () => {
@@ -85,6 +127,8 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
     for (const lang of ['en', 'both']) {
       await p.evaluate(l => localStorage.setItem('ffv2_lang', l), lang); await openEvent();
       await p.locator('[data-action="lab-edit"]').click(); await p.waitForSelector('#lab-modal.active'); await p.waitForTimeout(500);
+      await p.locator('#lab-rows [data-lab="4"] > .lab-sum').click(); await p.waitForTimeout(300);   // the specialist cook, with the long dish name
+      assert.equal(await p.locator('#lab-rows [data-lab="4"] [data-lab-dish]').count() > 1, true);
       const w = await p.evaluate(() => { const s = document.querySelector('#lab-modal .sheet'); return [s.scrollWidth, s.clientWidth]; });
       assert.ok(w[0] <= w[1], `${lang}: ${w}`);
       await p.locator('#lab-modal [data-action="close-modal"]').first().click(); await p.waitForTimeout(300);

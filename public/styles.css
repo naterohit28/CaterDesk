@@ -874,4 +874,22 @@ span.mo-dish { cursor: default; text-decoration: none; }
 #extras-list .row { min-height: 56px; }
 #fs-modal .btn-row { grid-template-columns: repeat(3, 1fr); }
 /* 6.2.1: a long dish name in a cook's line wraps inside its chip instead of pushing the labour sheet sideways */
+/* 6.2.1 compact labour sheet: grouped summary rows, one open at a time */
+.lab-grp { display: flex; justify-content: space-between; gap: var(--s2); font-size: var(--fs-sm); font-weight: 600; color: var(--text-2); margin: var(--s3) 2px var(--s2); }
+.lab-card { padding: 0 var(--s3); margin-bottom: var(--s3); }
+.lab-line + .lab-line { border-top: 1px solid var(--line); }
+.lab-sum { display: flex; align-items: center; gap: var(--s2); width: 100%; min-height: 56px; padding: var(--s2) 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.lab-sum-b { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.lab-sum-t { font-size: var(--fs-md); font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.lab-sum .meta { overflow-wrap: anywhere; }
+.lab-sum .amt-sm { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lab-sum > svg { flex: none; color: var(--text-3); transition: transform .2s var(--ease-out); }
+.lab-line.open > .lab-sum > svg { transform: rotate(90deg); }
+.lab-line.open { background: var(--surface-2); margin: 0 calc(-1 * var(--s3)); padding: 0 var(--s3) var(--s3); }
+.lab-line.open:first-child { border-radius: var(--r-lg) var(--r-lg) 0 0; }
+.lab-line.open:last-child { border-radius: 0 0 var(--r-lg) var(--r-lg); }
+.lab-line.open:only-child { border-radius: var(--r-lg); }
+#lab-modal .btn-row:has(#btn-lab-cook) { display: grid; grid-template-columns: 1fr 1fr; }
+#lab-modal .lab-extra-btn { grid-column: 1 / -1; }
+@media (prefers-reduced-motion: reduce) { .lab-sum > svg { transition: none; } }
 .lab-dishes .f-chip { flex-shrink: 1; max-width: 100%; white-space: normal; height: auto; min-height: 36px; padding-top: 6px; padding-bottom: 6px; text-align: left; overflow-wrap: anywhere; }
