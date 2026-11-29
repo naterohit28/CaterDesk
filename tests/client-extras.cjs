@@ -39,7 +39,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
     await p.fill('#xt-name', f.name); await p.locator(`#xt-charge [data-charge="${f.charge}"]`).click();
     if (f.qty != null) await p.fill('#xt-qty', String(f.qty)); if (f.unit) await p.fill('#xt-unit', f.unit); if (f.rate != null) await p.fill('#xt-rate', String(f.rate));
     if (f.amt != null) await p.fill('#xt-amt', String(f.amt)); if (f.work) await p.fill('#xt-work', f.work);
-    if (f.meal != null) await p.selectOption('#xt-meal', f.meal); if (f.time) await p.fill('#xt-time', f.time); if (f.note) await p.fill('#xt-note', f.note);
+    if (f.meal != null) await p.selectOption('#xt-meal', f.meal); if (f.time) { const [h, m] = f.time.split(':').map(Number); await p.fill('#xt-time-t', `${h % 12 || 12}:${String(m).padStart(2, '0')}`); await p.locator(`#xt-time-${h < 12 ? 'am' : 'pm'}`).click(); } if (f.note) await p.fill('#xt-note', f.note);
     await p.locator('#btn-save-extra').click(); await p.waitForTimeout(500); };
   await p.goto(BASE_URL); await p.waitForSelector('#kpi', { state: 'attached' });
   await p.evaluate(async d => { await (await import('./db.js')).importAllData(d, 'replace'); }, DATA());
