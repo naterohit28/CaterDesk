@@ -30,6 +30,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
   const errors = []; p.on('pageerror', e => errors.push(e.message));
   let failed = 0;
   const test = async (name, fn) => { try { await fn(); console.log(name + ' PASS'); } catch (e) { failed++; console.error(e); console.log(name + ' FAIL'); } };
+  const lineAmtOf = r => r.kind === 'x' ? r.count * r.rate : r.job ? Number(r.rate) || 0 : Object.values(r.counts || {}).reduce((s, n) => s + n, 0) * (Number(r.rate) || 0);
   const dump = () => p.evaluate(async () => (await import('./db.js')).exportAllData());
   const setData = mut => p.evaluate(async m => { const db = await import('./db.js'); const d = await db.exportAllData(); delete d.manifest; new Function('d', m)(d); d.events.forEach(e => delete e._rev); await db.importAllData(d, 'replace'); }, mut);
   const openEvent = async () => { await p.reload(); await p.waitForSelector('#kpi', { state: 'attached' }); await p.locator('#n-events:visible').click(); await p.waitForTimeout(300);
@@ -55,12 +56,47 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
     assert.equal(await p.locator('#menu-orders [data-off-date]').count(), 2, 'the order and the purchase');
   });
 
-  await test('older records without the event date: up to 3 days before is taken as planned; further or after is flagged', async () => {
+  await test('older records without the made-for date: up to 3 days before is not flagged (shown as "check"); further or after is flagged', async () => {
     await setData(`const e = d.events[0]; e.date = '${day(8)}'; e.purchases = []; e.orders = [${JSON.stringify(o('a', day(7)))}, ${JSON.stringify({ ...o('b', day(3)), head: 'Dosa – डोसा' })}, ${JSON.stringify({ ...o('c', day(9)), head: 'Chinese – चायनीज' })}];
       e.dishes.push({ name: 'Mini Dosa', meal: 'dinner', head: 'Dosa – डोसा' }, { name: 'Hakka Noodles', meal: 'dinner', head: 'Chinese – चायनीज' });`);
     await openEvent();
     const flagged = await p.locator('#menu-orders [data-off-date]').evaluateAll(els => els.map(e => e.closest('[data-counter]')?.dataset.counter));
     assert.deepEqual(flagged.sort(), ['Chinese – चायनीज', 'Dosa – डोसा'], 'day before: fine; 5 days before or after: flagged');
+  });
+
+  await test('CTO review: a meal service with its own date: an order made for it is checked against that date, not the event date', async () => {
+    const DOSA = 'Dosa – डोसा';
+    await setData(`const e = d.events[0]; e.date = '${day(8)}'; e.purchases = [];
+      e.services = [{ id: 's1', meal: 'dinner' }, { id: 's2', meal: 'dinner', date: '${day(10)}', guests: 50 }];
+      e.dishes = e.dishes.filter(x => x.head !== '${DOSA}' && x.head !== 'Chinese – चायनीज'); e.dishes.push({ name: 'Mini Dosa', meal: 'dinner', head: '${DOSA}', svc: 's2' });
+      e.orders = [${JSON.stringify({ ...o('d', day(9)), head: DOSA, svc: 's2', forDate: day(10) })}];`);
+    await openEvent();
+    assert.equal(await p.locator('#menu-orders [data-off-date]').count(), 0, 'delivered the day before the second dinner: fine');
+    await setData(`d.events[0].date = '${day(7)}'`); await openEvent();
+    assert.equal(await p.locator('#menu-orders [data-off-date]').count(), 0, 'the event moved, the second dinner kept its own date: still fine');
+    await setData(`d.events[0].services[1].date = '${day(11)}'`); await openEvent();
+    assert.equal(await p.locator('#menu-orders [data-off-date]').count(), 1, 'the second dinner moved: flagged');
+  });
+
+  await test('CTO review: an older order (no made-for date) a day early is shown as "check", not as planned; moving the event then flags it', async () => {
+    await setData(`const e = d.events[0]; e.date = '${day(8)}'; delete e.services; e.purchases = []; e.orders = [${JSON.stringify(o('L', day(7)))}];`);
+    await openEvent();
+    assert.equal(await p.locator('#menu-orders [data-off-date]').count(), 0);
+    assert.match(await p.locator('#menu-orders [data-early-guess]').innerText(), /Delivery 1 day before – an older order: check it is planned/);
+    await p.locator('[data-action="open-ev-edit"]').first().click(); await p.waitForSelector('#ev-modal.active');
+    await p.fill('#ev-date', day(9)); await p.locator('#btn-save-event').click(); await p.waitForTimeout(800);
+    if (await p.locator('#ask-modal.active').count()) { await p.locator('#ask-actions button').first().click(); await p.waitForTimeout(500); }
+    const ord = (await dump()).events[0].orders[0];
+    assert.equal(ord.forDate, day(8), 'it keeps the date it was made for');
+    await openEvent();
+    assert.equal(await p.locator('#menu-orders [data-off-date]').count(), 1, 'moved by one day: flagged');
+    await setData(`d.events[0].date = '${day(8)}'`);
+  });
+
+  await test('backups refuse a made-for date that is not a real calendar date', async () => {
+    const r = await p.evaluate(async () => { const db = await import('./db.js'); const d = await db.exportAllData(); delete d.manifest; d.events[0].orders[0].forDate = '2026-02-30';
+      try { await db.importAllData(d, 'replace'); return 'accepted'; } catch (e) { return e.message; } });
+    assert.match(r, /Invalid order/);
   });
 
   await test('a malformed event date on an order is refused by backups', async () => {
@@ -118,6 +154,16 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
     const rows = (await dump()).events[0].labour.rows;
     assert.deepEqual(rows.slice(0, 7).map(r => r.id), ['r1', 'r2', 'r3', 'r4', 'j1', 'j2', 'x1'], 'saved in the same order');
     assert.equal(rows[1].counts.e, 14);
+    // Removing a line: the others keep their ids, amounts and contractors; the open line follows
+    await p.locator('[data-action="lab-edit"]').click(); await p.waitForSelector('#lab-modal.active'); await p.waitForTimeout(300);
+    await p.locator('#lab-rows [data-lab="1"] > .lab-sum').click(); await p.waitForTimeout(200);
+    await p.locator('#lab-rows [data-lab="1"] [data-lab-del]').click(); await p.waitForTimeout(200);
+    assert.equal(await p.locator('#lab-rows .lab-line.open').count(), 0, 'the removed line was the open one');
+    assert.equal(await p.locator('#lab-total').innerText(), '₹71,100', '₹79,500 + ₹1,400 (Ghati 14 shifts) − ₹9,800 (Ghati removed); the new cook line has no charge yet');
+    await p.locator('#btn-save-lab').click(); await p.waitForTimeout(700);
+    if (await p.locator('#ask-modal.active').count()) { await p.locator('#ask-actions button').first().click(); await p.waitForTimeout(400); }
+    const after = (await dump()).events[0].labour.rows;
+    assert.deepEqual(after.slice(0, 6).map(r => [r.id, r.venId || '', lineAmtOf(r)]), [['r1', '', 30100], ['r3', '', 24000], ['r4', '', 0], ['j1', 'cc', 6000], ['j2', '', 8000], ['x1', '', 3000]]);
     await p.locator('[data-action="lab-edit"]').click(); await p.waitForSelector('#lab-modal.active'); await p.waitForTimeout(300);
   });
 

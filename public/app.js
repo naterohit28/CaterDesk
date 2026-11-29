@@ -362,7 +362,7 @@ function saveExpSnapshot() {
    the app so it works offline. Each release adds one entry (version, release date, English and Marathi). No popup after
    updates: only an entry marked `intro` (a notable change) shows a small card on Home once, which can be dismissed. */
 const WHATS_NEW = [
-  { v: '6.2.1', date: '2026-11-29', intro: true, en: 'Orders and purchases delivered a day or two before the event are no longer marked “sent for another date”; only a moved event is. The labour card has “+ Add”, and a new worker line opens ready to fill. A long dish name no longer makes the labour sheet scroll sideways. The labour sheet is now compact for big events: workers by shift, cooks by order, and fare and fees, each worker type on one line with its total; tap a line to change it, and anything missing (short, no rate, dishes not given) shows in orange. New “+ Cook by order” button.', mr: 'कार्यक्रमाच्या आदल्या दिवशी येणाऱ्या ऑर्डरवर आता “दुसऱ्या तारखेसाठी” असे दिसत नाही; फक्त कार्यक्रम हलवल्यास दिसते. मजूर कार्डवर “+ जोडा”; नवीन ओळ लगेच भरता येते. लांब पदार्थाच्या नावाने मजूर शीट बाजूला सरकत नाही. मोठ्या कार्यक्रमासाठी मजूर शीट आता छोटी: शिफ्टप्रमाणे मजूर, ऑर्डरप्रमाणे आचारी, भाडे व फी; प्रत्येक प्रकार एका ओळीत; बदलण्यासाठी ओळीवर टॅप करा; कमी आलेले, दर नाही, पदार्थ नाहीत हे नारिंगी रंगात. नवीन “+ आचारी” बटण.' },
+  { v: '6.2.1', date: '2026-11-29', intro: true, en: 'Orders and purchases delivered a day or two before the event are no longer marked “sent for another date”; only a moved event or meal is; an older order delivered early says “check”. The labour card has “+ Add”, and a new worker line opens ready to fill. A long dish name no longer makes the labour sheet scroll sideways. The labour sheet is now compact for big events: workers by shift, cooks by order, and fare and fees, each worker type on one line with its total; tap a line to change it, and anything missing (short, no rate, dishes not given) shows in orange. New “+ Cook by order” button.', mr: 'कार्यक्रमाच्या आदल्या दिवशी येणाऱ्या ऑर्डरवर आता “दुसऱ्या तारखेसाठी” असे दिसत नाही; फक्त कार्यक्रम किंवा जेवण हलवल्यास दिसते; आधी येणाऱ्या जुन्या ऑर्डरवर “तपासा” दिसते. मजूर कार्डवर “+ जोडा”; नवीन ओळ लगेच भरता येते. लांब पदार्थाच्या नावाने मजूर शीट बाजूला सरकत नाही. मोठ्या कार्यक्रमासाठी मजूर शीट आता छोटी: शिफ्टप्रमाणे मजूर, ऑर्डरप्रमाणे आचारी, भाडे व फी; प्रत्येक प्रकार एका ओळीत; बदलण्यासाठी ओळीवर टॅप करा; कमी आलेले, दर नाही, पदार्थ नाहीत हे नारिंगी रंगात. नवीन “+ आचारी” बटण.' },
   { v: '6.2.0', date: '2026-11-29', intro: true, en: 'Extras for the client: on the event, add counter setup, a bhatji package, nadaswaram, thamboolam or any item, charged per piece, as a fixed amount, or included in the package. The bill shows meals + extras, quotes list them (quantity × rate, or the amount only), and your usual rates fill in. The function sheet now asks who it is for (Everything, Kitchen or Vendors) and which meal, and can be sent as text or as pictures, made on the phone even offline.', mr: 'ग्राहकासाठी अतिरिक्त: कार्यक्रमात काउंटर सेटअप, भटजी, नादस्वरम, तांबूलम किंवा कोणतीही बाब जोडा: नगानुसार, ठरलेली रक्कम किंवा पॅकेजमध्ये. बिलात जेवण + अतिरिक्त दिसते, दरपत्रकात त्या ओळी येतात. फंक्शन शीट आता कोणासाठी (सर्व, किचन, विक्रेते) व कोणते जेवण विचारते, आणि मजकूर किंवा चित्र म्हणून पाठवता येते.' },
   { v: '6.1.0', date: '2026-11-29', intro: true, en: 'One Menu & orders section on the event page: tap a meal (Breakfast, Lunch, High tea, Dinner) to see only that meal. Each dish is listed once, under who makes it: our kitchen, a counter with its order, or an item to buy. A dot shows a meal with something still to order. Guests and price per plate can now be changed in the meal’s menu sheet, and breakfast and high tea packages are easier to find there.', mr: 'कार्यक्रमात एकच "मेनू व ऑर्डर" विभाग: जेवण निवडा (नाश्ता, दुपारचे, हाय टी, रात्रीचे), फक्त त्याचाच मेनू दिसेल. प्रत्येक पदार्थ एकदाच, बनवणाऱ्याखाली: आपले किचन, काउंटर व त्याची ऑर्डर, किंवा विकत घ्यायचे. ठिपका म्हणजे अजून ऑर्डर बाकी. जेवणाच्या मेनूमध्येच पाहुणे व प्रति ताट दर बदलता येतो; नाश्ता व हाय टी पॅकेज सहज सापडतात.' },
   { v: '6.0.0', date: '2026-11-28', intro: true, en: 'Type it in words: on Home, write or speak what happened ("Sabzi ka 4500 cash diya", "Client ne 50 thousand advance diya", "Dinner ke liye 15 boys"), in English, Hindi or Marathi. CaterDesk shows what it understood, asks what it is not sure of (which event, paid or credit), then opens the usual form filled in. Nothing is saved until you check it and press Save. The microphone works where the phone is online; offline, use the 🎤 on your keyboard.', mr: 'शब्दांत लिहा: होमवर काय झाले ते लिहा किंवा बोला (इंग्रजी, हिंदी, मराठी). CaterDesk समजलेले दाखवते, शंका असेल ते विचारते, मग नेहमीचा फॉर्म भरून उघडते. तपासून जतन केल्याशिवाय काहीही जतन होत नाही.' },
@@ -2034,11 +2034,30 @@ function offMenuOrders(ev) {
 
 // An order or purchase still open with a vendor whose delivery date is not the event's date (the event was moved after it was sent)
 /* 6.2.1 (owner, 29 Nov 2026: "we order some items earlier day of the event as well"): an order or purchase remembers the
-   event date it was made for (forDate). Only a change of that date (the event was moved) is flagged; a delivery planned
-   for the day before is fine. Older records without forDate: a delivery up to 3 days before the event is taken as planned. */
+   date it was made for (forDate): its meal service's own date, else the event date. Only a change of that date (the event
+   or that service was moved) is flagged; a delivery planned for the day before is fine.
+   Older records without forDate cannot say what they were made for. When the event or a service date changes, they are
+   given the date they had before (keepForDates), so a move is caught from then on. Until then, a delivery 1-3 days before
+   is only a guess at an early delivery: it is not flagged, but shown as "check" (CTO review of PR #127). */
 const daysBefore = (a, b) => Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 864e5);
-const offDate = (ev, x) => !!x && ACTIVE_ORDER.includes(x.status) && !!x.date && !!ev.date
-  && (x.forDate ? x.forDate !== ev.date : x.date !== ev.date && !(daysBefore(x.date, ev.date) >= 1 && daysBefore(x.date, ev.date) <= 3));
+const forTarget = (ev, svc) => (svc && eventServices(ev).services.find(s => s.id === svc)?.date) || ev.date;
+const offDate = (ev, x) => { if (!x || !ACTIVE_ORDER.includes(x.status) || !x.date || !ev.date) return false;
+  const t = forTarget(ev, x.svc);
+  return x.forDate ? x.forDate !== t : x.date !== t && !(daysBefore(x.date, t) >= 1 && daysBefore(x.date, t) <= 3); };
+const earlyGuess = (ev, x) => !!x && !x.forDate && ACTIVE_ORDER.includes(x.status) && !!x.date && !!ev.date && !offDate(ev, x) && x.date !== forTarget(ev, x.svc);
+const earlyGuessText = (ev, x) => { const n = daysBefore(x.date, forTarget(ev, x.svc));
+  return tr(`Delivery ${n} day${n === 1 ? '' : 's'} before – an older order: check it is planned`, `${n} दिवस आधी – जुनी ऑर्डर: तारीख तपासा`); };
+// Before an event or service date changes: older orders and purchases keep the date they were made for
+function keepForDates(before, after) {
+  if (!before) return after;
+  const fix = list => { let changed = false;
+    const out = (list || []).map(x => { if (!x || x.forDate || !ACTIVE_ORDER.includes(x.status)) return x;
+      const was = forTarget(before, x.svc); if (!was || was === forTarget(after, x.svc)) return x;
+      changed = true; return { ...x, forDate: was }; });
+    return changed ? out : list; };
+  const orders = fix(after.orders), purchases = fix(after.purchases);
+  return orders === after.orders && purchases === after.purchases ? after : { ...after, ...(after.orders ? { orders } : {}), ...(after.purchases ? { purchases } : {}) };
+}
 const offDateText = d => tr(`Sent for ${fmtDate(d)}, not the event date: tell the vendor, or Edit / send again`, `${fmtDate(d)} साठी पाठवले – कार्यक्रमाची तारीख नाही`);
 function movedOrders(ev) {
   return [...(ev.orders || []).filter(o => offDate(ev, o)).map(o => ({ what: short(o.head), ven: D.vendors.find(v => v.id === o.venId)?.name || '', date: o.date })),
@@ -2153,7 +2172,7 @@ async function sendBuy() {
   const all = eventServices(ev).services, s = qv('buy-svc') ? all.find(x => x.id === qv('buy-svc')) : null;
   const now = new Date().toISOString();
   const status = !old || old.status === 'cancelled' ? 'prepared' : old.status;   // saved first, sent second (offerWhatsApp)
-  const p = { ...(old || {}), id, item: qv('buy-item'), src: qv('buy-src'), venId, qty, unit, date, forDate: ev.date, status, at: now, ...(q('buy-item').dataset.free ? { extra: true } : {}),
+  const p = { ...(old || {}), id, item: qv('buy-item'), src: qv('buy-src'), venId, qty, unit, date, forDate: forTarget(ev, qv('buy-svc')), status, at: now, ...(q('buy-item').dataset.free ? { extra: true } : {}),
     basis: { item: qv('buy-item'), src: qv('buy-src'), meal: s?.meal || '' } };
   if (qv('buy-svc')) p.svc = qv('buy-svc'); else delete p.svc;
   for (const [k, v] of [['time', qv('buy-time')], ['notes', qv('buy-notes').trim()]]) if (v) p[k] = v; else delete p[k];
@@ -2162,7 +2181,7 @@ async function sendBuy() {
   const grp = more.length ? old?.grp || id : old?.grp;
   if (grp) p.grp = grp; else delete p.grp;
   const mates = more.map(m => { const was = m.id ? ev.purchases.find(x => x.id === m.id) : null;
-    const x = { ...(was || {}), id: was?.id || uid('PO'), item: String(m.name).trim().slice(0, 80), src: m.src || 'buy', venId, qty: Number(m.qty), unit: UNIT_NAME[m.unit] ? m.unit : 'pcs', date,
+    const x = { ...(was || {}), id: was?.id || uid('PO'), item: String(m.name).trim().slice(0, 80), src: m.src || 'buy', venId, qty: Number(m.qty), unit: UNIT_NAME[m.unit] ? m.unit : 'pcs', date, forDate: forTarget(ev, m.svc),
       status: !was || was.status === 'cancelled' ? 'prepared' : was.status, at: now, grp, basis: { item: String(m.name).trim(), src: m.src || 'buy', meal: (all.find(z => z.id === m.svc) || {}).meal || '' } };
     if (m.svc) x.svc = m.svc; else delete x.svc;
     if (m.free || m.extra) x.extra = true;
@@ -2258,7 +2277,7 @@ async function patchEvent(id, patch, drop = []) {
   const ev = D.events.find(e => e.id === id); if (!ev) return null;
   let record = { ...ev, ...patch };
   for (const k of drop) delete record[k];
-  record = keepPaidMilestones(ev, syncServices(record), D.cPays);   // meal-by-meal menus follow a menu edited here; % milestones already paid keep their amount if the bill changes
+  record = keepForDates(ev, keepPaidMilestones(ev, syncServices(record), D.cPays));   // meal-by-meal menus follow a menu edited here; % milestones already paid keep their amount if the bill changes
   await putChecked('events', record, ev);
   D.events = D.events.map(e => e.id === id ? record : e);
   return record;
@@ -2533,7 +2552,7 @@ async function sendOrder(mode = 'send') {
   // tap after the save (offerWhatsApp). Opening WhatsApp makes it 'opened', never 'sent': only you mark it sent, or
   // the vendor's confirmation moves it on. A menu-change warning stays until then.
   const status = !old || old.status === 'cancelled' ? 'prepared' : old.status;
-  const o = { ...(old || {}), id, head: qv('ord-head'), venId, plates, date: qv('ord-date'), time: qv('ord-time'), forDate: ev.date,
+  const o = { ...(old || {}), id, head: qv('ord-head'), venId, plates, date: qv('ord-date'), time: qv('ord-time'), forDate: forTarget(ev, qv('ord-svc')),
               notes: qv('ord-notes'), status, at: new Date().toISOString() };
   // The meal it is for, the approved menu it follows (only when the menu is unchanged since), the guests it is planned on
   if (qv('ord-svc')) o.svc = qv('ord-svc'); else delete o.svc;
@@ -2664,7 +2683,7 @@ function orderCostChanges(ev, o) {
 }
 // The event with its changed order, and that order's price, in one database step (nothing half-saved)
 async function commitOrder(ev, patch, o) {
-  const record = keepPaidMilestones(ev, syncServices({ ...ev, ...patch }), D.cPays);
+  const record = keepForDates(ev, keepPaidMilestones(ev, syncServices({ ...ev, ...patch }), D.cPays));
   const { changes, note } = orderCostChanges(record, o);
   await commitChanges([{ store: 'events', record, expected: ev }, ...changes], { check: true, extraStores: ['vendors'] });
   if (changes.length) await loadAll(); else D.events = D.events.map(e => e.id === ev.id ? record : e);
@@ -3220,7 +3239,7 @@ function moCounterRow(ev, r, rows) {
   return `<div class="row mo-row" data-counter="${esc(r.key)}">
       <div class="row-body"><div class="mo-top"><div class="title-sm trunc">${ev.outsourced ? tr('Whole event', 'संपूर्ण कार्यक्रम') : esc(short(r.head))}${ven ? ` · <span data-nl>${esc(ven.name)}</span>` : ''}</div>
         ${o ? orderChip(ev, o) : `<button type="button" class="btn-sm" data-action="order-new" data-id="${esc(r.head)}" data-svc="${esc(r.svcId)}">${icon('message', 16)}${tr('Order', 'ऑर्डर')}</button>`}</div>
-        <div class="meta mo-dishes">${ev.outsourced ? `<span data-nl>${esc(r.names.join(', '))}</span>` : sepJoin(r.dishes.map(d => moDish(ev, d)))}</div>${counterPlanLine(ev, r.head, o, r.svcId)}${offDate(ev, o) ? `<div class="meta due" data-off-date>${offDateText(o.date)}</div>` : ''}${moved ? `<div class="meta due" data-guests-moved>${tr(`Ordered for ${o.basis.guests} guests, now ${moved}: check the plates`, `${o.basis.guests} पाहुण्यांसाठी ऑर्डर, आता ${moved}: प्लेट तपासा`)}</div>` : ''}</div>
+        <div class="meta mo-dishes">${ev.outsourced ? `<span data-nl>${esc(r.names.join(', '))}</span>` : sepJoin(r.dishes.map(d => moDish(ev, d)))}</div>${counterPlanLine(ev, r.head, o, r.svcId)}${offDate(ev, o) ? `<div class="meta due" data-off-date>${offDateText(o.date)}</div>` : '' }${earlyGuess(ev, o) ? `<div class="meta" data-early-guess>${earlyGuessText(ev, o)}</div>` : ''}${moved ? `<div class="meta due" data-guests-moved>${tr(`Ordered for ${o.basis.guests} guests, now ${moved}: check the plates`, `${o.basis.guests} पाहुण्यांसाठी ऑर्डर, आता ${moved}: प्लेट तपासा`)}</div>` : ''}</div>
     </div>`;
 }
 function moBuyRow(ev, r, withMeal = false) {
@@ -3230,14 +3249,14 @@ function moBuyRow(ev, r, withMeal = false) {
   return `<div class="row mo-row" data-buy="${esc(r.key)}">
       <div class="row-body"><div class="mo-top"><div class="title-sm trunc">${d ? moDish(ev, { ...d, ref: r.ref }) : `<span data-nl>${esc(r.name)}</span>`}</div>
         ${p ? buyChip(p) : `<button type="button" class="btn-sm" data-action="buy-new" data-id="${esc(r.key)}">${icon('message', 16)}${tr('Order', 'ऑर्डर')}</button>`}</div>
-        <div class="meta trunc" data-nl>${meta}</div>${offDate(ev, p) ? `<div class="meta due" data-off-date>${offDateText(p.date)}</div>` : ''}</div></div>`;
+        <div class="meta trunc" data-nl>${meta}</div>${offDate(ev, p) ? `<div class="meta due" data-off-date>${offDateText(p.date)}</div>` : '' }${earlyGuess(ev, p) ? `<div class="meta" data-early-guess>${earlyGuessText(ev, p)}</div>` : ''}</div></div>`;
 }
 // Orders and purchases whose dishes are no longer on the menu (or items bought apart from the menu): kept in view
 function otherOrders(ev) {
   const keys = new Set(buyRows(ev).map(r => r.key)), off = new Map();
   for (const p of ev.purchases || []) if (p.status !== 'cancelled' && !keys.has(buyKey(p.svc, p.item))) off.set(buyKey(p.svc, p.item), p);
   const buys = [...off.values()].map(p => `<div class="row mo-row" data-buy-off="${esc(p.id)}">
-      <div class="row-body"><div class="mo-top"><div class="title-sm trunc" data-nl>${esc(p.item)}</div>${buyChip(p)}</div><div class="meta trunc" data-nl>${p.extra ? tr('Other item', 'इतर वस्तू') : tr('Not on the current menu', 'सध्याच्या मेनूत नाही')} · ${esc(qtyText(p))}${p.grp ? ` · ${esc(D.vendors.find(v => v.id === p.venId)?.name || '')}` : ''}</div>${offDate(ev, p) ? `<div class="meta due" data-off-date>${offDateText(p.date)}</div>` : ''}</div></div>`).join('');
+      <div class="row-body"><div class="mo-top"><div class="title-sm trunc" data-nl>${esc(p.item)}</div>${buyChip(p)}</div><div class="meta trunc" data-nl>${p.extra ? tr('Other item', 'इतर वस्तू') : tr('Not on the current menu', 'सध्याच्या मेनूत नाही')} · ${esc(qtyText(p))}${p.grp ? ` · ${esc(D.vendors.find(v => v.id === p.venId)?.name || '')}` : ''}</div>${offDate(ev, p) ? `<div class="meta due" data-off-date>${offDateText(p.date)}</div>` : '' }${earlyGuess(ev, p) ? `<div class="meta" data-early-guess>${earlyGuessText(ev, p)}</div>` : ''}</div></div>`).join('');
   const orders = offMenuOrders(ev);
   if (!orders && !buys) return '';
   return `<div class="card list" id="other-orders">${orders}${buys ? `<div class="meta" style="padding:var(--s3) var(--s4) 0">${tr('Other things bought', 'इतर खरेदी')}</div>${buys}` : ''}</div>`;
@@ -4433,6 +4452,7 @@ const SAY_SHIFT = { breakfast: 'm', lunch: 'm', hightea: 'e', dinner: 'e', laten
 function sayIntoLabour(r) {
   const ev = D.events.find(e => e.id === curRef); if (!ev) return;
   if (!(ev.labour?.rows || []).length && labRows.length === 1 && !heads(labRows[0]) && !(Number(labRows[0].rate) > 0)) labRows = [];   // the empty starter line
+  let said = null;   // the line said, opened for a check
   if (r.kind === 'labour') {
     /* CTO review (v6.0): "15 boys bulana" is a requirement, "12 boys aaye" is attendance. A requirement sets only how many
        were asked for: shift counts (who came, and the cost) are never touched. Attendance sets the meal's shift on the
@@ -4444,16 +4464,17 @@ function sayIntoLabour(r) {
     if (r.labour === 'came') row.counts = { ...(row.counts || {}), [shift]: r.count };
     else row.asked = r.count;
     if (!same.length) labRows.push(row);
+    said = row;
     showToast(r.labour === 'came' ? `${r.count} ${short(r.role)} came: ${SHIFTS[shift].split(' – ')[0].toLowerCase()} shift. Check the contractor and save.`
       : `${r.count} ${short(r.role)} asked for${r.meal ? ' (' + SAY_MEAL[r.meal] + ')' : ''}. Who came is entered later. Check the contractor and save.`);
   } else {
     const row = newWorkerRow(r.role);
     row.people = r.people; row.dishes = [...(r.dishes || [])];
     if (r.meal) { row.meal = r.meal; const svcs = eventServices(ev).services.filter(x => x.meal === r.meal); if (svcs.length === 1) row.svc = svcs[0].id; }
-    labRows.push(row);
+    labRows.push(row); said = row;
     showToast(`${short(r.role)} added: ${r.people} ${r.people === 1 ? 'person' : 'people'}${row.dishes.length ? ' for ' + row.dishes.join(', ') : ''}. Check and save.`);
   }
-  renderLabRows();
+  openLabLine(labRows.indexOf(said), false);   // 6.2.1 compact sheet: the line just said opens, ready to check (CTO review)
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('#say-modal [data-say-pay]');
@@ -6279,7 +6300,7 @@ async function saveEvent() {
 
   const base = id ? formBase.ev : null;
   const meals = Object.keys(MEALS).filter(m => evMeals().includes(m));
-  const record = keepPaidMilestones(base, syncServices(editedRecord(base, {
+  const record = keepForDates(base, keepPaidMilestones(base, syncServices(editedRecord(base, {
     id:       id || uid('EV'),
     name:     data.name,
     date:     data.date,
@@ -6303,7 +6324,7 @@ async function saveEvent() {
       // Older events keep their shape: an empty mobile or budget, or the format marker, is not added to them
       ...['mobile', 'notes', 'menu'].filter(k => !(base && k in base) && !{ mobile: data.mobile, notes: qv('ev-notes'), menu: mainMealMenu() || qv('ev-menu') }[k]),
       ...(!(Number(data.budget) > 0) && !(base && 'budget' in base) ? ['budget'] : []),
-      ...(base && !('_v' in base) ? ['_v'] : [])])), D.cPays);
+      ...(base && !('_v' in base) ? ['_v'] : [])])), D.cPays));
 
   // The advance is saved with the event in one go, as its first payment received
   const advance = adv !== '' ? { id: uid('CP'), evId: record.id, amt: adv, date: today(), mode: qv('ev-adv-mode'), notes: 'Advance – अॅडव्हान्स' } : null;

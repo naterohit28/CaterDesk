@@ -614,8 +614,8 @@ export async function prepareImport(payload) {
         || (o.basis !== undefined && (!o.basis || !Number.isSafeInteger(o.basis.guests) || o.basis.guests < 0 || !['meal', 'event'].includes(o.basis.from)))
         || (o.reminded !== undefined && (!Array.isArray(o.reminded) || o.reminded.length > 20 || o.reminded.some(t => typeof t !== 'string' || t.length > 40)))
         || (o.price !== undefined && !(typeof o.price === 'number' && Number.isFinite(o.price) && o.price > 0 && o.price < 1e9))
-        || (o.forDate !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(o.forDate))))) throw new Error('Invalid order');   // price: 4.31.24; forDate (event date it was made for): 6.2.1
-      if (row.purchases?.some(p => p?.forDate !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(p.forDate))) throw new Error('Invalid purchase');
+        || (o.forDate !== undefined && !validDate(o.forDate))))) throw new Error('Invalid order');   // price: 4.31.24; forDate (event date it was made for): 6.2.1
+      if (row.purchases?.some(p => p?.forDate !== undefined && !validDate(p.forDate))) throw new Error('Invalid purchase');
       if (row.orders?.some(o => o?.messages !== undefined && (!Array.isArray(o.messages) || o.messages.some(m => !m || typeof m.text !== 'string' || !['prepared', 'opened', 'sent', 'confirmed'].includes(m.status))))) throw new Error('Invalid order messages');
       // Purchases of bought items (4.28.0)
       if (row.purchases !== undefined && (!Array.isArray(row.purchases) || row.purchases.length > 500 || new Set(row.purchases.map(p => p?.id)).size !== row.purchases.length
