@@ -1,6 +1,6 @@
 # Claude Code notes for CaterDesk
 
-Follow [AGENTS.md](AGENTS.md) (shared rules) and [docs/PRODUCT_ROADMAP.md](docs/PRODUCT_ROADMAP.md) (what to build next). This file adds only what is specific to Claude Code sessions.
+Follow [AGENTS.md](AGENTS.md) (shared rules), [docs/PRODUCT_ROADMAP.md](docs/PRODUCT_ROADMAP.md) (what to build next) and [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) (how every screen looks). This file adds only what is specific to Claude Code sessions.
 
 ## Working setup
 - Work in a git worktree on its own branch; never on `main`.

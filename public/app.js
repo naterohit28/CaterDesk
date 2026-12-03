@@ -28,7 +28,7 @@ import * as drive from './drive-backup.js';
 import { DRIVE_CLIENT_ID, DRIVE_ORIGINS } from './drive-config.js';
 
 // Shown in Settings; bump with each release so the phone can confirm which code it runs
-const APP_BUILD = '6.2.2';
+const APP_BUILD = '6.3.0';
 
 /* ── STATE ───────────────────────────────────────── */
 // drafts: bills snapped but not filled in yet. Stored in the expenses store with
@@ -362,7 +362,8 @@ function saveExpSnapshot() {
    the app so it works offline. Each release adds one entry (version, release date, English and Marathi). No popup after
    updates: only an entry marked `intro` (a notable change) shows a small card on Home once, which can be dismissed. */
 const WHATS_NEW = [
-  { v: '6.2.2', date: '2026-11-29', intro: true, en: 'The bill now says where it came from: calculated from meals + extras, agreed with the client, or from an accepted quote. Only a calculated bill changes when you add an extra or change a meal price; an agreed bill never does. A meal served again (like a second dinner) is now charged on top, on the event page, in Edit event and in quotes. Quotes refuse an amount that is not quantity × rate.', mr: 'बिल कुठून आले ते आता दिसते: जेवण + अतिरिक्त यावरून, ग्राहकाशी ठरलेले, किंवा मान्य कोटेशनवरून. फक्त हिशोबाने आलेले बिल अतिरिक्त किंवा जेवणाचा दर बदलल्यावर बदलते; ठरलेले बिल कधीच नाही. पुन्हा दिलेले जेवण (जसे दुसरे रात्रीचे जेवण) आता बिलात जोडले जाते. कोटेशनमध्ये संख्या × दर न जुळणारी रक्कम स्वीकारली जात नाही.' },
+  { v: '6.3.0', date: '2026-12-03', intro: true, en: 'One look across the whole app: text is a little larger and the same size for the same kind of label everywhere, Marathi is no longer smaller than English, and buttons and boxes are easier to tap. Amounts are never cut short. The Add button now has its own bar above the menu, so it no longer covers the meal tabs.', mr: 'संपूर्ण अ‍ॅप एकसारखे: अक्षरे थोडी मोठी व सगळीकडे सारखी, मराठी इंग्रजीपेक्षा लहान नाही, बटणे दाबायला सोपी. रक्कम कधीच अर्धवट दिसत नाही. जोडा बटण आता मेनूच्या वर स्वतःच्या पट्टीत, त्यामुळे जेवणाचे टॅब झाकत नाही.' },
+  { v: '6.2.2', date: '2026-11-29', en: 'The bill now says where it came from: calculated from meals + extras, agreed with the client, or from an accepted quote. Only a calculated bill changes when you add an extra or change a meal price; an agreed bill never does. A meal served again (like a second dinner) is now charged on top, on the event page, in Edit event and in quotes. Quotes refuse an amount that is not quantity × rate.', mr: 'बिल कुठून आले ते आता दिसते: जेवण + अतिरिक्त यावरून, ग्राहकाशी ठरलेले, किंवा मान्य कोटेशनवरून. फक्त हिशोबाने आलेले बिल अतिरिक्त किंवा जेवणाचा दर बदलल्यावर बदलते; ठरलेले बिल कधीच नाही. पुन्हा दिलेले जेवण (जसे दुसरे रात्रीचे जेवण) आता बिलात जोडले जाते. कोटेशनमध्ये संख्या × दर न जुळणारी रक्कम स्वीकारली जात नाही.' },
   { v: '6.2.1', date: '2026-11-29', en: 'Orders and purchases delivered a day or two before the event are no longer marked “sent for another date”; only a moved event or meal is; an older order delivered early says “check”. The labour card has “+ Add”, and a new worker line opens ready to fill. A long dish name no longer makes the labour sheet scroll sideways. The labour sheet is now compact for big events: workers by shift, cooks by order, and fare and fees, each worker type on one line with its total; tap a line to change it, and anything missing (short, no rate, dishes not given) shows in orange. New “+ Cook by order” button.', mr: 'कार्यक्रमाच्या आदल्या दिवशी येणाऱ्या ऑर्डरवर आता “दुसऱ्या तारखेसाठी” असे दिसत नाही; फक्त कार्यक्रम किंवा जेवण हलवल्यास दिसते; आधी येणाऱ्या जुन्या ऑर्डरवर “तपासा” दिसते. मजूर कार्डवर “+ जोडा”; नवीन ओळ लगेच भरता येते. लांब पदार्थाच्या नावाने मजूर शीट बाजूला सरकत नाही. मोठ्या कार्यक्रमासाठी मजूर शीट आता छोटी: शिफ्टप्रमाणे मजूर, ऑर्डरप्रमाणे आचारी, भाडे व फी; प्रत्येक प्रकार एका ओळीत; बदलण्यासाठी ओळीवर टॅप करा; कमी आलेले, दर नाही, पदार्थ नाहीत हे नारिंगी रंगात. नवीन “+ आचारी” बटण.' },
   { v: '6.2.0', date: '2026-11-29', intro: true, en: 'Extras for the client: on the event, add counter setup, a bhatji package, nadaswaram, thamboolam or any item, charged per piece, as a fixed amount, or included in the package. The bill shows meals + extras, quotes list them (quantity × rate, or the amount only), and your usual rates fill in. The function sheet now asks who it is for (Everything, Kitchen or Vendors) and which meal, and can be sent as text or as pictures, made on the phone even offline.', mr: 'ग्राहकासाठी अतिरिक्त: कार्यक्रमात काउंटर सेटअप, भटजी, नादस्वरम, तांबूलम किंवा कोणतीही बाब जोडा: नगानुसार, ठरलेली रक्कम किंवा पॅकेजमध्ये. बिलात जेवण + अतिरिक्त दिसते, दरपत्रकात त्या ओळी येतात. फंक्शन शीट आता कोणासाठी (सर्व, किचन, विक्रेते) व कोणते जेवण विचारते, आणि मजकूर किंवा चित्र म्हणून पाठवता येते.' },
   { v: '6.1.0', date: '2026-11-29', intro: true, en: 'One Menu & orders section on the event page: tap a meal (Breakfast, Lunch, High tea, Dinner) to see only that meal. Each dish is listed once, under who makes it: our kitchen, a counter with its order, or an item to buy. A dot shows a meal with something still to order. Guests and price per plate can now be changed in the meal’s menu sheet, and breakfast and high tea packages are easier to find there.', mr: 'कार्यक्रमात एकच "मेनू व ऑर्डर" विभाग: जेवण निवडा (नाश्ता, दुपारचे, हाय टी, रात्रीचे), फक्त त्याचाच मेनू दिसेल. प्रत्येक पदार्थ एकदाच, बनवणाऱ्याखाली: आपले किचन, काउंटर व त्याची ऑर्डर, किंवा विकत घ्यायचे. ठिपका म्हणजे अजून ऑर्डर बाकी. जेवणाच्या मेनूमध्येच पाहुणे व प्रति ताट दर बदलता येतो; नाश्ता व हाय टी पॅकेज सहज सापडतात.' },
@@ -404,7 +405,7 @@ function whatsNewCard() {
   if (!w?.intro || readPref('ffv2_intro_seen', '') === APP_BUILD) return '';
   if (!readPref('ffv2_seen_build', '') && !D.events.length && !D.expenses.length) return '';
   return `<div class="card pad" id="whatsnew-intro" style="display:flex;gap:var(--s2);align-items:flex-start;margin-bottom:var(--s3)">
-    <div style="flex:1"><div class="title-sm">${tr(`New in ${APP_BUILD}`, `${APP_BUILD} मध्ये नवीन`)}</div><div class="meta" style="white-space:normal">${tr(esc(w.en), esc(w.mr))}</div>
+    <div style="flex:1"><div class="title-sm">${tr(`New in ${APP_BUILD}`, `${APP_BUILD} मध्ये नवीन`)}</div><div class="meta wn-text" style="white-space:normal">${tr(esc(w.en), esc(w.mr))}</div>
       <button type="button" class="btn-sm" data-action="whatsnew-open" style="margin-top:var(--s2)">${tr("See what's new", 'नवीन काय')}</button></div>
     <button type="button" class="icon-btn" data-action="whatsnew-dismiss" aria-label="Dismiss">${icon('x', 16)}</button></div>`;
 }
@@ -971,7 +972,7 @@ function rHome() {
     (needBackup ? `
       <div class="card" style="margin-top:var(--s3)">
         <div class="note warning" style="align-items:center"><span class="note-ic">${icon('download', 16)}</span>
-          <div style="flex:1">${backupDays === null
+          <div class="note-text">${backupDays === null
             ? tr('You have never backed up. If this phone is lost, your data is gone.', 'तुम्ही कधीही बॅकअप घेतलेला नाही.')
             : tr(`Last backup ${backupDays} days ago`, `शेवटचा बॅकअप ${backupDays} दिवसांपूर्वी`)}</div>
           <button type="button" class="btn-sm" data-action="export">${tr('Back up', 'बॅकअप')}</button></div>

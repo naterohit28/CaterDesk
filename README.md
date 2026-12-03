@@ -4,7 +4,7 @@
 
 An offline-first app for catering events, expenses, vendor credit, client collections, menus and vendor orders. Business records stay in the device's browser storage; the hosted app also sends limited error diagnostics to its server.
 
-**Current source and hosted web build: v6.2.2.** Documentation checked on **29 November 2026**.
+**Current source and hosted web build: v6.3.0.** Documentation checked on **29 November 2026**.
 
 **Development status: Active — focused improvements (from v5.2.0).** v5.0.0 was the stable internal release (the owner's full 25-check event test passed on their Android phone, the owner confirmed the installed app, and the money is checked against hand-worked figures); 5.1.x then fixed defects found in use. Since the owner's development directive of 26 Nov 2026, small recording-first improvements ship one at a time, each in its own reviewed PR with tests, following [AGENTS.md](AGENTS.md) and the [product roadmap](docs/PRODUCT_ROADMAP.md). Financial rules, stored data and backups stay compatible; nothing is merged or released without the owner's approval.
 
@@ -34,16 +34,16 @@ Four things carry version numbers, and they are **independent**: the **hosted we
 
 | Component | State (checked 20 November 2026 unless noted) | Meaning |
 | --- | --- | --- |
-| Source and hosted web app | **6.2.2** | Current UI, data/export version, service worker and error reporter |
+| Source and hosted web app | **6.3.0** | Current UI, data/export version, service worker and error reporter |
 | Service-worker release cache | `flavor-fusion-v2-cache-v122` | Installed web assets; this number is not the database schema version |
 | Android wrapper in the owner's local workspace | **3.0.0**, versionCode **9** (inspected 3 November 2026) | APK package inspected locally; launches the hosted app, which can run 4.31.16 |
 | Android requirements for that local wrapper | min API **24**, target API **36** | Android 7.0+ and a compatible browser provider |
 | Latest GitHub Release with downloadable binaries | **2.4.7** | APK and desktop ZIP; later source tags do not imply newer binaries were uploaded |
 | Desktop package currently in the owner's `Apps/Desktop` folder | **2.4.7** | A static older bundle, not the current source build |
-| Desktop launcher source/instructions | **6.2.2** | Build a new bundle to use the current source on desktop; see the packaging caveat below |
+| Desktop launcher source/instructions | **6.3.0** | Build a new bundle to use the current source on desktop; see the packaging caveat below |
 | IndexedDB schema | **4** | Kept separate from application version changes |
 
-Do not relabel an older package as 6.2.2. Use the [release assets](https://github.com/naterohit28/CaterDesk/releases) and their verification files for the actual binary you distribute. Source tags and release downloads serve different purposes.
+Do not relabel an older package as 6.3.0. Use the [release assets](https://github.com/naterohit28/CaterDesk/releases) and their verification files for the actual binary you distribute. Source tags and release downloads serve different purposes.
 
 ## Current features
 
@@ -161,13 +161,13 @@ The APK is a **Trusted Web Activity** wrapper around the hosted site. It does no
 1. Keep a business-data backup.
 2. Obtain the intended APK from its actual release assets or the owner's prepared local package. Install over the existing app with the same package/signing identity.
 3. Open online to download updates. Check the **web build in Settings**, not just Android App info.
-4. After saving/closing entries, choose **Check for app updates → Reload saved app**, or reopen the app. The current web build is **6.2.2**.
+4. After saving/closing entries, choose **Check for app updates → Reload saved app**, or reopen the app. The current web build is **6.3.0**.
 
 A newer web release may reload automatically during the first 20 seconds of startup when no active form/save/overlay prevents it, at most once per release per session. Otherwise it waits for a later start or explicit reload. Refresh can also switch versions when no form/save is open. Service-worker cache mappings preserve matching assets for older open pages until navigation.
 
 Do not uninstall or clear browser/site storage to force an update. If Android rejects an APK, check package, versionCode and signing certificate before proceeding. The public certificate association is [`public/.well-known/assetlinks.json`](public/.well-known/assetlinks.json).
 
-The local wrapper currently has package version **3.0.0**, versionCode **9**, while the hosted app is **6.2.2**. That distinction is expected. The latest downloadable GitHub APK is older still; consult the version table rather than assuming a source tag includes a binary.
+The local wrapper currently has package version **3.0.0**, versionCode **9**, while the hosted app is **6.3.0**. That distinction is expected. The latest downloadable GitHub APK is older still; consult the version table rather than assuming a source tag includes a binary.
 
 ## Windows desktop testing
 
@@ -369,6 +369,7 @@ This is a short source-feature history, not a list of available binary downloads
 
 | Version | Main changes |
 | --- | --- |
+| 6.3.0 | **Design system** (`docs/DESIGN_SYSTEM.md`, owner's direction 3 Dec 2026). One semantic type scale in `rem` (nav 12 · caption 13 · label/title 14 · body/section/input 16 · sheet title 18 · identity 20 · entry 24 · total 28), control heights (`--h-control` 48, `--h-compact` 40 with a 48px hit area, `--h-seg` 44), the old `--fs-*` names mapped onto it. The second language is never shrunk (the nested `.92em` compounded to 10px) and takes a button's or chip's own colour (grey failed contrast). Money in Bill / Received / Pending is never cut with "…" (equal columns, two per row on a phone). Names in list rows get two lines. The Add action moved into its own bar above the navigation, so it never covers meal tabs or rows. A long bilingual status chip wraps (it zoomed the page out at 360px). Long chips in the extras list wrap; the backup reminder's button moves under its text; the What's new card on Home shows three lines. Test `design-system` (type roles, bilingual size, WCAG contrast, control heights, overflow and zoom-out, money, Add bar; 320/360/412 px, English and both, light and dark). No data or calculation changed. |
 | 6.2.2 | **Money fixes from the CTO review of #127** (owner's choices, 29 Nov 2026). Where the bill came from is remembered (`billFrom`: `calc` / `agreed` / `quote`) and shown under it; only a calculated bill follows extras and meal-price changes, an agreed or quoted bill never does even when its amount matches, and an older event whose bill matches meals + extras is asked once. A repeated meal (e.g. a second dinner) with guests and a rate is charged on top in `billParts()` (₹1,00,000 + ₹50,000 + extras ₹20,000 = ₹1,70,000), on the event page, in Edit event (whose bill fill now includes repeated meals and extras) and in quotes (one line per repeated meal; accepting updates it, and a repeated meal left out of the accepted quote is no longer charged). `checkQuote()` refuses an amount that is not quantity × rate, and lines or totals beyond reason (`QUOTE_LIMITS`). Removing the last charged extra of a calculated bill with nothing else priced takes it to ₹0. Backups check `billFrom` and repeated-meal quote lines. Test `money-622`. |
 | 6.2.1 | **Owner's findings after 6.2.0.** Orders and purchases remember the event date they were made for (`forDate`): a delivery planned for the day before is no longer flagged "sent for another date"; moving the event still flags them (older records: up to 3 days before is taken as planned). Labour card "+ Add" opens the sheet with a new worker line in view and focused (also from the sheet's "+ Workers"). A long dish name in a cook's line wraps instead of widening the labour sheet. **Compact labour sheet** for big events (owner: 4-5 worker types plus specialist cooks): lines grouped as Workers by shift / Cooks by order / Fare and fees with counts; one summary row per line (shifts, asked, short, rate → amount; cooks: contractor · meal · dishes · people · stage); tap opens one line at a time; short / no rate / dishes not given in orange; "+ Cook by order" button; a new line opens ready. Drawing only: same boxes, money and saved data (9-line sheet 6,235 px → 1,251 px at 360 px). Test `labour-orders-621`; labour tests open a line before typing. **CTO review of #127:** every item of a multi-item supplier order gets its made-for date; a meal served on its own date is checked against that date (a moved service is flagged, a moved event alone is not); an older record with no made-for date gets the date it had when the event or a service is moved (so the move is flagged), and an early delivery on it shows "check" instead of being taken as planned; backups refuse a made-for date that is not a real calendar date; a labour line added by voice opens for a check. `PRODUCT_ROADMAP.md` brought up to date with the v6.2.x maintenance backlog. |
 | 6.2.0 | **Client extras and a function sheet for each reader** (owner, 29 Nov 2026; CTO go). Extras for the client on the event (`ev.extras`): counter setup, bhatji package, nadaswaram, thamboolam, any item, charged per piece (qty × rate), fixed, or included in the package (no revenue, still on the function sheet); the team's details (4 artists, 2 hours), meal, time and note are kept apart from the charge. Amounts in whole paise (`extraAmountP`, `billParts`); the bill follows meals + extras only while it is the app's own figure (never a typed bill, an accepted quote or a reconciled event); backups validate extras. Usual extras are learned from events (last rate, times used) with a few examples, listed in the menu library. Quotes: new quotes start with the charged extras; items can be quantity × rate (shown with rates on, amount only with rates off); GST shortcuts fill the taxable amount (meals only, meals + extras) for the owner to check. Function sheet: Everything / Kitchen / Vendors and all meals or one; kitchen dishes by course, extras without rates, order status in words, each phone once under Contacts; Copy, WhatsApp, and Picture (made on the phone, offline; numbered pictures when long, a meal heading repeated when it runs on). |
