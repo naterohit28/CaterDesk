@@ -4,6 +4,8 @@ const {chromium}=require('playwright');const fs=require('fs');const assert=requi
 const openL=async(p,i)=>{const s=p.locator(`#lab-rows [data-lab="${i}"] > .lab-sum`);if(await s.getAttribute('aria-expanded')!=='true'){await s.click();await p.waitForTimeout(100);}};
 const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' + id)) return; const [h, m] = hhmm.split(':').map(Number); await p.fill('#' + id + '-t', `${h % 12 || 12}:${String(m).padStart(2, '0')}`); await p.locator('#' + id + (h < 12 ? '-am' : '-pm')).click(); };
 (async()=>{const browser=await chromium.launch({channel:'msedge',headless:true});const c=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,timezoneId:'Asia/Kolkata'});const p=await c.newPage();p.setDefaultTimeout(10000);const errors=[];p.on('pageerror',e=>errors.push(e.message));const results=[];const test=async(name,fn)=>{try{const detail=await fn();results.push({name,pass:true,detail})}catch(e){results.push({name,pass:false,error:e.stack})}fs.writeFileSync('test-artifacts/repair-test-results.json',JSON.stringify(results,null,2));console.log(name,results.at(-1).pass?'PASS':'FAIL');};await p.goto(BASE_URL);await p.waitForSelector('#kpi .card');
+// Upcoming dates are relative to today (a fixed 1 Dec 2026 'soon' became past and broke the order check on 3 Dec 2026)
+const inDays=n=>{const d=new Date();d.setDate(d.getDate()+n);return d.toLocaleDateString('en-CA');};
 const ev={id:'e',name:'Wedding',date:'2026-10-25',venue:'Pune',billing:10000,photoIds:[]};const empty=()=>({version:'ffv2',events:[],expenses:[],vendors:[],cPays:[],vPays:[],photos:[]});
 const db=(fn,arg)=>p.evaluate(async({fn,arg})=>new Function('d','arg','return ('+fn+')(d,arg)')(await import('./db.js'),arg),{fn:fn.toString(),arg});
 // Since 4.31.2 a changed event form asks before it closes; these steps mean to throw the change away
@@ -68,7 +70,7 @@ await test('usual vendors are one-tap suggestions and pending credit is listed f
 });
 await test('lender credit, booking advance, nearest upcoming events first and staff tips',async()=>{
  const H=await p.evaluate(async()=>(await import('./utils.js')).EXPENSE_HEADS);const tips=H.Labour.find(h=>h.startsWith('Vendor Staff Tips'));assert(tips&&H.Labour.some(h=>h.startsWith('Staff Tips')),'both tip items exist under Labour');
- await seed({...empty(),events:[ev,{...ev,id:'old',name:'Old Party',date:'2026-01-10'},{...ev,id:'far',name:'Far Wedding',date:'2027-05-01'},{...ev,id:'soon',name:'Soon Wedding',date:'2026-12-01'}],vendors:[{id:'rajiv',name:'Rajiv Chaat',cat:'Live Counter'},{id:'uncle',name:'Uncle Lender',kind:'person'}]});
+ await seed({...empty(),events:[ev,{...ev,id:'old',name:'Old Party',date:'2026-01-10'},{...ev,id:'far',name:'Far Wedding',date:inDays(200)},{...ev,id:'soon',name:'Soon Wedding',date:inDays(5)}],vendors:[{id:'rajiv',name:'Rajiv Chaat',cat:'Live Counter'},{id:'uncle',name:'Uncle Lender',kind:'person'}]});
  await p.locator('#n-events').click();
  assert.deepEqual(await p.locator('#ev-list [data-action="evdetail"] .title-sm').allInnerTexts(),['Soon Wedding','Far Wedding','Wedding','Old Party'],'upcoming: nearest first (5.1.2); past: most recent first');
  await p.locator('#fab').click();await p.waitForSelector('#ev-modal.active');assert(await p.locator('#ev-adv-field').isVisible(),'advance offered when booking');
