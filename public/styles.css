@@ -168,6 +168,8 @@ html[data-lang="mr"] .t-mr { font-size: 1em; color: inherit; margin-top: 0; }
 .nav-it.active .nav-pill { background: var(--brand-soft); }
 .nav-it:active .nav-pill { transform: scale(.92); }
 .nav-mr { font-size: var(--fs-nav); font-weight: 500; opacity: .85; }
+/* 6.3.0: with very large text a label that cannot fit its tab ends in "…" (the icon still says which tab) instead of widening the page */
+.nav-en, .nav-mr { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 html[data-lang="en"] .nav-mr, html[data-lang="hi"] .nav-mr, html[data-lang="mr"] .nav-en { display: none; }
 html[data-lang="mr"] .nav-mr { font-size: var(--fs-nav); opacity: 1; }
 
@@ -200,7 +202,8 @@ html[data-lang="both"] .fab .t-mr { display: none; } /* keep the button one line
 .card.pad { padding: var(--s4); }
 .card + .card { margin-top: var(--s3); }
 
-.sec { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); margin: var(--s6) 0 var(--s3); min-height: 36px; }
+.sec { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s3); margin: var(--s6) 0 var(--s3); min-height: 36px; }
+.sec > .sec-title { flex: 1 1 auto; min-width: 0; }   /* 6.3.0: with larger text the section's buttons move under its title instead of off the screen */
 .sec:first-child { margin-top: var(--s2); }
 .sec-title { font-size: var(--fs-body); font-weight: 600; color: var(--text); }
 
@@ -278,12 +281,14 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 .sec-amt.due { color: var(--due); }
 .sec-amt small { font-size: var(--fs-xs); font-weight: 500; color: var(--text-2); }
 /* Meals table (event page, event form) */
-.meal-table { display: grid; gap: 2px; font-size: var(--fs-sm); }
-.mt-row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.1fr) minmax(0, .9fr); gap: var(--s2); align-items: baseline; padding: 3px 0; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.meal-table { display: grid; gap: 2px var(--s2); font-size: var(--fs-sm); grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) max-content; }
+/* 6.3.0: one set of columns for the whole table (subgrid), the amount column as wide as its widest figure, so amounts line
+   up and are never pushed past the card; "guests × rate" wraps if it must */
+.mt-row { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: baseline; padding: 3px 0; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .mt-meal { color: var(--text); font-weight: 600; min-width: 0; }
 .mt-meal small { display: block; font-weight: 500; color: var(--text-3, var(--text-2)); font-size: var(--fs-xs); }
 .mt-amt { text-align: right; color: var(--text); font-weight: 600; white-space: nowrap; }
-.mt-calc { white-space: nowrap; }
+.mt-calc { min-width: 0; overflow-wrap: anywhere; }
 .mt-total { border-top: 1px solid var(--line); margin-top: 2px; padding-top: 6px; }
 .mt-total .mt-amt { font-weight: 700; }
 /* Event form: one row per meal – name above, then menu | guests | rate */
@@ -404,7 +409,11 @@ html[data-lang="mr"] .chip .t-mr { margin: 0; opacity: 1; }
 /* 6.3.0: equal columns wide enough for ₹1,23,45,678 (two per row on a phone, three on a wider screen); never cut with "…" */
 .metric { min-width: 0; display: flex; flex-direction: column; justify-content: space-between; } /* values line up when a label wraps */
 .metric .amt-md, .metric .amt-sm { margin-top: 2px; white-space: nowrap; }
-.metric-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); }
+.metric-tiles { display: flex; flex-wrap: wrap; gap: var(--s3); }
+/* 6.3.0: equal tiles side by side; a tile whose amount needs more room (a crore figure, larger text) takes its own row,
+   so an amount is never cut and never pushes the page wider */
+.metric-tiles > * { flex: 1 1 9.5rem; min-width: min-content; }
+.metric-tiles > * + * { margin-top: 0; }
 .metric-tiles .card { padding: var(--s3) var(--s4); margin: 0; }
 
 /* ── NOTES (insights / hints) ── */

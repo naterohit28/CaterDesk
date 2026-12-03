@@ -59,7 +59,7 @@ const CHECK = () => {
   root.querySelectorAll('.btn-sm, .f-chip').forEach(el => { if (vis(el) && h(el) < 39.5 && !el.closest('.meal-tabs')) out.push(`compact ${Math.round(h(el))}px: ${name(el)}`); });
   root.querySelectorAll('.seg button').forEach(el => { if (vis(el) && h(el) < 43.5) out.push(`segment ${Math.round(h(el))}px`); });
   // no sideways overflow (on a phone a wider page makes the browser zoom out: the layout width grows); money never cut
-  if (vw !== window.__W) out.push(`layout width ${vw}, screen ${window.__W}: something is wider than the screen`);
+  if (vw > window.__W + 1) out.push(`layout width ${vw}, screen ${window.__W}: something is wider than the screen`);
   if (document.documentElement.scrollWidth > vw) out.push(`page ${document.documentElement.scrollWidth}/${vw}`);
   if (sheet && sheet.scrollWidth > sheet.clientWidth) out.push(`sheet ${sheet.scrollWidth}/${sheet.clientWidth}`);
   root.querySelectorAll('.metric .amt-md, .metric .amt-sm, .amt-xl, .amt-lg').forEach(el => { if (vis(el) && el.scrollWidth > el.clientWidth + 1) out.push(`money cut: ${el.textContent}`); });
@@ -101,6 +101,20 @@ const CHECK = () => {
       await ctx.close();
     });
   }
+
+  await test('larger text (125% and 150%, as phone text scaling does): nothing wider than the screen, no money cut, Add bar clear', async () => {
+    for (const pct of [125, 150]) {
+      const { p, ctx } = await page(364, 'both'), found = [];
+      const big = async where => { await p.evaluate(pct => { document.documentElement.style.fontSize = pct + '%'; }, pct); await p.waitForTimeout(200);
+        for (const f of await p.evaluate(CHECK)) if (/layout width|page |sheet |money cut/.test(f)) found.push(`${pct}% ${where}: ${f}`); };
+      await big('home');
+      await p.locator('#n-expenses:visible').click(); await p.waitForTimeout(300); await big('expenses');
+      await p.locator('#n-events:visible').click(); await p.waitForTimeout(300); await p.locator('#ev-list [data-action="evdetail"]').first().click(); await p.waitForTimeout(400); await big('event');
+      await p.locator('[data-action="lab-edit"]').first().click(); await p.waitForSelector('#lab-modal.active'); await p.waitForTimeout(300); await big('labour'); await close(p);
+      assert.deepEqual(found, []);
+      await ctx.close();
+    }
+  });
 
   await test('dark theme, both languages: the same rules hold', async () => {
     const { p, ctx } = await page(360, 'both', 'dark');

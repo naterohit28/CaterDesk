@@ -82,6 +82,9 @@ Button hierarchy: `.btn-primary` for the one main action of a screen or sheet; `
 - **List row** (`.row`): an optional icon or avatar, `.row-body` with a `.title-sm` and one or two `.meta` lines, then the amount (`.amt-sm`, right-aligned) or a status chip, then a chevron or action. A name in a row shows on up to two lines before it is cut.
 - **Section** (`.sec`): `.sec-title` on the left, at most one or two `.btn-sm` on the right.
 - **Metrics** (`.metrics`): equal columns at least 7.5rem wide (two per row on a phone, three on a wider screen). Money in them is never cut.
+- **Summary tiles** (`.metric-tiles`): equal tiles side by side; a tile whose amount needs more room (a crore figure, larger text) takes its own row.
+- **Meal price table** (`.meal-table`): one set of columns for all rows (subgrid); the amount column is as wide as its widest figure, and "guests × rate" wraps if it must.
+- **Section header** (`.sec`): with larger text, its buttons move under the title instead of off the screen.
 - **Bottom sheet** (`.modal-ov` > `.sheet`): handle, `.s-head` with `.s-title` and a close button, content, and a sticky `.s-foot` that keeps Save in reach while the keyboard is up.
 - **Add bar** (`.fab-bar`): the page's Add action, full width in its own strip above the navigation. It never floats over meal tabs, rows or buttons, and the page keeps room below its last item.
 - **Chips** (`.chip` for status, `.f-chip` for choices): a long or bilingual chip wraps inside the screen.
@@ -98,6 +101,7 @@ Button hierarchy: `.btn-primary` for the one main action of a screen or sheet; `
 ## 8. Responsive behaviour and accessibility
 
 - Supported widths: 320, 360, 390, 412, 430 px phones and desktop up to 1280 px (content max 640 px). No sideways scrolling in normal use: a wider page makes a phone zoom out, and the design test fails on it.
+- Larger text: every size is in `rem`, so the phone's text scaling grows the whole interface. At 125% and 150% nothing may become wider than the screen or cut an amount (checked by the design test, and on the owner's phone on 3 Dec 2026).
 - Wrap and stack before shrinking. Paired fields (`.f2`) stack when they cannot both fit.
 - Text contrast meets WCAG AA (4.5:1 body, 3:1 large text and controls) in both themes.
 - Motion is short and purposeful, and respects `prefers-reduced-motion`.
@@ -107,7 +111,7 @@ Button hierarchy: `.btn-primary` for the one main action of a screen or sheet; `
 
 | Where | Why |
 |---|---|
-| Navigation labels at 12px | Five tabs with two languages must fit 320px |
+| Navigation labels at 12px, ending in "…" only if a label cannot fit its tab | Five tabs with two languages must fit 320px; at very large text the icons still say which tab |
 | Header title one line with "…" | The full name is on the page card right below it |
 | Meal tabs at the caption size | Four meals must fit side by side on 320px |
 | Dish names in the menu as inline text links | They read as a sentence of dishes; the whole line is the tap area |
