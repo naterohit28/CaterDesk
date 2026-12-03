@@ -85,6 +85,8 @@ Button hierarchy: `.btn-primary` for the one main action of a screen or sheet; `
 - **Summary tiles** (`.metric-tiles`): equal tiles side by side; a tile whose amount needs more room (a crore figure, larger text) takes its own row.
 - **Meal price table** (`.meal-table`): one set of columns for all rows (subgrid); the amount column is as wide as its widest figure, and "guests × rate" wraps if it must.
 - **Section header** (`.sec`): with larger text, its buttons move under the title instead of off the screen.
+- **Meal cards** (Menu & orders): every meal sits 12px under the meal tabs and has the same parts in the same order: title and Edit, facts, one status chip, then a list of rows. A package not confirmed yet is one of those rows ("Package dishes", its dishes, Use these dishes), not a different layout.
+- **Bilingual words inside a line** (`.t-in`, summaries, "Our kitchen · 3 dishes"): the Marathi follows on the same line; a stand-alone label keeps Marathi under the English.
 - **Bottom sheet** (`.modal-ov` > `.sheet`): handle, `.s-head` with `.s-title` and a close button, content, and a sticky `.s-foot` that keeps Save in reach while the keyboard is up.
 - **Add bar** (`.fab-bar`): the page's Add action, full width in its own strip above the navigation. It never floats over meal tabs, rows or buttons, and the page keeps room below its last item.
 - **Chips** (`.chip` for status, `.f-chip` for choices): a long or bilingual chip wraps inside the screen.

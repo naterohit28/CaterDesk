@@ -104,6 +104,8 @@ input, select, textarea { font-size: var(--fs-body); }
 
 /* ── LANGUAGE ── see i18n.js */
 .t-mr { display: block; font-size: 1em; color: var(--text-3); margin-top: 1px; }   /* 6.3.0: never smaller than the English it sits under */
+/* 6.3.0: inside a running line (a summary, "Next: …", "Our kitchen · 3 dishes ▸") the Marathi follows on the same line */
+.t-in > .t-mr, .lab-sum .t-mr, .mo-ft .t-mr { display: inline; margin: 0 0 0 .3em; }
 html[data-lang="en"] .t-mr, html[data-lang="hi"] .t-mr { display: none; }
 /* 6.3.0: inside a button, chip or coloured status the second language takes that control's own colour (grey on a
    filled button failed contrast, down to 1:1 on WhatsApp green) */
@@ -232,7 +234,8 @@ html.dark .btn-danger { background: #DC2626; }
   transition: transform var(--press) var(--ease-out);
 }
 .btn-sm::before { content: ''; position: absolute; inset: -4px 0; } /* 48px tall hit area */
-.btn-sm:not(:has(svg)) { padding: 0 var(--s3); justify-content: center; }   /* text-only (e.g. Pay): centred, even sides */
+.btn-sm:not(:has(svg)) { padding: 0 var(--s3); justify-content: center; }
+.btn-sm:has(.t-mr) { flex-wrap: wrap; row-gap: 0; justify-content: center; text-align: center; }   /* text-only (e.g. Pay): centred, even sides */
 .btn-sm:active { transform: scale(.96); }
 
 .del-btn {
@@ -275,6 +278,7 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 .q-tag { grid-column: 1 / -1; font-size: var(--fs-xs); font-weight: 600; color: var(--neg); margin: 2px 0 -2px 2px; }
 .q-head { margin-bottom: 4px; font-size: var(--fs-xs); font-weight: 600; color: var(--text-2); }
 .q-head span { padding-left: 2px; }
+.q-head.q-items { margin-top: var(--s2); }
 .tool-row.three { grid-template-columns: repeat(3, 1fr); }
 /* A section's money total: a clear amount, coloured by what it means (amber = you owe) */
 .sec-amt { font-size: var(--fs-md); font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; display: inline-flex; align-items: baseline; gap: 6px; }
@@ -374,7 +378,9 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 .bill-add .t-mr { display: none; } html[data-lang="mr"] .bill-add .t-mr { display: inline; }
 .note:has(> .btn-sm) { flex-wrap: wrap; }
 .note > .note-text { flex: 1 1 12rem; min-width: 0; }
-.wn-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }   /* the full notes are one tap away */
+.wn-text > .t-en, .wn-text > .t-mr { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }   /* the full notes are one tap away */
+html[data-lang="both"] .wn-text > .t-en, html[data-lang="both"] .wn-text > .t-mr { -webkit-line-clamp: 2; }
+html[data-lang="en"] .wn-text > .t-mr, html[data-lang="hi"] .wn-text > .t-mr, html[data-lang="mr"] .wn-text > .t-en { display: none; }
 .clip { color: var(--text-3); display: inline-flex; vertical-align: -3px; margin-left: 4px; }
 .amt-input { font-size: var(--fs-entry) !important; font-weight: 700 !important; min-height: 56px !important; }
 #exp-pay button[data-pay="credit"][aria-pressed="true"] { color: var(--due); }
@@ -390,7 +396,7 @@ html[data-lang="both"] .seg .t-mr { display: none; } /* segment labels stay one 
 /* ── CHIPS ── */
 .chip { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-xs); font-weight: 600; padding: 3px 9px; border-radius: var(--r-full); white-space: nowrap; background: var(--surface-2); color: var(--text-2); }
 .chip { max-width: 100%; }
-.chip:has(.t-mr), .chip.wrap { white-space: normal; flex-wrap: wrap; overflow-wrap: anywhere; }   /* 6.3.0: a long bilingual status wraps inside the screen (it zoomed the page out at 360px) */
+.chip:has(.t-mr), .chip.wrap { white-space: normal; flex-wrap: wrap; }   /* 6.3.0: a long bilingual status wraps between words inside the screen; never inside a word */
 .chip.pos  { background: var(--pos-soft);  color: var(--pos); }
 .chip.due  { background: var(--due-soft);  color: var(--due); }
 .chip.neg  { background: var(--neg-soft);  color: var(--neg); }
@@ -405,9 +411,10 @@ html[data-lang="mr"] .chip .t-mr { margin: 0; opacity: 1; }
 /* ── HERO (home summary) ── */
 .hero { padding: var(--s5) var(--s4) var(--s4); }
 .hero-sub { font-size: var(--fs-sm); color: var(--text-2); margin-top: var(--s1); }
-.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: var(--s3) var(--s2); margin-top: var(--s4); padding-top: var(--s4); border-top: 1px solid var(--line); }
+.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); grid-auto-rows: auto; gap: 0 var(--s2); margin-top: var(--s4); padding-top: var(--s4); border-top: 1px solid var(--line); }
 /* 6.3.0: equal columns wide enough for ₹1,23,45,678 (two per row on a phone, three on a wider screen); never cut with "…" */
-.metric { min-width: 0; display: flex; flex-direction: column; justify-content: space-between; } /* values line up when a label wraps */
+.metric { min-width: 0; display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: 0; align-content: start; padding-bottom: var(--s3); }
+.metric > .label { align-self: end; }   /* 6.3.0: labels share a row and amounts share a row (a note under the bill no longer pushes the others down) */
 .metric .amt-md, .metric .amt-sm { margin-top: 2px; white-space: nowrap; }
 .metric-tiles { display: flex; flex-wrap: wrap; gap: var(--s3); }
 /* 6.3.0: equal tiles side by side; a tile whose amount needs more room (a crore figure, larger text) takes its own row,
@@ -451,6 +458,11 @@ html[data-lang="mr"] .chip .t-mr { margin: 0; opacity: 1; }
 .row-ic { width: 38px; height: 38px; border-radius: var(--r-md); background: var(--surface-2); color: var(--text-2); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .row-body { flex: 1; min-width: 0; }
 .row-end { text-align: right; flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+#to-pay-list .row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "av body pay" "av end pay"; column-gap: var(--s3); row-gap: 2px; align-items: center; }
+#to-pay-list .row > .avatar { grid-area: av; align-self: start; }
+#to-pay-list .row > .row-body { grid-area: body; }
+#to-pay-list .row > .row-end { grid-area: end; flex-direction: row; align-items: center; justify-content: flex-start; gap: var(--s2); text-align: left; }
+#to-pay-list .row > .btn-sm { grid-area: pay; }
 .list-empty { padding: var(--s5) 0; text-align: center; font-size: var(--fs-sm); color: var(--text-3); }
 .group-hdr { display: flex; justify-content: space-between; align-items: baseline; padding: var(--s5) var(--s1) var(--s2); }
 .group-hdr:first-child { padding-top: var(--s1); }
@@ -702,6 +714,7 @@ body::before {
 /* Menu by meal (event page) and one meal's menu sheet */
 .svc-list { display: flex; flex-direction: column; gap: var(--s3); }
 .svc-card { display: flex; flex-direction: column; gap: var(--s2); }
+.svc-list > .card + .card { margin-top: 0; }   /* 6.3.0: the list's own gap spaces the cards; every meal sits the same 12px under the tabs */
 .svc-h { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s3); }
 .svc-t { min-width: 0; }
 .svc-cat { display: flex; flex-direction: column; gap: 4px; }
@@ -866,10 +879,12 @@ span.mo-dish { cursor: default; text-decoration: none; }
 .mo-tip { padding: 0 var(--s1); }
 .mo-row { padding: var(--s2) 0; }
 .mo-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); min-height: 36px; }
-.mo-top > .title-sm { flex: 1; }
+.mo-top { flex-wrap: wrap; }
+.mo-top > .title-sm { flex: 1 1 8rem; }   /* 6.3.0: a long action moves under the title instead of squeezing it */
 .mo-top > .chip, .mo-top > .btn-sm { flex: none; }
 .mo-btns { flex-wrap: nowrap; flex: none; }
 .mo-card > .svc-tpl { padding: var(--s1) 0 var(--s2); }
+.mo-row .svc-from { display: block; border: 0; padding: 0; margin-top: 2px; }   /* 6.3.0: a package's note sits in its row like any meal's details */
 /* 6.1.0 review: the folded kitchen line keeps its course counts in view; the arrow sits on the title */
 .mo-fold > summary { display: block; min-height: 0; padding: 2px 0; }
 .mo-fold > summary::after { content: none; }
@@ -916,7 +931,7 @@ span.mo-dish { cursor: default; text-decoration: none; }
 /* 6.2.2: a quote line for a repeated meal names its service (no meal choice) */
 .q-svc { min-height: 44px; display: flex; align-items: center; font-weight: 600; font-size: var(--fs-sm); overflow-wrap: anywhere; }
 /* 6.2.1 compact labour sheet: grouped summary rows, one open at a time */
-.lab-grp { display: flex; justify-content: space-between; gap: var(--s2); font-size: var(--fs-sm); font-weight: 600; color: var(--text-2); margin: var(--s3) 2px var(--s2); }
+.lab-grp { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px var(--s2); font-size: var(--fs-sm); font-weight: 600; color: var(--text-2); margin: var(--s3) 2px var(--s2); }
 .lab-card { padding: 0 var(--s3); margin-bottom: var(--s3); }
 .lab-line + .lab-line { border-top: 1px solid var(--line); }
 .lab-sum { display: flex; align-items: center; gap: var(--s2); width: 100%; min-height: 56px; padding: var(--s2) 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }

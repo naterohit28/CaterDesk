@@ -864,14 +864,14 @@ function todayCard() {
   const when = ev => on(ev, t) ? 'today' : on(ev, tm) ? 'tomorrow' : '';
   const soon = D.events.map(ev => ({ ev, w: when(ev) })).filter(r => r.w)
     .sort((a, b) => (a.w === b.w ? 0 : a.w === 'today' ? -1 : 1) || (a.ev.time || '').localeCompare(b.ev.time || ''));
-  const head = `<div class="sec"><span class="sec-title">${tr('Today', 'आज')} – ${esc(fmtDate(t))}</span>${soon.length ? `<span class="meta">${soon.length}</span>` : ''}</div>`;
+  const head = `<div class="sec"><span class="sec-title">${tr(`Today – ${esc(fmtDate(t))}`, `आज – ${esc(fmtDate(t))}`)}</span>${soon.length ? `<span class="meta">${soon.length}</span>` : ''}</div>`;
   if (!soon.length) {
     const next = D.events.filter(e => e.date > tm).sort((a, b) => a.date.localeCompare(b.date))[0];
     return head + `<div class="card list" id="today-list">${next ? `
       <div class="row" role="button" tabindex="0" data-action="evdetail" data-id="${esc(next.id)}">
         <div class="row-ic">${icon('calendar', 18)}</div>
         <div class="row-body"><div class="title-sm trunc">${tr('No events today or tomorrow', 'आज-उद्या कार्यक्रम नाही')}</div>
-          <div class="meta trunc">${tr('Next', 'पुढील')}: <span data-nl>${esc(next.name)}</span> · ${esc(fmtDate(next.date))}</div></div>
+          <div class="meta trunc"><span class="t-in">${tr('Next', 'पुढील')}</span>: <span data-nl>${esc(next.name)}</span> · ${esc(fmtDate(next.date))}</div></div>
         ${icon('chevron', 18)}
       </div>` : `<div class="row"><div class="row-body"><div class="meta">${tr('No upcoming events', 'आगामी कार्यक्रम नाहीत')}</div></div></div>`}</div>`;
   }
@@ -2901,7 +2901,7 @@ function renderQuote() {
     const mealOpts = sel => Object.entries(MEALS).map(([k, v]) => `<option value="${k}"${k === sel ? ' selected' : ''}>${v}</option>`).join('');
     q('quote-body').innerHTML = `
       ${cur.lines.some(l => l.kind === 'meal') ? `<div class="q-head" aria-hidden="true"><span>${tr('Meal', 'जेवण')}</span><span>${tr('Guests', 'पाहुणे')}</span><span>${tr('₹ / plate', '₹ / ताट')}</span><span></span></div>` : ''}
-      <div id="quote-lines">${cur.lines.map((l, i) => `<div class="q-line${l.kind === 'discount' ? ' discount' : ''}" data-ql="${i}">
+      <div id="quote-lines">${cur.lines.map((l, i) => `${l.kind === 'item' && cur.lines.findIndex(x => x.kind === 'item') === i ? `<div class="q-head q-items" aria-hidden="true"><span>${tr('Item', 'बाब')}</span><span>${tr('Qty', 'नग')}</span><span>${tr('₹ / amount', '₹ / रक्कम')}</span><span></span></div>` : ''}<div class="q-line${l.kind === 'discount' ? ' discount' : ''}" data-ql="${i}">
         ${l.kind === 'discount' ? `<div class="q-tag">${tr('Discount (taken off the total)', 'सवलत (एकूणमधून वजा)')}</div>` : ''}
         ${l.kind === 'meal'
           ? `<div class="field" style="margin:0">${l.svc ? `<div class="q-svc" data-q-svc="${esc(l.svc)}">${esc(qMealName(l))}</div>` : `<select data-k="meal" aria-label="Meal">${mealOpts(l.meal)}</select>`}</div>
@@ -3217,7 +3217,7 @@ let moMarks = true;   // food-type marks: shown only where a meal mixes veg with
 function moDish(ev, d, name = d.name) {
   const diet = (d.diet || []).map(x => DIET_NAME[x]).join(', ');
   const inner = `${d.type && moMarks ? `<i class="ft ft-${d.type}" aria-hidden="true"></i><span class="sr">${TYPE_NAME[d.type]}: </span>` : ''}${esc(name)}${diet ? ` <small>${esc(diet)}</small>` : ''}`;
-  return ev.outsourced || !Number.isInteger(d.ref) ? `<span class="mo-dish" data-nl>${inner}</span>`
+  return ev.outsourced || !Number.isInteger(d.ref) ? `<span class="mo-dish${d.preview ? ' preview' : ''}" data-nl>${inner}</span>`
     : `<button type="button" class="mo-dish" data-action="dish-assign" data-id="${d.ref}" data-nl>${inner}</button>`;
 }
 // Our kitchen's dishes, a line per course ("Starter: …"); one plain line when no course is set
@@ -3325,15 +3325,16 @@ function menuSection(ev) {
     const kRow = kitchenRow(ev, s, kitchen);
     const list = kRow + cs.map(r => moCounterRow(ev, r, rows)).join('') + bs.map(r => moBuyRow(ev, r)).join('');
     const tplLine = s.fromTemplate
-      ? `<div class="svc-from"><div class="meta">${tr(`From ${esc(s.template.name)} menu · ${s.dishes.filter(d => d.preview).length} dishes · not confirmed yet`, `${esc(s.template.name)} मेनू · अजून पक्के नाही`)}</div>
-          <button type="button" class="btn-sm" data-action="svc-use" data-id="${esc(s.id)}">${icon('check', 16)}${tr('Use these dishes', 'हे पदार्थ घ्या')}</button></div>`
+      ? `<div class="meta svc-from" data-nl>${tr(`From ${esc(s.template.name)} menu · ${s.dishes.filter(d => d.preview).length} dishes · not confirmed yet`, `${esc(s.template.name)} मेनू · अजून पक्के नाही`)}</div>`
       : s.template ? `<div class="meta svc-tpl">${tr(`Started from ${esc(s.template.name)} menu`, `${esc(s.template.name)} मेनूवरून`)}</div>` : '';
     return `<div class="card svc-card mo-card" data-svc="${esc(s.id)}" data-meal-menu="${esc(s.meal || 'all')}"${many && s.id !== sel ? ' hidden' : ''}>
-      <div class="mo-h"><div class="title-sm">${title}${s.fromTemplate ? ` <span class="chip due" data-preview>${tr('Preview · not saved', 'फक्त पाहणी')}</span>` : ''}</div>
+      <div class="mo-h"><div class="title-sm">${title}</div>
         <button type="button" class="btn-sm mo-edit" ${noMeals ? 'data-action="menu-edit"' : `data-action="svc-edit" data-id="${esc(s.id)}"`} aria-label="Edit ${plainTitle} menu">${icon('pencil', 14)}${tr('Edit', 'बदला')}</button></div>
       ${facts ? `<div class="meta" data-nl>${esc(facts)}</div>` : ''}
-      ${total ? `<div class="mo-prog">${stagesLine(stages)}</div>` : own.length && !ev.outsourced ? `<div class="mo-prog"><span class="chip" data-progress>${tr('Nothing to order: all from our kitchen', 'ऑर्डर नाही: सर्व आपल्या किचनमध्ये')}</span></div>` : ''}
-      ${s.fromTemplate ? `${dishCourses(s.dishes.filter(d => d.preview))}${tplLine}` : ''}
+      ${s.fromTemplate ? `<div class="mo-prog"><span class="chip due" data-preview>${tr('Preview · not saved', 'फक्त पाहणी')}</span></div>` : total ? `<div class="mo-prog">${stagesLine(stages)}</div>` : own.length && !ev.outsourced ? `<div class="mo-prog"><span class="chip" data-progress>${tr('Nothing to order: all from our kitchen', 'ऑर्डर नाही: सर्व आपल्या किचनमध्ये')}</span></div>` : ''}
+      ${s.fromTemplate ? `<div class="list mo-list"><div class="row mo-row" data-preview-row><div class="row-body">
+        <div class="mo-top"><div class="title-sm">${tr('Package dishes', 'पॅकेजचे पदार्थ')}</div><button type="button" class="btn-sm" data-action="svc-use" data-id="${esc(s.id)}">${icon('check', 16)}${tr('Use these dishes', 'हे पदार्थ घ्या')}</button></div>
+        <div class="meta mo-dishes">${moCourses(ev, s.dishes.filter(d => d.preview))}</div>${tplLine}</div></div></div>` : ''}
       ${ev.outsourced && own.length ? dishCourses(own) : ''}
       ${list ? `<div class="list mo-list">${list}</div>` : !own.length && !s.fromTemplate ? `<div class="meta">${tr('No dishes yet', 'अजून पदार्थ नाहीत')}</div>` : ''}
       ${s.fromTemplate ? '' : tplLine}
@@ -3394,7 +3395,7 @@ function approvalBar(ev) {
     : !st.count ? tr(`Approved v${last.n} · ${when}`, `मान्य आवृत्ती ${last.n} · ${when}`)
     : tr(`Changed since approved v${last.n} · ${st.count} change${st.count > 1 ? 's' : ''}`, `मान्य आवृत्ती ${last.n} नंतर ${st.count} बदल`);
   return `<div class="card pad ma-bar ${!last ? '' : st.count ? 'due-note' : 'ok-note'}" id="menu-approval" role="status">
-    <div class="meta ma-text" data-nl>${!last ? '' : st.count ? '' : icon('check', 16)}${text}</div>
+    <div class="meta ma-text" data-nl>${!last ? '' : st.count ? '' : icon('check', 16)}<span>${text}</span></div>
     <div class="row-btns">${!last || st.count ? `<button type="button" class="btn-sm" data-action="menu-approve">${tr(!last ? 'Mark approved' : 'Review & approve', !last ? 'मान्य झाले' : 'तपासा व मान्य')}</button>` : ''}
       <button type="button" class="btn-sm" data-action="menu-send">${icon('message', 16)}${tr('Send menu', 'मेनू पाठवा')}</button>
       ${last ? `<button type="button" class="btn-sm" data-action="menu-versions">${tr(`Versions (${approvedMenus(ev).length})`, `आवृत्त्या (${approvedMenus(ev).length})`)}</button>` : ''}</div>

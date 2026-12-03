@@ -58,6 +58,13 @@ const CHECK = () => {
   root.querySelectorAll('.btn').forEach(el => { if (vis(el) && h(el) < 47.5) out.push(`button ${Math.round(h(el))}px: ${name(el)}`); });
   root.querySelectorAll('.btn-sm, .f-chip').forEach(el => { if (vis(el) && h(el) < 39.5 && !el.closest('.meal-tabs')) out.push(`compact ${Math.round(h(el))}px: ${name(el)}`); });
   root.querySelectorAll('.seg button').forEach(el => { if (vis(el) && h(el) < 43.5) out.push(`segment ${Math.round(h(el))}px`); });
+  // a chip may wrap between words, never inside one ("Partial" once stood one letter per line): at most two lines per language
+  root.querySelectorAll('.chip').forEach(el => { if (!vis(el)) return; const cs = getComputedStyle(el), lh = parseFloat(cs.lineHeight) || px(el) * 1.45;
+    const lines = Math.round((el.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)) / lh), parts = Math.max(1, [...el.children].filter(vis).length);
+    if (lines > parts * 2) out.push(`chip broken: "${el.textContent.trim().slice(0, 20)}" ${lines} lines`); });
+  // every meal card sits the same distance under the meal tabs
+  const tabs = document.getElementById('meal-tabs'), shown = document.querySelector('#meal-menus .svc-card:not([hidden])');
+  if (tabs && shown && root.contains(tabs) && vis(tabs)) { const g = Math.round(shown.getBoundingClientRect().top - tabs.getBoundingClientRect().bottom); if (g !== 12) out.push(`meal card ${g}px under the tabs (want 12)`); }
   // no sideways overflow (on a phone a wider page makes the browser zoom out: the layout width grows); money never cut
   if (vw > window.__W + 1) out.push(`layout width ${vw}, screen ${window.__W}: something is wider than the screen`);
   if (document.documentElement.scrollWidth > vw) out.push(`page ${document.documentElement.scrollWidth}/${vw}`);
@@ -89,6 +96,7 @@ const CHECK = () => {
       await look('home');
       await p.locator('#n-events:visible').click(); await p.waitForTimeout(300); await look('events');
       await p.locator('#ev-list [data-action="evdetail"]').first().click(); await p.waitForSelector('#tab-evdetail.active'); await p.waitForTimeout(400); await look('event');
+      for (const id of await p.locator('#meal-tabs [data-id]').evaluateAll(t => t.map(x => x.dataset.id))) { await p.locator(`#meal-tabs [data-id="${id}"]`).click(); await p.waitForTimeout(200); await look(`meal ${id}`); }
       for (const [sel, id] of [['[data-action="open-ev-edit"]', 'ev-modal'], ['[data-action="extra-add"]', 'xt-modal'], ['[data-action="quote-open"]', 'quote-modal'],
         ['[data-action="fs-open"]', 'fs-modal'], ['[data-action="lab-edit"]', 'lab-modal'], ['#fab', '']]) {
         await p.locator(sel).first().click(); await p.waitForSelector(id ? `#${id}.active` : '.modal-ov.active'); await p.waitForTimeout(350);

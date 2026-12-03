@@ -64,7 +64,7 @@ const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' +
     assert.match(await p.locator('#meal-menus').innerText(), /Every meal: Mineral Water/);
     const dinner = await (await showCard('dinner')).innerText();
     assert.match(dinner, /From Golden menu · \d+ dishes · not confirmed yet/);
-    assert.equal(await card('dinner').locator('.dish-pill.preview').count(), golden.length);
+    assert.equal(await card('dinner').locator('.mo-dish.preview').count(), golden.length);   // 6.3.0: listed like every meal's dishes
     assert.doesNotMatch((await p.locator('#menu-orders [data-counter], #menu-orders [data-kitchen]').allTextContents()).join('\n'), new RegExp(golden[0].replace(/[()]/g, '.')), 'unconfirmed dishes are not ordered');
     assert.equal(await noOverflow(), true);
   });
