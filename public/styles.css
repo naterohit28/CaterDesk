@@ -105,7 +105,7 @@ input, select, textarea { font-size: var(--fs-body); }
 /* ── LANGUAGE ── see i18n.js */
 .t-mr { display: block; font-size: 1em; color: var(--text-3); margin-top: 1px; }   /* 6.3.0: never smaller than the English it sits under */
 /* 6.3.0: inside a running line (a summary, "Next: …", "Our kitchen · 3 dishes ▸") the Marathi follows on the same line */
-.t-in > .t-mr, .lab-sum .t-mr, .mo-ft .t-mr { display: inline; margin: 0 0 0 .3em; }
+.t-in > .t-mr, .t-flow .t-mr, .lab-sum .t-mr, .mo-ft .t-mr { display: inline; margin: 0 0 0 .3em; }
 html[data-lang="en"] .t-mr, html[data-lang="hi"] .t-mr { display: none; }
 /* 6.3.0: inside a button, chip or coloured status the second language takes that control's own colour (grey on a
    filled button failed contrast, down to 1:1 on WhatsApp green) */

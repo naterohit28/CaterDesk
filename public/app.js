@@ -4599,7 +4599,7 @@ function extrasCard(ev) {
   return `<div class="sec"><span class="sec-title">${tr('Extras for the client', 'ग्राहकासाठी अतिरिक्त')}</span>
       <button type="button" class="btn-sm" data-action="extra-add">${icon('plus', 16)}${tr('Add extra', 'जोडा')}</button></div>
     ${xs.length ? `<div class="card list" id="extras-list">${xs.map(x => `<div class="row" role="button" tabindex="0" data-action="extra-edit" data-id="${esc(x.id)}">
-        <div class="row-body"><div class="title-sm trunc" data-nl>${esc(x.name)}</div><div class="meta" data-nl>${extraRowText(x)}</div>${x.note ? `<div class="meta" data-nl>${esc(x.note)}</div>` : ''}</div>
+        <div class="row-body"><div class="title-sm trunc" data-nl>${esc(x.name)}</div><div class="meta t-flow" data-nl>${extraRowText(x)}</div>${x.note ? `<div class="meta" data-nl>${esc(x.note)}</div>` : ''}</div>
         <div class="amt-sm">${x.charge === 'included' ? `<span class="meta">${tr('Included', 'पॅकेजमध्ये')}</span>` : fmtCurrency(extraAmountP(x) / 100)}</div></div>`).join('')}
       <div class="row" style="min-height:44px"><div class="row-body"><div class="title-sm">${tr('Extras total', 'एकूण अतिरिक्त')}</div></div><div class="amt-sm" data-extras-sum>${fmtCurrency(totalP / 100)}</div></div></div>`
     : `<div class="card pad"><div class="meta">${tr('Counter setup, a bhatji package, nadaswaram, thamboolam… anything charged besides the meals. What you pay for them stays an ordinary expense.', 'जेवणाशिवाय आकारलेले: काउंटर सेटअप, भटजी, नादस्वरम, तांबूलम… त्यांचा खर्च नेहमीसारखा खर्चात.')}</div></div>`}`;
