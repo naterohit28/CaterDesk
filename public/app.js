@@ -1638,16 +1638,16 @@ function renderLabourOrder(rebuild) {
       <div class="lo-line" data-lo-line="${esc(r.id)}">
         <div class="title-sm" data-nl>${esc(labName(r))}${Number(r.asked) > 0 ? '' : ` <span class="meta">${tr('· not asked yet on the sheet', '· यादीत मागितले नाही')}</span>`}</div>
         <div class="lo-grid">
-          <div class="field" style="margin:0"><label for="lo-q-${esc(r.id)}">${tr('People', 'किती जण')}</label><input type="number" id="lo-q-${esc(r.id)}" data-lo-k="qty" min="1" max="10000" step="1" inputmode="numeric" placeholder="needed" value="${esc(loDraft.rows[r.id]?.qty || '')}"></div>
+          <div class="field" style="margin:0"><label for="lo-q-${esc(r.id)}">${tr('People', 'किती जण')}</label><input type="number" id="lo-q-${esc(r.id)}" data-lo-k="qty" min="1" max="10000" step="1" inputmode="numeric" value="${esc(loDraft.rows[r.id]?.qty || '')}"></div>
           <div class="field" style="margin:0"><label for="lo-s-${esc(r.id)}">${tr('Shift', 'शिफ्ट')}</label><select id="lo-s-${esc(r.id)}" data-lo-k="shift"><option value="">–</option>${Object.entries(SHIFTS).map(([k, l]) => `<option value="${k}"${loDraft.rows[r.id]?.shift === k ? ' selected' : ''}>${esc(l.split(' – ')[0])}</option>`).join('')}</select></div>
-          <div class="field" style="margin:0"><label for="lo-t-${esc(r.id)}">${tr('Report at', 'हजर वेळ')}</label><input type="time" id="lo-t-${esc(r.id)}" data-lo-k="time" value="${esc(loDraft.rows[r.id]?.time || '')}"></div>
+          <div class="field" style="margin:0"><label for="lo-t-${esc(r.id)}">${tr('Time', 'वेळ')}</label><input type="time" id="lo-t-${esc(r.id)}" data-lo-k="time" value="${esc(loDraft.rows[r.id]?.time || '')}"></div>
         </div></div>`).join('');
     const loose = (ev.labour?.rows || []).filter(r => !isExtra(r) && !r.venId).length;
     q('lo-loose').innerHTML = loose ? tr(`${loose} worker line${loose === 1 ? ' has' : 's have'} no contractor: choose one on the labour sheet to order them.`, `${loose} ओळींना ठेकेदार नाही: मजूर यादीत निवडा.`) : '';
     q('lo-ingr-f').hidden = !rows.some(isJob);
     q('lo-rates-f').hidden = !rows.some(r => isJob(r) ? jobCharge(r) > 0 : r.rate > 0);
   }
-  q('lo-phone').innerHTML = phone ? `${esc(ven.name)} · ${esc(ven.phone)}`
+  q('lo-phone').innerHTML = phone ? `WhatsApp: ${esc(ven.phone)}`
     : `<span class="due">${tr(`${esc(ven?.name || '')} has no phone number: add it in Vendors, or copy the order.`, `फोन नंबर नाही: Vendors मध्ये जोडा, किंवा कॉपी करा.`)}</span>`;
   q('lo-wa').disabled = !phone;
   q('lo-text').textContent = labourOrderText(ev, loDraft.venId);

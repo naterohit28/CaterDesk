@@ -252,7 +252,7 @@ html.dark .btn-danger { background: #DC2626; }
 /* 6.4.0 labour order: one worker line = name, then people / shift / reporting time side by side */
 .lo-line { padding: var(--s3); border-bottom: 1px solid var(--line); }
 .lo-line:last-child { border-bottom: 0; }
-.lo-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0,1fr); gap: var(--s2); margin-top: var(--s2); }
+.lo-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0,1fr); gap: var(--s2); margin-top: var(--s2); align-items: end; }   /* boxes line up even when a label wraps at larger text */
 .lo-grid > .field > * { min-width: 0; }   /* WhatsApp green, deep enough for white text (5:1) */
 .btn-wa:active { background: #0B6233; }
 
