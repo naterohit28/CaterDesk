@@ -1,6 +1,6 @@
 # CaterDesk product roadmap
 
-**Status (4 Dec 2026):** live version **6.3.1** (PR #130; 6.2.2 money fixes in #128 and the 6.3.0 design system in #129 went live before it). **6.3.2** (corrections from the CTO reviews of #129 and of 6.3.1) is in review and merges only with the owner's approval. **Before any new feature work, the maintenance package below is closed** (CTO reviews of PR #127, 29 Nov 2026, and of 6.3.1/6.3.2, 4 Dec 2026): small, separately tested fixes for function-sheet exports, recipient privacy, diet notes and the bilingual unpaid-bill layout. **v6.5 starts only when the owner directs it.** A full UI/UX stress test on the phone is planned for the week of 6 Dec 2026. Each release adds one plain-language line to the in-app "What's new" (`WHATS_NEW` in app.js). Engineering rules: [AGENTS.md](../AGENTS.md).
+**Status (4 Dec 2026):** live version **6.3.2** (PR #131, live 4 Dec 2026; corrections from the CTO reviews of #129 and of 6.3.1). 6.3.2 is frozen: no further changes to it. **Next:** an independent UI/UX stress test of the released 6.3.2 against `docs/DESIGN_SYSTEM.md` (week of 6 Dec 2026), then one maintenance release, **v6.3.3**, from its findings and the package below. v6.3.3 development starts only when the owner directs it. **Before any new feature work, the maintenance package below is closed** (CTO reviews of PR #127, 29 Nov 2026, and of 6.3.1/6.3.2, 4 Dec 2026): small, separately tested fixes for function-sheet exports, recipient privacy, diet notes and the bilingual unpaid-bill layout. **v6.5 starts only when the owner directs it.** Each release adds one plain-language line to the in-app "What's new" (`WHATS_NEW` in app.js). Engineering rules: [AGENTS.md](../AGENTS.md).
 
 ## Objective
 Make CaterDesk a compact, reliable catering operations and money app that cuts paperwork, admin time, repeated entry and forgotten transactions for independent Indian caterers (operators aged 40–70, coming from paper, Excel and WhatsApp).
@@ -68,7 +68,7 @@ The owner's spreadsheet was checked read-only, outside this repository, in Nov 2
 | 6.2.2 | Money fixes from the CTO review | Bill origin remembered (calculated / agreed / quote); repeated meals charged on top everywhere; quotes keep repeated meals and extras in step; `checkQuote()` limits; last extra removed leaves no amount |
 | 6.3.0 | Design system (owner, 3 Dec 2026) | **Shipped (PR #129).** One type scale, spacing, control sizes and components for every screen (`docs/DESIGN_SYSTEM.md`), checked by `tests/design-system.cjs`. Screen only, no data change |
 | 6.3.1 | Partly outsourced events (owner, 4 Dec 2026) | **Shipped (PR #130, live).** An outside caterer can make part of an event's food while our counters run beside it (plan below) |
-| 6.3.2 | Corrections from the CTO reviews of #129 and 6.3.1 | **In review, not merged.** Quote lines remember which extra they came from (`xid`), so same-named extras keep their own team details; an unclear older quote asks the owner instead of guessing; events with no costs show "margin not known" on the event page, Home, Reports and the closing report (figures unchanged); menu-review selectors, paired fields, guidance and error text sizes; the Add bar never covers a focused control; wider design checks (390, 430, 1280 px, Marathi-only, Hinglish, dark theme) |
+| 6.3.2 | Corrections from the CTO reviews of #129 and 6.3.1 | **Shipped (PR #131, live 4 Dec 2026).** Quote lines remember which extra they came from (`xid`), so same-named extras keep their own team details; an unclear older quote asks the owner instead of guessing; events with no costs show "margin not known" on the event page, Home, Reports and the closing report (figures unchanged); menu-review selectors, paired fields, guidance and error text sizes; the Add bar never covers a focused control; wider design checks (390, 430, 1280 px, Marathi-only, Hinglish, dark theme) |
 | **6.3.x** | **Maintenance package (before v6.5)** | Function-sheet export completeness, recipient privacy, diet notes and the bilingual unpaid-bill layout (listed below), each small and separately tested |
 | **6.5.0** | **CaterDesk Smart: an app that understands how you work** (approved direction) | One public release built from eight work packages (below). **Smart Quote & Cost Intelligence (6.5-H)** is a proposed package, subject to the owner's approval; not part of 6.3.x. The first commercial pilot milestone |
 | 7.0 (proposed) | CaterDesk Intelligence: one assistant | Questions answered from the caterer's own confirmed records and the existing calculations ("Aaj kya kaam baaki hai?", lowest-margin events, supplier price rises, quotation from similar past events) |
@@ -166,11 +166,13 @@ Pre-existing issues, not regressions of 6.2.1. Close these before v6.5 work star
 - After the event date, the menu no longer says "N to order": it says "Event over · N orders not recorded"; the menu-approval reminder is hidden.
 - Fully outsourced events stay as they are.
 
-**Maintenance package still open (recorded 4 Dec 2026, CTO review of 6.3.1/6.3.2; not in 6.3.2)**
+**Maintenance package still open: planned as v6.3.3 (recorded 4 Dec 2026, CTO review of 6.3.1/6.3.2; not in 6.3.2; starts after the stress test, when the owner directs it)**
 - **Function-sheet export completeness:** text and pictures carry the same content; long fields wrap and continue across pages.
 - **Recipient privacy:** each reader's copy carries only what that reader needs (the Vendors copy without the event name, client details or rates); share titles and file names per reader.
 - **Diet notes:** diet instructions reach the kitchen and vendors; private notes never do.
 - **Bilingual unpaid-bill layout:** the unpaid-bill list readable in both languages at phone widths and larger text, amounts never cut.
+- **Found on the phone during 6.3.2 acceptance:** on the event page the Expenses figure sits lower than the Contribution figure beside it; in both-languages mode the "Bill is ₹… more than meals + extras" note mixes English and Marathi lines.
+- **Tests and checks:** a contribution-per-plate case (₹2,25,000 bill, 300 guests, ₹90,000 costs → ₹450 a plate); larger text checked with the phone's own Android text-size setting, not only simulated in the browser.
 
 **Function sheets** (details)
 - The text and the pictures say the same things.
