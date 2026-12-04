@@ -1,7 +1,11 @@
 const BASE_URL = process.env.TEST_BASE_URL; if (!BASE_URL || !/^http:\/\/127\.0\.0\.1:\d+$/.test(BASE_URL)) throw new Error('Use npm test to run against the isolated local test server.');
 const {chromium}=require('playwright');const fs=require('fs');const assert=require('assert/strict');
+// 6.2.1 compact labour sheet: a line's boxes show once it is opened (one line at a time)
+const openL=async(p,i)=>{const s=p.locator(`#lab-rows [data-lab="${i}"] > .lab-sum`);if(await s.getAttribute('aria-expanded')!=='true'){await s.click();await p.waitForTimeout(100);}};
 const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' + id)) return; const [h, m] = hhmm.split(':').map(Number); await p.fill('#' + id + '-t', `${h % 12 || 12}:${String(m).padStart(2, '0')}`); await p.locator('#' + id + (h < 12 ? '-am' : '-pm')).click(); };
 (async()=>{const browser=await chromium.launch({channel:'msedge',headless:true});const c=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,timezoneId:'Asia/Kolkata'});const p=await c.newPage();p.setDefaultTimeout(10000);const errors=[];p.on('pageerror',e=>errors.push(e.message));const results=[];const test=async(name,fn)=>{try{const detail=await fn();results.push({name,pass:true,detail})}catch(e){results.push({name,pass:false,error:e.stack})}fs.writeFileSync('test-artifacts/repair-test-results.json',JSON.stringify(results,null,2));console.log(name,results.at(-1).pass?'PASS':'FAIL');};await p.goto(BASE_URL);await p.waitForSelector('#kpi .card');
+// Upcoming dates are relative to today (a fixed 1 Dec 2026 'soon' became past and broke the order check on 3 Dec 2026)
+const inDays=n=>{const d=new Date();d.setDate(d.getDate()+n);return d.toLocaleDateString('en-CA');};
 const ev={id:'e',name:'Wedding',date:'2026-10-25',venue:'Pune',billing:10000,photoIds:[]};const empty=()=>({version:'ffv2',events:[],expenses:[],vendors:[],cPays:[],vPays:[],photos:[]});
 const db=(fn,arg)=>p.evaluate(async({fn,arg})=>new Function('d','arg','return ('+fn+')(d,arg)')(await import('./db.js'),arg),{fn:fn.toString(),arg});
 // Since 4.31.2 a changed event form asks before it closes; these steps mean to throw the change away
@@ -66,7 +70,7 @@ await test('usual vendors are one-tap suggestions and pending credit is listed f
 });
 await test('lender credit, booking advance, nearest upcoming events first and staff tips',async()=>{
  const H=await p.evaluate(async()=>(await import('./utils.js')).EXPENSE_HEADS);const tips=H.Labour.find(h=>h.startsWith('Vendor Staff Tips'));assert(tips&&H.Labour.some(h=>h.startsWith('Staff Tips')),'both tip items exist under Labour');
- await seed({...empty(),events:[ev,{...ev,id:'old',name:'Old Party',date:'2026-01-10'},{...ev,id:'far',name:'Far Wedding',date:'2027-05-01'},{...ev,id:'soon',name:'Soon Wedding',date:'2026-12-01'}],vendors:[{id:'rajiv',name:'Rajiv Chaat',cat:'Live Counter'},{id:'uncle',name:'Uncle Lender',kind:'person'}]});
+ await seed({...empty(),events:[ev,{...ev,id:'old',name:'Old Party',date:'2026-01-10'},{...ev,id:'far',name:'Far Wedding',date:inDays(200)},{...ev,id:'soon',name:'Soon Wedding',date:inDays(5)}],vendors:[{id:'rajiv',name:'Rajiv Chaat',cat:'Live Counter'},{id:'uncle',name:'Uncle Lender',kind:'person'}]});
  await p.locator('#n-events').click();
  assert.deepEqual(await p.locator('#ev-list [data-action="evdetail"] .title-sm').allInnerTexts(),['Soon Wedding','Far Wedding','Wedding','Old Party'],'upcoming: nearest first (5.1.2); past: most recent first');
  await p.locator('#fab').click();await p.waitForSelector('#ev-modal.active');assert(await p.locator('#ev-adv-field').isVisible(),'advance offered when booking');
@@ -286,7 +290,7 @@ await test('v3.4: quote helper, receipt, price creep, labour sheet, quiet refres
  assert.equal(await p.locator('#lab-total').innerText(),'₹8,600');await p.locator('#btn-save-lab').click();await p.waitForTimeout(400);
  let lab=(await db(async d=>d.getAll('expenses'))).filter(x=>x.evId==='g2'&&x.cat==='Labour');assert.equal(lab.length,2);assert.equal(lab.find(x=>x.head===cook).amt,3600);
  assert.match(await p.locator('#labour-card').innerText(),/Total · 13 shifts[\s\S]*₹8,600/);
- await p.locator('[data-action="lab-edit"]').click();await p.waitForSelector('#lab-modal.active');await p.locator('#lab-rows [data-lab="1"] [data-lab-del]').click();await p.locator('#lab-rows [data-lab="0"] [data-k="c-f"]').fill('4');await p.locator('#btn-save-lab').click();await p.waitForTimeout(400);
+ await p.locator('[data-action="lab-edit"]').click();await p.waitForSelector('#lab-modal.active');await openL(p,1);await p.locator('#lab-rows [data-lab="1"] [data-lab-del]').click();await p.locator('#lab-rows [data-lab="0"] [data-k="c-f"]').fill('4');await p.locator('#btn-save-lab').click();await p.waitForTimeout(400);
  lab=(await db(async d=>d.getAll('expenses'))).filter(x=>x.evId==='g2'&&x.cat==='Labour');assert.equal(lab.length,1,'removed worker type removed');assert.equal(lab[0].amt,4800,'updated in place');
  // Rate remembered on another event
  await p.locator('#n-events').click();await p.locator('#ev-list [data-action="evdetail"]',{hasText:'Golden One'}).click();await p.waitForSelector('[data-action="lab-edit"]');await p.locator('[data-action="lab-edit"]').click();await p.waitForSelector('#lab-modal.active');
@@ -311,7 +315,7 @@ await test('labour sheet matches real contractor bills (shifts, fare, mukadam fe
  await p.locator('#btn-lab-extra').click();assert.equal(await row(3).locator('[data-k="extra"]').inputValue(),'fee');await row(3).locator('[data-k="rate"]').fill('500');
  await p.locator('#btn-lab-extra').click();assert.equal(await row(4).locator('[data-k="extra"]').inputValue(),'other');await row(4).locator('[data-k="label"]').fill('Ice cream cutting');await row(4).locator('[data-k="rate"]').fill('200');
  assert.equal(await p.locator('#lab-total').innerText(),'₹11,364','same total as the bill');
- for(let i=0;i<5;i++)await row(i).locator('[data-k="venId"]').selectOption('muk');   // 5.1.0: a contractor on each line
+ for(let i=0;i<5;i++){await openL(p,i);await row(i).locator('[data-k="venId"]').selectOption('muk');}   // 5.1.0: a contractor on each line
  await p.locator('#btn-save-lab').click();await p.waitForTimeout(400);
  const xs=(await db(async d=>d.getAll('expenses'))).filter(x=>x.evId==='lw');
  const by=h=>xs.find(x=>x.head.startsWith(h));
@@ -384,7 +388,7 @@ await test('v4.0.2: editing an event keeps its menu, orders, labour sheet, photo
  for(const k of ['dishes','orders','labour','photoIds','futureField','quoteRef','menu','meals'])assert.deepEqual(e[k],nested[k],k+' kept after edit');
  // The labour sheet still owns its expense: re-saving it updates in place, no duplicate
  await p.waitForSelector('[data-action="lab-edit"]');await p.locator('[data-action="lab-edit"]').click();await p.waitForSelector('#lab-modal.active');
- await p.locator('#lab-rows [data-lab="0"] [data-k="c-e"]').fill('12');await p.locator('#lab-bill').fill('');await p.locator('#btn-save-lab').click();await p.waitForTimeout(400);
+ await openL(p,0);await p.locator('#lab-rows [data-lab="0"] [data-k="c-e"]').fill('12');await p.locator('#lab-bill').fill('');await p.locator('#btn-save-lab').click();await p.waitForTimeout(400);
  const lab=(await db(async d=>d.getAll('expenses'))).filter(x=>x.cat==='Labour');assert.equal(lab.length,1,'no duplicate labour expense');assert.equal(lab[0].id,'x1');assert.equal(lab[0].amt,7200);
  // Clearing things the form controls still clears them
  await p.locator('#hdr-edit').click();await p.waitForSelector('#ev-modal.active');await p.locator('#ev-meals [data-meal="lunch"]').click();await p.locator('#btn-save-event').click();await p.waitForTimeout(400);

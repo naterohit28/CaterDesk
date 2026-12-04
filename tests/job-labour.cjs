@@ -26,6 +26,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
   const openEvent = async name => { await p.locator('#n-events:visible').click(); await p.waitForTimeout(300);
     await p.locator('#ev-list [data-action="evdetail"]', { hasText: name }).first().click(); await p.waitForSelector('#tab-evdetail.active'); };
   const line = i => p.locator(`#lab-rows [data-lab="${i}"]`);
+  const openLine = async i => { const s = p.locator(`#lab-rows [data-lab="${i}"] > .lab-sum`); if (await s.getAttribute('aria-expanded') !== 'true') { await s.click(); await p.waitForTimeout(150); } };   // 6.2.1 compact sheet
   await p.goto(BASE_URL); await p.waitForSelector('#kpi', { state: 'attached' });
   await p.evaluate(async d => { await (await import('./db.js')).importAllData(d, 'replace'); }, DATA());
   await p.reload(); await p.waitForSelector('#kpi', { state: 'attached' });
@@ -70,7 +71,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
 
   await test('reopening keeps it by order; switching to By shift and back works', async () => {
     await p.locator('[data-action="lab-edit"]').click(); await p.waitForSelector('#lab-modal.active');
-    const i = await p.locator('#lab-rows [data-lab]').evaluateAll((els, c) => els.findIndex(e => e.querySelector('[data-k="role"]').value === c), CHINESE);
+    const i = await p.locator('#lab-rows [data-lab]').evaluateAll(els => els.find(e => e.querySelector('.lab-sum-t').textContent === 'Chinese Cook').dataset.lab); await openLine(i);
     assert.equal(await line(i).locator('[data-k="people"]').inputValue(), '2');
     await line(i).locator('[data-lab-job][data-v="false"]').click(); await p.waitForTimeout(150);
     assert.ok(await line(i).locator('[data-k="c-f"]').count(), 'shift boxes shown');
@@ -82,7 +83,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
 
   await test('one contractor, two assignments: each is its own expense; the final charge replaces the agreed one; included transport adds nothing', async () => {
     await openEvent('Sample Function'); await p.locator('[data-action="lab-edit"]').click(); await p.waitForSelector('#lab-modal.active');
-    const i = await p.locator('#lab-rows [data-lab]').evaluateAll((els, c) => els.findIndex(e => e.querySelector('[data-k="role"]').value === c), CHINESE);
+    const i = await p.locator('#lab-rows [data-lab]').evaluateAll(els => els.find(e => e.querySelector('.lab-sum-t').textContent === 'Chinese Cook').dataset.lab); await openLine(i);
     await line(i).locator('[data-k="final"]').fill('3200');
     await p.locator('#btn-lab-add').click(); await p.waitForTimeout(150);
     const n = await p.locator('#lab-rows [data-lab]').count() - 1;

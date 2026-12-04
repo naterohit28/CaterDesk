@@ -51,6 +51,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
     await p.locator('#btn-send-buy').click(); await p.waitForSelector('#ask-modal.active #ask-actions .btn-wa');
     const e1 = await ev(), ps = e1.purchases;
     assert.equal(ps.length, 4); assert.equal(new Set(ps.map(x => x.grp)).size, 1, 'one order'); assert.equal(ps[0].grp, ps[0].id, 'the first item leads');
+    assert.deepEqual(ps.map(x => x.forDate), Array(4).fill(e1.date), '6.2.1 (CTO review): every item of the order remembers the date it is for');
     assert.deepEqual(ps.map(x => [x.item, x.qty, x.unit, x.status, !!x.extra]), [['Spring Rolls', 15, 'kg', 'prepared', false], ['Veg Crispy', 10, 'kg', 'prepared', false],
       ['Paneer Tikka', 25, 'dozen', 'prepared', false], ['Cooking Oil', 5, 'litre', 'prepared', true]]);
     await p.locator('#ask-modal.active #ask-actions .btn-wa').click(); await p.waitForTimeout(500);

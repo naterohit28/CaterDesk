@@ -1,6 +1,6 @@
 # CaterDesk product roadmap
 
-**Status:** live version 5.6.2 (28 Nov 2026); **6.0.0 (v6.0-A to E) ready for review**, awaiting the microphone permission PR and phone tests. v5 feature development is complete: from now on v5.6.x carries only small fixes found in real use. **Next: v6.0 voice and natural-language entry** (stages below; 6.0-A and 6.0-B built, not released). After v6.0 is released, the former 6.1–6.6 milestones ship together as **v6.5.0** (owner, 28 Nov 2026). Each release also adds one plain-language line to the in-app "What's new" (`WHATS_NEW` in app.js). Engineering rules: [AGENTS.md](../AGENTS.md).
+**Status (29 Nov 2026):** live version **6.2.0**. **6.2.1** (labour and order maintenance, compact labour sheet) is in PR #127, awaiting the owner's approval. **Before any new feature work, the v6.2.x maintenance backlog below is closed** (CTO review of PR #127, 29 Nov 2026): small, separately tested fixes for money, privacy and function-sheet exports. **v6.5 starts only when the owner directs it.** A full UI/UX stress test on the phone is planned for the week of 6 Dec 2026. Each release adds one plain-language line to the in-app "What's new" (`WHATS_NEW` in app.js). Engineering rules: [AGENTS.md](../AGENTS.md).
 
 ## Objective
 Make CaterDesk a compact, reliable catering operations and money app that cuts paperwork, admin time, repeated entry and forgotten transactions for independent Indian caterers (operators aged 40–70, coming from paper, Excel and WhatsApp).
@@ -61,9 +61,11 @@ The owner's spreadsheet was checked read-only, outside this repository, in Nov 2
 | **5.4.0** | Suppliers and labour contractors easier to use | **Shipped first step (5.4.0):** Suppliers \| Contractors lists with their own totals, contractors grouped by worker type, the owner's labour types added. **5.4.1:** cooking labour (Chinese, sweets, starters, roti, cooks) by order: people, labour for the job and transport, no shifts; Rojiya, Ghati, Boys stay by shift. | Tell vendors and contractors apart; worker types with usual rates; requested vs actual attendance; extras and transport; searchable ledgers. Keep the current contractor accounting. No payroll or HR |
 | **5.6.0** | Event Financial Closure Report (done in 5.6.0: per event, provisional until reconciled) and consolidated reports | Printable report built on the existing calculations: final bill, receipts, costs by category and supplier, labour by contractor, payables, shared and unallocated costs, estimated vs actual, cost per plate, contribution (not company profit), reconciliation status |
 | 5.6.2 | Same layout on Events, Expenses and Vendors (search on top); event pickers and WhatsApp messages by venue and date | Shipped (5.6.1 folded in) |
-| **6.0.0** | **CaterDesk Voice: voice and typed natural-language entry (in development)** | Speak or type → interpret → review → confirm → save. Stages below; rules in the next section |
-| **6.1.0** | **One Menu & orders section with meal tabs** (owner, 29 Nov 2026) | Menu by meal, Menu & orders and To buy merged on the event page; guests and price per plate in the meal menu sheet; package picker names the packages for the meal. Screen only, no data change. A first step towards 6.5-C (compact event workspace) |
-| **6.2.0** | **Client extras and a function sheet for each reader** (owner, 29 Nov 2026; CTO go) | Extras charged besides the meals (per piece, fixed, or included in the package) on the bill, quotes and function sheet; function sheet as Everything / Kitchen / Vendors, all meals or one, text or pictures made on the phone. Builds on the quote and money engine (whole paise); no parallel calculation |
+| **6.0.0** | **CaterDesk Voice: voice and typed natural-language entry** | **Shipped 28 Nov 2026** ("Speak or type"). Speak or type → interpret → review → confirm → save. Stages below; rules in the next section. Still open: the microphone inside the installed app (6.0-C) |
+| **6.1.0** | **One Menu & orders section with meal tabs** (owner, 29 Nov 2026) | **Shipped.** Menu by meal, Menu & orders and To buy merged on the event page; guests and price per plate in the meal menu sheet; package picker names the packages for the meal. Screen only, no data change. A first step towards 6.5-C (compact event workspace) |
+| **6.2.0** | **Client extras and a function sheet for each reader** (owner, 29 Nov 2026; CTO go) | **Shipped 29 Nov 2026 (live).** Extras charged besides the meals (per piece, fixed, or included in the package) on the bill, quotes and function sheet; function sheet as Everything / Kitchen / Vendors, all meals or one, text or pictures made on the phone. Builds on the quote and money engine (whole paise); no parallel calculation |
+| 6.2.1 | Labour and order maintenance (owner's findings, CTO review) | PR #127: orders and purchases remember the date they were made for (`forDate`: the meal service's own date, else the event's), so early deliveries are not flagged and moves are; compact labour sheet for big events; voice-added labour lines open for a check |
+| **6.2.x** | **Maintenance backlog (before v6.5)** | Money, privacy and export fixes listed below, each small and separately tested |
 | **6.5.0** | **CaterDesk Smart: an app that understands how you work** (approved direction) | One public release built from six work packages (below). The first commercial pilot milestone |
 | 7.0 (proposed) | CaterDesk Intelligence: one assistant | Questions answered from the caterer's own confirmed records and the existing calculations ("Aaj kya kaam baaki hai?", lowest-margin events, supplier price rises, quotation from similar past events) |
 | 7.5 (proposed) | Reading bills and documents | Optional, with the owner's approval for any outside service |
@@ -84,7 +86,11 @@ Versions after 6.5 are directional. v5.6.x stays limited to genuine maintenance 
 | 6.0-E | Quick events, suppliers, labour needs, cooking assignments, multi-item orders, guest-count changes for approval |
 | 6.0-F | Ambiguity handling, review screen polish, release testing (the test matrix below) |
 
-**Multilingual corpus (permanent, owner's CTO, 28 Nov 2026):** `tests/corpus/voice-corpus.json`, 100 synthetic sentences each in English, Hindi, Marathi and Hinglish (built by `build-voice-corpus.py`), scored per language and per field by `tests/voice-corpus.cjs` in every CI run. Gates: at least 95% fully right per language and zero safety violations (completed money where none may be made, wrong amount, wrong paid/credit, an event or vendor picked that was not meant, a phone number as money, planned workers treated as attended). Every later intelligence release (v6.5, v7…) must keep it green; add new real-world misunderstandings to it as they are found. Self-written sentences are not proof on their own: the physical Android tests (100 spoken commands, 25 per language) are still required before release.
+**Multilingual corpora (permanent regression assets, owner's CTO, 28 Nov 2026):** two sets, both scored in every CI run by `tests/voice-corpus.cjs`, and kept unchanged:
+- `tests/corpus/voice-corpus.json`: the development set, 104 synthetic sentences each in English, Hindi, Marathi and Hinglish (416; built by `build-voice-corpus.py`), scored per language and per field;
+- `tests/corpus/independent-140.json`: the reviewer's own 140 commands (35 per language), scored by their own notes.
+
+All 556 pass with zero safety violations (independently re-run by the CTO on PR #127). They test the text understanding, not the accuracy of real microphone transcription. Gates: at least 95% fully right per language and zero safety violations (completed money where none may be made, wrong amount, wrong paid/credit, an event or vendor picked that was not meant, a phone number as money, planned workers treated as attended). Every later intelligence release (v6.5, v7…) must keep it green; add new real-world misunderstandings to it as they are found. Self-written sentences are not proof on their own: the physical Android tests (100 spoken commands, 25 per language) are still required before release.
 
 Target sentences (become regression tests): "Sabzi ka 4500 cash diya" (paid vegetables), "Bay of Snacks ka 2490 udhaar hai" (credit with that supplier), "Client ne 50 thousand advance diya" (client receipt), "Ramesh ko 10 hazaar diye" (possible settlement: ask), "Kal Vashi mein 100 plates ka birthday hai" (quick event), "Dinner ke liye 15 boys bulana" (labour need), "Chinese ke liye noodles aur Manchurian, 2 log" (cooking assignment), "Kirana wale ko 25 kilo rice aur 10 kilo sugar" (multi-item order), "Dinner 350 se 400 plates ho gaya" (guest change for approval), "Naya vegetable supplier add karo" (vendor form).
 
@@ -103,6 +109,31 @@ Built and tested as separate work packages, each in its own commits and reviewab
 Must be preserved throughout: event and vendor IDs, offline use, encrypted backups, historical records, integer-paise accounting, reconciliation and the transaction safeguards.
 
 Product names: v5 CaterDesk (manage your catering business) · v6.0 CaterDesk Voice (speak instead of typing) · v6.5 CaterDesk Smart · v7 CaterDesk Intelligence (your business assistant) · v8 CaterDesk Business Intelligence.
+
+### v6.2.x maintenance backlog (CTO review of PR #127, 29 Nov 2026)
+Pre-existing issues, not regressions of 6.2.1. Close these before v6.5 work starts; each fix small, reviewable and tested on its own. Keep offline use, encrypted backup compatibility, the money safeguards and all 556 language cases.
+
+**Money**
+- Record where a bill came from (calculated from meals and extras, or agreed by hand), or ask the owner; never infer it from a matching amount, so adding an extra cannot change an agreed bill.
+- The same calculation in Edit event, Extras and quotes.
+- Repeated priced meal services (e.g. a second dinner) counted the same way everywhere (today `billParts()` leaves the second service out).
+- An accepted quote's extras kept in step with the event's extras.
+- `checkQuote()` itself refuses an item amount that does not match quantity × rate, and unreasonably large amounts and totals.
+- Removing the last charged extra leaves no unintended revenue.
+- Keep the GST, payment, reconciliation and historical-quote safeguards.
+
+**Function sheets**
+- The text and the pictures say the same things.
+- Long timings, titles, venues and instructions wrap and continue across pages in pictures (today only the first line of some header fields is drawn).
+- Share titles and file names per reader (the Vendors sheet must not carry the event name).
+- Instructions meant for the kitchen and vendors (including diet) kept apart from private notes.
+- Check on a second phone that a received sheet is complete and readable.
+
+**Usability**
+- Bilingual layouts that overflow; new Marathi labels for checks and decisions.
+- Exact money amounts stay readable; incomplete costs and provisional margins shown neutrally.
+
+**Performance and scale (6.5-F unless needed earlier):** page-by-page unpaid bills, reports and backups benchmarked with large data and many bill photos, entry-level Android phones, larger fonts.
 
 ### Smaller items still open (go into 6.5-F unless fixed earlier)
 Simpler payment entry (with v6) · wider Hinglish vocabulary (from phone feedback) · outsourced charge status: agreed, incurred, paid, unpaid (with quick events and voice) · multi-event closing report (6.5) · check supplier-order revisions and partial deliveries, and free-form quantities, against real catering lists before v6 orders · Excel export (after the voice MVP), import later · page-by-page unpaid-bill list (before commercial scale) · Google Drive sync, multi-device and staff use (commercial) · licensing and subscriptions (before launch).

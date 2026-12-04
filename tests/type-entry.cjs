@@ -161,6 +161,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [],
 
   await test('6.0-E attendance: "dinner mein 12 boys aaye" sets the evening shift on the same line; asked for stays 15', async () => {
     await sayIt('Patil dinner mein 12 boys aaye'); await go(); await p.waitForSelector('#lab-modal.active');
+    assert.equal(await p.locator('#lab-rows .lab-line.open [data-k="c-e"]').inputValue(), '12', '6.2.1 compact sheet: the line said opens, ready to check');
     await p.locator('#btn-save-lab').click(); await p.waitForTimeout(800);
     const rows = (await dump()).events.find(e => e.id === 'P').labour.rows;
     assert.deepEqual(rows.map(r => [r.role, r.counts, r.asked]), [['Boys – बॉईज', { e: 12 }, 15]], 'one line, not two');
@@ -175,6 +176,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [],
 
   await test('6.0-E cooking work: a by-order cook line with people and dishes', async () => {
     await sayIt('Patil ke liye Chinese noodles aur Manchurian, 2 log'); await go(); await p.waitForSelector('#lab-modal.active');
+    assert.deepEqual(await p.locator('#lab-rows .lab-line.open .lab-sum-t').allInnerTexts(), ['Chinese Cook'], '6.2.1 compact sheet: of two lines, the one said opens');
     await p.locator('#btn-save-lab').click(); await p.waitForTimeout(800);
     const job = (await dump()).events.find(e => e.id === 'P').labour.rows.find(r => r.job);
     assert.deepEqual([job.role, job.people, job.dishes], ['Chinese Cook – चायनीज आचारी', 2, ['Noodles', 'Manchurian']]);

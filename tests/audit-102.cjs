@@ -118,7 +118,7 @@ const pickTime = async (p, id) => { await p.fill(`#${id}-t`, '7:30'); await p.lo
     await reset(d); await openEvent(); await p.locator('[data-action="lab-edit"]').click(); await p.waitForSelector('#lab-modal.active');
     await p.locator('#btn-save-lab').click(); await p.waitForTimeout(600);
     await openEvent(); await p.locator('[data-action="lab-edit"]').click(); await p.waitForSelector('#lab-modal.active');
-    await p.locator('[data-lab="0"] [data-k="rate"]').fill(''); await p.locator('#btn-save-lab').click(); await p.waitForTimeout(600);
+    await p.locator('[data-lab="0"] > .lab-sum').click(); await p.locator('[data-lab="0"] [data-k="rate"]').fill(''); await p.locator('#btn-save-lab').click(); await p.waitForTimeout(600);   // 6.2.1: open the line first
     assert.match(await p.locator('#toast-msg').innerText(), /Labour ₹2,500 saved\. Boys: rate cleared, earlier amount still counted/);
     const counted = (await dump()).expenses.filter(x => x.cat === 'Labour').reduce((s, x) => s + x.amt, 0);
     await openEvent(); const card = await p.locator('#labour-card').innerText();

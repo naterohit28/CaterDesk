@@ -613,7 +613,9 @@ export async function prepareImport(payload) {
       if (row.orders?.some(o => o && ((o.svc !== undefined && (typeof o.svc !== 'string' || !o.svc || o.svc.length > 40)) || (o.menuVersion !== undefined && (typeof o.menuVersion !== 'string' || o.menuVersion.length > 40))
         || (o.basis !== undefined && (!o.basis || !Number.isSafeInteger(o.basis.guests) || o.basis.guests < 0 || !['meal', 'event'].includes(o.basis.from)))
         || (o.reminded !== undefined && (!Array.isArray(o.reminded) || o.reminded.length > 20 || o.reminded.some(t => typeof t !== 'string' || t.length > 40)))
-        || (o.price !== undefined && !(typeof o.price === 'number' && Number.isFinite(o.price) && o.price > 0 && o.price < 1e9))))) throw new Error('Invalid order');   // price: 4.31.24
+        || (o.price !== undefined && !(typeof o.price === 'number' && Number.isFinite(o.price) && o.price > 0 && o.price < 1e9))
+        || (o.forDate !== undefined && !validDate(o.forDate))))) throw new Error('Invalid order');   // price: 4.31.24; forDate (event date it was made for): 6.2.1
+      if (row.purchases?.some(p => p?.forDate !== undefined && !validDate(p.forDate))) throw new Error('Invalid purchase');
       if (row.orders?.some(o => o?.messages !== undefined && (!Array.isArray(o.messages) || o.messages.some(m => !m || typeof m.text !== 'string' || !['prepared', 'opened', 'sent', 'confirmed'].includes(m.status))))) throw new Error('Invalid order messages');
       // Purchases of bought items (4.28.0)
       if (row.purchases !== undefined && (!Array.isArray(row.purchases) || row.purchases.length > 500 || new Set(row.purchases.map(p => p?.id)).size !== row.purchases.length
@@ -749,7 +751,7 @@ export async function importAllData(payload, mode = 'replace', { migration = fal
     });
   }));
 }
-export const APP_VERSION = '6.2.0';
+export const APP_VERSION = '6.2.1';
 const COUNT_METHOD_IDS = ['tokens', 'tally', 'gate', 'coupons', 'joint', 'other'];
 // v4.18.0 kept menus in their own store (database version 5): copy them into meta once and empty that store
 export async function migrateLegacyMenus() {
