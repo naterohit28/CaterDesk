@@ -474,8 +474,8 @@ export function nextQuoteDraft(ev, { from = null, newOption = false } = {}) {
         guests: s.guests, rate: Number(s.rate) > 0 ? s.rate : '', ...(s.template?.id ? { menu: s.template.id } : {}) })),
       // 6.2.0: and the event's charged extras, each as an item (quantity × rate when charged per piece); included ones are not billed
       ...(Array.isArray(ev.extras) ? ev.extras : []).filter(x => x.charge !== 'included').map(x => x.charge === 'piece'
-        ? { kind: 'item', label: x.name, qty: x.qty, rate: x.rate, ...(x.unit ? { unit: x.unit } : {}), amt: extraAmountP(x) / 100 }
-        : { kind: 'item', label: x.name, amt: x.amt })];
+        ? { kind: 'item', xid: x.id, label: x.name, qty: x.qty, rate: x.rate, ...(x.unit ? { unit: x.unit } : {}), amt: extraAmountP(x) / 100 }
+        : { kind: 'item', xid: x.id, label: x.name, amt: x.amt })];   // 6.3.2: xid = the extra it came from (two extras may share a name)
   return { v: Math.max(0, ...qs.map(x => x.v)) + 1, status: 'draft', ...(option !== 'A' || newOption ? { option } : {}), lines: lines.length ? lines : [{ kind: 'meal', meal: 'dinner', guests: Number(ev.guests) || '', rate: '' }],
     showRates: last ? last.showRates !== false : true, terms: last?.terms || '', ...(last?.gst ? { gst: { ...last.gst } } : {}),
     ...(latestApproved(ev) ? { annex: latestApproved(ev).id } : last?.annex === 'draft' ? { annex: 'draft' } : {}) };

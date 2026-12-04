@@ -72,6 +72,8 @@ html.dark {
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 html {
   height: 100%;
+  scroll-padding-bottom: calc(var(--nav-h) + var(--safe-b) + 72px);   /* 6.3.2: focus and scrollIntoView stop above the Add bar */
+  scroll-padding-top: calc(var(--hdr-h) + var(--safe-t));
   -webkit-text-size-adjust: 100%;
   overscroll-behavior: none; /* no pull-to-refresh / page rubber-band behind the app shell */
 }
@@ -256,7 +258,7 @@ html.dark .btn-danger { background: #DC2626; }
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); color: var(--text-3);
 }
 .search:focus-within { border-color: var(--brand-text); }
-.search input { flex: 1; min-width: 0; height: 44px; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: 16px; }
+.search input { flex: 1; min-width: 0; height: 44px; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: var(--fs-body); }
 .search input::-webkit-search-cancel-button { filter: grayscale(1); }
 .chips-row { display: flex; gap: var(--s2); overflow-x: auto; margin: var(--s3) calc(-1 * var(--s4)) 0; padding: 0 var(--s4); }
 /* Chips that wrap onto more lines never need to scroll (4.28.2: the meal choice showed a small scroll bar) */
@@ -467,7 +469,7 @@ html[data-lang="mr"] .chip .t-mr { margin: 0; opacity: 1; }
 .group-hdr { display: flex; justify-content: space-between; align-items: baseline; padding: var(--s5) var(--s1) var(--s2); }
 .group-hdr:first-child { padding-top: var(--s1); }
 
-.avatar { width: 40px; height: 40px; border-radius: var(--r-full); background: var(--info-soft); color: var(--info); font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.avatar { width: 40px; height: 40px; border-radius: var(--r-full); background: var(--info-soft); color: var(--info); font-size: var(--fs-label); font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 
 /* ── ITEM CARD (event in a list) ── */
 .item { padding: var(--s4); cursor: pointer; transition: transform var(--press) var(--ease-out); }
@@ -565,8 +567,16 @@ html.modal-open, html.modal-open body { overflow: hidden; }
 .field input[type="checkbox"] { width: 22px; height: 22px; min-height: 0; padding: 0; border: 0; background: none; appearance: auto; -webkit-appearance: checkbox; accent-color: var(--brand); }
 /* The chosen name in full, under a dropdown too narrow to show it (added only then) */
 .sel-full { font-size: var(--fs-md); line-height: 1.4; color: var(--text-2); margin-top: 6px; overflow-wrap: anywhere; }
-.field-error { font-size: var(--fs-xs); color: var(--neg); font-weight: 600; margin-top: 6px; }
-.f2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); }
+.field-error { font-size: var(--fs-label); color: var(--neg); font-weight: 600; margin-top: 6px; }
+.f2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 var(--s3); }
+/* 6.3.2 (CTO review): paired fields share one label row and one box row (subgrid), so the boxes line up even when one
+   label takes two lines; .pair is the same for compact sheets (labour) */
+.f2 > .field, .pair > .field { display: grid; grid-row: span 4; grid-template-rows: subgrid; align-content: start; }
+.f2 > .field > label, .pair > .field > label { align-self: end; }
+.f2 > .field > *, .pair > .field > * { min-width: 0; }   /* a date box never spills into its neighbour */
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 var(--s2); }
+.pair > .field { margin: 0 !important; }
+.guide { font-size: var(--fs-label); color: var(--text-2); }   /* guidance that must be read (not a caption) */
 /* A list of names (vendor, event) gets the whole row so the chosen name reads in full */
 .f2 > .f-wide { grid-column: 1 / -1; }
 /* Split bill rows: the event / stock picker takes most of the row, the amount the rest */
@@ -906,7 +916,12 @@ span.mo-dish { cursor: default; text-decoration: none; }
 .mo-dishes { line-height: 2; }
 .mo-dish { padding-block: 4px; }
 /* whole-menu sheet: the who / meal pickers in the app's own field style */
-.md-sels select { flex: 1; min-width: 0; min-height: 40px; padding: 8px 30px 8px 10px; font-size: var(--fs-sm); background-position: right 8px center; }
+/* 6.3.2 (CTO review): each selector in its own field with its full-value helper under it; standard size; they stack
+   when two cannot both show their value */
+.md-sels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); gap: var(--s2); }
+.md-sels > .md-sel { margin: 0; min-width: 0; }
+.md-sel select { width: 100%; min-width: 0; }
+.md-part { grid-column: 1 / -1; }
 .mo-fold > summary::marker { content: ''; }
 .mo-dishes { line-height: 1.7; }
 .mo-dish { padding-block: 2px; }

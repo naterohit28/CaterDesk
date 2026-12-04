@@ -1,6 +1,6 @@
 # CaterDesk product roadmap
 
-**Status (4 Dec 2026):** live version **6.2.1** (PR #127). **6.2.2** (money fixes, PR #128) and **6.3.0** (design system, PR #129) approved by the owner to merge in that order once each passes its full tests. **Before any new feature work, the v6.2.x maintenance backlog below is closed** (CTO review of PR #127, 29 Nov 2026): small, separately tested fixes for money, privacy and function-sheet exports. **v6.5 starts only when the owner directs it.** A full UI/UX stress test on the phone is planned for the week of 6 Dec 2026. Each release adds one plain-language line to the in-app "What's new" (`WHATS_NEW` in app.js). Engineering rules: [AGENTS.md](../AGENTS.md).
+**Status (4 Dec 2026):** live version **6.3.1** (PR #130; 6.2.2 money fixes in #128 and the 6.3.0 design system in #129 went live before it). **6.3.2** (corrections from the CTO reviews of #129 and of 6.3.1) is in review and merges only with the owner's approval. **Before any new feature work, the maintenance package below is closed** (CTO reviews of PR #127, 29 Nov 2026, and of 6.3.1/6.3.2, 4 Dec 2026): small, separately tested fixes for function-sheet exports, recipient privacy, diet notes and the bilingual unpaid-bill layout. **v6.5 starts only when the owner directs it.** A full UI/UX stress test on the phone is planned for the week of 6 Dec 2026. Each release adds one plain-language line to the in-app "What's new" (`WHATS_NEW` in app.js). Engineering rules: [AGENTS.md](../AGENTS.md).
 
 ## Objective
 Make CaterDesk a compact, reliable catering operations and money app that cuts paperwork, admin time, repeated entry and forgotten transactions for independent Indian caterers (operators aged 40–70, coming from paper, Excel and WhatsApp).
@@ -66,9 +66,11 @@ The owner's spreadsheet was checked read-only, outside this repository, in Nov 2
 | **6.2.0** | **Client extras and a function sheet for each reader** (owner, 29 Nov 2026; CTO go) | **Shipped 29 Nov 2026 (live).** Extras charged besides the meals (per piece, fixed, or included in the package) on the bill, quotes and function sheet; function sheet as Everything / Kitchen / Vendors, all meals or one, text or pictures made on the phone. Builds on the quote and money engine (whole paise); no parallel calculation |
 | 6.2.1 | Labour and order maintenance (owner's findings, CTO review) | PR #127: orders and purchases remember the date they were made for (`forDate`: the meal service's own date, else the event's), so early deliveries are not flagged and moves are; compact labour sheet for big events; voice-added labour lines open for a check |
 | 6.2.2 | Money fixes from the CTO review | Bill origin remembered (calculated / agreed / quote); repeated meals charged on top everywhere; quotes keep repeated meals and extras in step; `checkQuote()` limits; last extra removed leaves no amount |
-| 6.3.0 | Design system (owner, 3 Dec 2026) | One type scale, spacing, control sizes and components for every screen (`docs/DESIGN_SYSTEM.md`), checked by `tests/design-system.cjs`. Screen only, no data change |
-| **6.2.x** | **Maintenance backlog (before v6.5)** | Money, privacy and export fixes listed below, each small and separately tested |
-| **6.5.0** | **CaterDesk Smart: an app that understands how you work** (approved direction) | One public release built from eight work packages (below), including **Smart Quote & Cost Intelligence (6.5-H)**. The first commercial pilot milestone |
+| 6.3.0 | Design system (owner, 3 Dec 2026) | **Shipped (PR #129).** One type scale, spacing, control sizes and components for every screen (`docs/DESIGN_SYSTEM.md`), checked by `tests/design-system.cjs`. Screen only, no data change |
+| 6.3.1 | Partly outsourced events (owner, 4 Dec 2026) | **Shipped (PR #130, live).** An outside caterer can make part of an event's food while our counters run beside it (plan below) |
+| 6.3.2 | Corrections from the CTO reviews of #129 and 6.3.1 | **In review, not merged.** Quote lines remember which extra they came from (`xid`), so same-named extras keep their own team details; an unclear older quote asks the owner instead of guessing; events with no costs show "margin not known" on the event page, Home, Reports and the closing report (figures unchanged); menu-review selectors, paired fields, guidance and error text sizes; the Add bar never covers a focused control; wider design checks (390, 430, 1280 px, Marathi-only, Hinglish, dark theme) |
+| **6.3.x** | **Maintenance package (before v6.5)** | Function-sheet export completeness, recipient privacy, diet notes and the bilingual unpaid-bill layout (listed below), each small and separately tested |
+| **6.5.0** | **CaterDesk Smart: an app that understands how you work** (approved direction) | One public release built from eight work packages (below). **Smart Quote & Cost Intelligence (6.5-H)** is a proposed package, subject to the owner's approval; not part of 6.3.x. The first commercial pilot milestone |
 | 7.0 (proposed) | CaterDesk Intelligence: one assistant | Questions answered from the caterer's own confirmed records and the existing calculations ("Aaj kya kaam baaki hai?", lowest-margin events, supplier price rises, quotation from similar past events) |
 | 7.5 (proposed) | Reading bills and documents | Optional, with the owner's approval for any outside service |
 | 8.0 (proposed) | Business intelligence and analytics | |
@@ -108,7 +110,7 @@ Built and tested as separate work packages, each in its own commits and reviewab
 | **6.5-E** Simple and Pro mode | Simple: everyday work (quick entry and voice, expenses, orders, labour, deliveries, receipts, pending work). Pro: everything (quotes, ledgers, contribution, reconciliation, closing reports, recommendations). Same database, rules and money engine; switching changes no record. An interface preference, not a permission |
 | **6.5-F** Connectivity preferences | What works offline and what needs the internet, and the owner's choices about it (named in the CTO review of 4 Dec 2026). **Scope to be written in from the owner's earlier decisions before work starts** |
 | **6.5-G** Performance and commercial readiness | (was 6.5-F) The backlog below, performance work backed by benchmarks, accessibility and Android usability, onboarding, and a controlled pilot with real catering operators (not only synthetic examples) |
-| **6.5-H** Smart Quote & Cost Intelligence | Estimate what an event will cost us before quoting, then recommend a price for a target margin; learn from every reconciled event. Details below. Developed and tested on its own; starts only after the v6.2.x backlog is closed and the owner directs v6.5 |
+| **6.5-H** Smart Quote & Cost Intelligence (**proposed, subject to owner approval**) | Estimate what an event will cost us before quoting, then recommend a price for a target margin; learn from every reconciled event. Details below. Developed and tested on its own; starts only after the maintenance package is closed and the owner approves it and directs v6.5. Nothing of it is in 6.3.2 |
 
 Must be preserved throughout: event and vendor IDs, offline use, encrypted backups, historical records, integer-paise accounting, reconciliation and the transaction safeguards.
 
@@ -164,7 +166,13 @@ Pre-existing issues, not regressions of 6.2.1. Close these before v6.5 work star
 - After the event date, the menu no longer says "N to order": it says "Event over · N orders not recorded"; the menu-approval reminder is hidden.
 - Fully outsourced events stay as they are.
 
-**Function sheets**
+**Maintenance package still open (recorded 4 Dec 2026, CTO review of 6.3.1/6.3.2; not in 6.3.2)**
+- **Function-sheet export completeness:** text and pictures carry the same content; long fields wrap and continue across pages.
+- **Recipient privacy:** each reader's copy carries only what that reader needs (the Vendors copy without the event name, client details or rates); share titles and file names per reader.
+- **Diet notes:** diet instructions reach the kitchen and vendors; private notes never do.
+- **Bilingual unpaid-bill layout:** the unpaid-bill list readable in both languages at phone widths and larger text, amounts never cut.
+
+**Function sheets** (details)
 - The text and the pictures say the same things.
 - Long timings, titles, venues and instructions wrap and continue across pages in pictures (today only the first line of some header fields is drawn).
 - Share titles and file names per reader (the Vendors sheet must not carry the event name).
@@ -173,7 +181,7 @@ Pre-existing issues, not regressions of 6.2.1. Close these before v6.5 work star
 
 **Usability**
 - Bilingual layouts that overflow; new Marathi labels for checks and decisions.
-- Exact money amounts stay readable; incomplete costs and provisional margins shown neutrally.
+- Exact money amounts stay readable; incomplete costs and provisional margins shown neutrally (done in 6.3.2 for events with no costs: event page, Home, Reports, closing report).
 
 **Performance and scale (6.5-G unless needed earlier):** page-by-page unpaid bills, reports and backups benchmarked with large data and many bill photos, entry-level Android phones, larger fonts.
 

@@ -107,7 +107,8 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
     assert.equal(await p.locator('#quote-lines [data-ql]').nth(1).locator('[data-k="qty"]').inputValue(), '300');
     await p.locator('[data-action="quote-save"]').click(); await p.waitForTimeout(500);
     const qt = (await ev('E')).quotes.at(-1);
-    assert.deepEqual(qt.lines.find(l => l.label === 'Thamboolam'), { kind: 'item', label: 'Thamboolam', qty: 300, rate: 40.5, unit: 'bags', amt: 12150 });
+    const thl = qt.lines.find(l => l.label === 'Thamboolam'), thx = (await ev('E')).extras.find(x => x.name === 'Thamboolam');
+    assert.deepEqual(thl, { kind: 'item', xid: thx.id, label: 'Thamboolam', qty: 300, rate: 40.5, unit: 'bags', amt: 12150 }, 'the line names the extra it came from (6.3.2)');
     const text = await p.evaluate(() => document.querySelector('#quote-total').innerText);
     assert.match(text, /₹1,37,150/);
     // GST shortcut: meals + extras fills the taxable amount for the owner to check
@@ -119,7 +120,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
     await p.locator('#quote-lines [data-ql]').nth(2).locator('[data-k="qty"]').fill('2');
     await p.locator('#quote-lines [data-ql]').nth(2).locator('[data-k="rate"]').fill('12500');
     await p.locator('[data-action="quote-save"]').click(); await p.waitForTimeout(500);
-    assert.deepEqual((await ev('E')).quotes.at(-1).lines.find(l => l.label === 'Nadaswaram'), { kind: 'item', label: 'Nadaswaram', qty: 2, rate: 12500, amt: 25000 });
+    assert.deepEqual((await ev('E')).quotes.at(-1).lines.find(l => l.label === 'Nadaswaram'), { kind: 'item', xid: (await ev('E')).extras.find(x => x.name === 'Nadaswaram').id, label: 'Nadaswaram', qty: 2, rate: 12500, amt: 25000 });
     await p.locator('[data-action="quote-share"]').click(); await p.waitForSelector('#ask-modal.active');
     const shared = await p.locator('#ask-msg').innerText();
     assert.match(shared, /Thamboolam: 300 bags × ₹40\.50 = ₹12,150/); assert.match(shared, /Nadaswaram: 2 × ₹12,500 = ₹25,000/);

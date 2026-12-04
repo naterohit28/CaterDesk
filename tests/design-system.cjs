@@ -49,7 +49,7 @@ const CHECK = () => {
   }
   const role = (sel, size, weight) => root.querySelectorAll(sel).forEach(el => { if (!vis(el)) return; const s = getComputedStyle(el);
     if (Math.abs(px(el) - size) > .1 || (weight && s.fontWeight !== String(weight))) out.push(`${sel} ${px(el)}px/${s.fontWeight} (want ${size}${weight ? '/' + weight : ''})`); });
-  role('.sec-title', 16, 600); role('.title-sm', 14); role('.meta', 13); role('.field > label', 14, 600); role('.s-title', 18, 700); role('.detail-name', 20, 700);
+  role('.sec-title', 16, 600); role('.title-sm', 14); role('.meta:not(.guide)', 13); role('.field > label', 14, 600); role('.s-title', 18, 700); role('.detail-name', 20, 700);
   // the second language is never smaller than the first
   root.querySelectorAll('.t-mr').forEach(m => { const en = m.previousElementSibling; if (vis(m) && en?.matches('.t-en') && px(m) + .1 < px(en)) out.push(`Marathi smaller: ${px(m)} < ${px(en)} in ${name(m.parentElement)}`); });
   // control sizes
@@ -69,7 +69,21 @@ const CHECK = () => {
   if (vw > window.__W + 1) out.push(`layout width ${vw}, screen ${window.__W}: something is wider than the screen`);
   if (document.documentElement.scrollWidth > vw) out.push(`page ${document.documentElement.scrollWidth}/${vw}`);
   if (sheet && sheet.scrollWidth > sheet.clientWidth) out.push(`sheet ${sheet.scrollWidth}/${sheet.clientWidth}`);
-  root.querySelectorAll('.metric .amt-md, .metric .amt-sm, .amt-xl, .amt-lg').forEach(el => { if (vis(el) && el.scrollWidth > el.clientWidth + 1) out.push(`money cut: ${el.textContent}`); });
+  root.querySelectorAll('.metric .amt-md, .metric .amt-sm, .amt-xl, .amt-lg, .row .amt-sm, .row-end .amt-sm, .lab-sum .amt-sm').forEach(el => { if (vis(el) && el.scrollWidth > el.clientWidth + 1) out.push(`money cut: ${el.textContent}`); });
+  // 6.3.2: guidance and error text roles
+  role('.guide', 14); role('.field-error', 14, 600);
+  // 6.3.2: paired fields put their boxes on one line (within 1px)
+  root.querySelectorAll('.f2, .pair').forEach(g => { if (!vis(g)) return; const rows = new Map();
+    for (const f of g.children) { if (!f.matches('.field')) continue; const c = f.querySelector('input:not([type=checkbox]), select, textarea'); if (!c || !vis(c)) continue;
+      const k = Math.round(f.getBoundingClientRect().top); if (!rows.has(k)) rows.set(k, []); rows.get(k).push(c.getBoundingClientRect().top); }
+    for (const r of rows.values()) if (r.length > 1 && Math.max(...r) - Math.min(...r) > 1) out.push(`paired boxes ${Math.round(Math.max(...r) - Math.min(...r))}px apart in ${name(g)}`); });
+  // 6.3.2: no two tap targets overlap (one partly covering the other)
+  const taps = [...root.querySelectorAll('button, a[href], [role="button"], input:not([type=hidden]), select, textarea')].filter(e => vis(e) && !e.closest('.bot-nav, .hdr, [hidden], .s-foot') && !(e.closest('details:not([open])') && !e.closest('summary')));   // the sticky sheet footer floats over the form by design
+  const rects = taps.map(e => e.getBoundingClientRect());
+  for (let i = 0; i < taps.length; i++) for (let j = i + 1; j < taps.length; j++) {
+    if (taps[i].contains(taps[j]) || taps[j].contains(taps[i])) continue;
+    const a = rects[i], b = rects[j], ox = Math.min(a.right, b.right) - Math.max(a.left, b.left), oy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+    if (ox > 2 && oy > 2) out.push(`tap targets overlap: ${name(taps[i])} / ${name(taps[j])}`); }
   return out;
 };
 
@@ -89,7 +103,8 @@ const CHECK = () => {
   const close = async p => { await p.locator('.modal-ov.active [data-action="close-modal"]').first().click(); await p.waitForTimeout(350);
     if (await p.locator('#ask-modal.active').count()) { await p.locator('#ask-actions button').last().click(); await p.waitForTimeout(300); } };
 
-  for (const width of [320, 360, 412]) for (const lang of ['en', 'both']) {
+  // 6.3.2: phone widths 320–430 and a desktop, each language mode at least once (English, both, Marathi only, Hinglish)
+  for (const [width, lang] of [[320, 'both'], [360, 'en'], [360, 'both'], [390, 'mr'], [412, 'en'], [430, 'hi'], [1280, 'both']]) {
     await test(`${width} px, ${lang}: every screen and sheet follows the type scale, control sizes and widths`, async () => {
       const { p, ctx, errors } = await page(width, lang), found = [];
       const look = async where => { for (const f of await p.evaluate(CHECK)) found.push(`${where}: ${f}`); };
@@ -124,11 +139,15 @@ const CHECK = () => {
     }
   });
 
-  await test('dark theme, both languages: the same rules hold', async () => {
-    const { p, ctx } = await page(360, 'both', 'dark');
+  await test('dark theme, both languages: the same rules hold on Home, the event, its labour sheet and Expenses', async () => {
+    const { p, ctx } = await page(360, 'both', 'dark'), found = [];
+    const look = async where => { for (const f of await p.evaluate(CHECK)) found.push(`${where}: ${f}`); };
+    await look('home');
     await p.locator('#n-events:visible').click(); await p.waitForTimeout(300);
-    await p.locator('#ev-list [data-action="evdetail"]').first().click(); await p.waitForTimeout(400);
-    assert.deepEqual(await p.evaluate(CHECK), []);
+    await p.locator('#ev-list [data-action="evdetail"]').first().click(); await p.waitForTimeout(400); await look('event');
+    await p.locator('[data-action="lab-edit"]').first().click(); await p.waitForSelector('#lab-modal.active'); await p.waitForTimeout(300); await look('labour'); await close(p);
+    await p.locator('#n-expenses:visible').click(); await p.waitForTimeout(300); await look('expenses');
+    assert.deepEqual(found, []);
     await ctx.close();
   });
 

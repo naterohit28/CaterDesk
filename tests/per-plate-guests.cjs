@@ -37,7 +37,7 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
     const ev = (await p.evaluate(async () => (await import('./db.js')).exportAllData())).events.find(e => e.name === 'Sample Plate Event');
     assert.equal(ev.mealPlan.dinner.guests, 300); assert.equal(ev.billing, 225000);
     assert.match(await metric('Bill/plate'), /Bill\/plate · 300\s*₹750/);
-    assert.match(await metric('Contribution /'), /₹750/);
+    assert.match(await metric('Contribution /'), /—/, '6.3.2: no costs recorded yet, so contribution per plate is not known (not the whole bill)');
   });
 
   await test('the rule: meals\' own guests win (largest meal); otherwise the event\'s number, as before', async () => {
