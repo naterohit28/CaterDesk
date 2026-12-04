@@ -56,7 +56,7 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [{ id: 'vp1', venI
     assert.equal(await p.locator('#lo-q-g1').inputValue(), '8', 'asked 8, 6 came: 8');
     const t = await text();
     assert.match(t, /^Namaste! Labour order:\nDate: .*\nVenue: Sample Hall, Sample Area\n/);
-    assert.match(t, /• Boys – 15\n• PRO – \?\n• Ghati – 8\nTotal: 23 workers/);
+    assert.match(t, /• Boys – 15\n• PRO – \?\n• Ghati – 8\nTotal: 23 people/);
     assert.match(t, /Cooking work:\n• Chinese Cook – 3 people · Dinner · Hakka Noodles, Veg Manchurian · 300 guests/);
     assert.doesNotMatch(t, /Sample Second Boys|– 10|Travel|fare/i, 'only this contractor\'s workers, no fare line');
   });
@@ -64,7 +64,7 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [{ id: 'vp1', venI
   await test('a missing number blocks Copy and WhatsApp and points at the box', async () => {
     await p.locator('#lo-wa').click(); await p.waitForTimeout(200);
     assert.equal((await sent()).length, 0, 'nothing opened');
-    assert.match(await p.locator('#lo-err').innerText(), /how many people/);
+    assert.match(await p.locator('#lo-q-p1-error').innerText(), /How many people/); assert.match(await p.locator('#lo-err').innerText(), /Fix the marked boxes/);
     assert.equal(await p.evaluate(() => document.activeElement.id), 'lo-q-p1');
     await p.locator('[data-action="lo-copy"]').click(); await p.waitForTimeout(200);
     assert.equal((await p.evaluate(() => window.__copied)).length, 0);
@@ -74,7 +74,7 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [{ id: 'vp1', venI
     await p.fill('#lo-q-p1', '2'); await p.selectOption('#lo-s-b1', 'e'); await p.fill('#lo-t-b1', '15:00'); await p.selectOption('#lo-s-g1', 'm');
     await p.fill('#lo-note', 'Uniform please'); await p.waitForTimeout(150);
     let t = await text();
-    assert.match(t, /• Boys – 15 \(Evening, report 3:00 PM\)\n• PRO – 2\n• Ghati – 8 \(Morning\)\nTotal: 25 workers/);
+    assert.match(t, /• Boys – 15 \(Evening, report 3:00 PM\)\n• PRO – 2\n• Ghati – 8 \(Morning\)\nTotal: 25 people/);
     assert.match(t, /Instructions: Uniform please/);
     assert.doesNotMatch(t, /₹/, 'no rates by default');
     await p.locator('#lo-rates').check(); await p.waitForTimeout(150); t = await text();
@@ -100,7 +100,7 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [{ id: 'vp1', venI
   await test('the same worker type with another contractor is its own order', async () => {
     await p.locator('#lo-who').selectOption('kb'); await p.waitForTimeout(200);
     const t = await text();
-    assert.match(t, /• Boys – 10\nTotal: 10 workers/); assert.doesNotMatch(t, /PRO|Ghati|Chinese|– 15/);
+    assert.match(t, /• Boys – 10\n\nPlease confirm/); assert.doesNotMatch(t, /PRO|Ghati|Chinese|– 15/);
   });
 
   await test('no phone number: WhatsApp is off and says so; Copy still works', async () => {
@@ -125,9 +125,100 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [{ id: 'vp1', venI
   await test('an order saved before with the vendor\'s name is the same order, not a revision', async () => {
     const r = await p.evaluate(async () => { const u = await import('./utils.js');
       return u.addOrderMessage([{ v: 1, at: 'a', text: 'Namaste Sample Stall! New order:\nItems: X', status: 'confirmed' }], 'Namaste! New order:\nItems: X', false, 'b'); });
-    assert.equal(r.changed, false); assert.equal(r.messages.length, 1); assert.equal(r.messages[0].status, 'confirmed'); assert.equal(r.messages[0].text, 'Namaste! New order:\nItems: X');
+    assert.equal(r.changed, false); assert.equal(r.messages.length, 1); assert.equal(r.messages[0].status, 'confirmed');
+    assert.deepEqual(r.messages[0], { v: 1, at: 'a', text: 'Namaste Sample Stall! New order:\nItems: X', status: 'confirmed' }, 'history kept exactly as it was');
+    assert.equal(await p.evaluate(async () => (await import('./utils.js')).nameFreeGreeting('Namaste Sample Stall! New order:\nItems: X')), 'Namaste! New order:\nItems: X', 'WhatsApp gets it without the name');
     const r2 = await p.evaluate(async () => (await import('./utils.js')).addOrderMessage([{ v: 1, at: 'a', text: 'Namaste Sample Stall! New order:\nItems: X', status: 'confirmed' }], 'Namaste! New order:\nItems: Y', false, 'b'));
     assert.equal(r2.changed, true, 'a real change is still a revision'); assert.equal(r2.messages.length, 2);
+  });
+
+  // Review of #133 (CD-640-01 to 05)
+  const setData = mut => p.evaluate(async m => { const db = await import('./db.js'); const d = await db.exportAllData(); delete d.manifest; new Function('d', m)(d); d.events.forEach(e => delete e._rev); await db.importAllData(d, 'replace'); }, mut);
+  const close = async () => { await p.keyboard.press('Escape'); await p.waitForTimeout(400); };
+
+  await test('each contractor has their own draft: instructions, rates, ingredients and date do not carry over', async () => {
+    await openEvent(); await order('ka');
+    await p.fill('#lo-note', 'PRIVATE FOR KAKA'); await p.locator('#lo-rates').check(); await p.locator('#lo-ingr').check(); await p.fill('#lo-date', day(7)); await p.waitForTimeout(150);
+    await p.locator('#lo-who').selectOption('kb'); await p.waitForTimeout(200);
+    assert.equal(await p.locator('#lo-note').inputValue(), ''); assert.equal(await p.locator('#lo-rates').isChecked(), false);
+    assert.equal(await p.locator('#lo-ingr').isChecked(), false); assert.equal(await p.locator('#lo-date').inputValue(), day(8));
+    assert.doesNotMatch(await text(), /PRIVATE|₹|Ingredients/);
+    await p.locator('#lo-who').selectOption('ka'); await p.waitForTimeout(200);
+    assert.equal(await p.locator('#lo-note').inputValue(), 'PRIVATE FOR KAKA', 'the first contractor\'s draft is still there while the sheet is open');
+    await close();
+  });
+
+  await test('closing drops the drafts (Escape or ×); reopening starts from the saved sheet', async () => {
+    await order('ka'); assert.equal(await p.locator('#lo-note').inputValue(), '', 'closed with Escape: fresh');
+    await p.fill('#lo-q-b1', '99'); await p.fill('#lo-note', 'old');
+    await p.locator('#lo-modal [data-action="close-modal"]').click(); await p.waitForTimeout(400);
+    await order('ka'); assert.equal(await p.locator('#lo-q-b1').inputValue(), '15'); assert.equal(await p.locator('#lo-note').inputValue(), '');
+    await close();
+    await setData("d.events[0].labour.rows.find(r => r.id === 'b1').asked = 20");
+    await openEvent(); await order('ka');
+    assert.equal(await p.locator('#lo-q-b1').inputValue(), '20', 'the edited Asked for');
+    await close();
+  });
+
+  await test('a moved event date and a reassigned line show up on reopening', async () => {
+    await setData(`d.events[0].date = '${day(9)}'; d.events[0].labour.rows.find(r => r.id === 'g1').venId = 'kb'`);
+    await openEvent(); await order('ka');
+    assert.equal(await p.locator('#lo-date').inputValue(), day(9));
+    assert.equal(await p.locator('#lo-q-g1').count(), 0); assert.doesNotMatch(await text(), /Ghati/);
+    await p.locator('#lo-who').selectOption('kb'); await p.waitForTimeout(200);
+    assert.match(await text(), /• Ghati – 8\n• Boys – 10\nTotal: 18 people\n/, 'two worker types, one line each: added up');
+    await close();
+  });
+
+  await test('Total is left out when one worker type is on two lines (could be the same people on two shifts)', async () => {
+    await setData("d.events[0].labour.rows.find(r => r.id === 'n1').venId = 'kb'");
+    await openEvent(); await order('kb');
+    assert.match(await text(), /• Ghati – 8\n• Boys – 10\n• Boys – 4\n\nPlease confirm/); assert.doesNotMatch(await text(), /Total/);
+    await close();
+    await setData("d.events[0].labour.rows.find(r => r.id === 'n1').venId = 'kn'");
+  });
+
+  await test('people must be a whole number from 1 to 10,000, exactly as typed (never rounded)', async () => {
+    await openEvent(); await order('kn');
+    for (const bad of ['2.5', '10001', '0', '-3']) {
+      await p.fill('#lo-q-n1', bad); await p.locator('[data-action="lo-copy"]').click(); await p.waitForTimeout(150);
+      assert.equal((await p.evaluate(() => window.__copied)).length, 0, bad + ' copies nothing');
+      assert.match(await p.locator('#lo-q-n1-error').innerText(), /whole number from 1 to 10,000/, bad);
+      assert.equal(await p.locator('#lo-q-n1').inputValue(), bad, 'kept as typed');
+    }
+    await p.fill('#lo-q-n1', '10000'); await p.locator('[data-action="lo-copy"]').click(); await p.waitForTimeout(200);
+    assert.match((await p.evaluate(() => window.__copied)).at(-1), /• Boys – 10000/);
+    await close();
+  });
+
+  await test('a cleared date is refused, not replaced by the event date', async () => {
+    await openEvent(); await order('kb');
+    await p.fill('#lo-date', ''); await p.waitForTimeout(150);
+    assert.match(await text(), /Date: \?/);
+    await p.locator('[data-action="lo-copy"]').click(); await p.waitForTimeout(150);
+    assert.equal((await p.evaluate(() => window.__copied)).length, 0);
+    assert.match(await p.locator('#lo-date-error').innerText(), /Choose the date/);
+    await close();
+  });
+
+  await test('with rates on, a cook shows the agreed charge, never the final one', async () => {
+    await setData("const c = d.events[0].labour.rows.find(r => r.id === 'c1'); c.final = 9000; c.rate = 7500");
+    await openEvent(); await order('ka'); await p.locator('#lo-rates').check(); await p.waitForTimeout(150);
+    assert.match(await text(), /agreed ₹7,500/); assert.doesNotMatch(await text(), /9,000/);
+    await setData("const c = d.events[0].labour.rows.find(r => r.id === 'c1'); delete c.people; c.rate = 0");
+    await openEvent(); await order('ka');
+    assert.match(await text(), /• Chinese Cook – team size: please tell us how many/);
+    assert.equal(await p.locator('#lo-rates-f').isHidden(), false, 'shift rates still there');
+    await close();
+  });
+
+  await test('none of this changed a saved record', async () => {
+    const base = await dump();
+    await openEvent(); await order('ka'); await p.fill('#lo-q-p1', '2'); await p.locator('#lo-wa').click(); await p.waitForTimeout(200);
+    await p.locator('#lo-who').selectOption('kb'); await p.locator('[data-action="lo-copy"]').click(); await p.waitForTimeout(200); await close();
+    const after = await dump();
+    assert.deepEqual(after.expenses, base.expenses); assert.deepEqual(after.vPays, base.vPays); assert.deepEqual(after.cPays, base.cPays);
+    assert.deepEqual(after.events.map(({ _rev, ...e }) => e), base.events.map(({ _rev, ...e }) => e));
   });
 
   await test('no page errors', async () => { assert.deepEqual(errors, []); });

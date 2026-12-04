@@ -245,12 +245,14 @@ export function mealPlanTotal(plan) {
    confirmed you sent it), confirmed (the vendor confirmed it). Opening the same text again adds no version. A message
    is never deleted or rewritten; marking sent/confirmed applies to the latest version only. */
 // 6.4.0: messages no longer carry the vendor's name after Namaste. A message saved before with the name is the same
-// order: it is not a revision (its text becomes the new one, its version and status stay).
-const sameOrderText = (a, b) => String(a).replace(/^Namaste[^!\n]*!/, 'Namaste!') === String(b).replace(/^Namaste[^!\n]*!/, 'Namaste!');
+// order: no new version, and its history (text, version, time, status) is kept as it was. WhatsApp gets the name-free
+// greeting (openWa). Any other change to the text is still a new version.
+export const nameFreeGreeting = t => String(t ?? '').replace(/^Namaste[^!\n]*!/, 'Namaste!');
+const sameOrderText = (a, b) => nameFreeGreeting(a) === nameFreeGreeting(b);
 export function addOrderMessage(messages, text, opened, at) {
   const list = Array.isArray(messages) ? messages.map(m => ({ ...m })) : [];
   const last = list.at(-1);
-  if (last && sameOrderText(last.text, text)) { last.text = text; if (opened) last.openedAt = at; return { messages: list, changed: false }; }
+  if (last && sameOrderText(last.text, text)) { if (opened) last.openedAt = at; return { messages: list, changed: false }; }
   list.push({ v: list.length + 1, at, text, status: opened ? 'opened' : 'prepared', ...(opened ? { openedAt: at } : {}) });
   return { messages: list, changed: !!last };
 }

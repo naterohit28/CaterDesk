@@ -16,7 +16,7 @@ import {
   validate, EVENT_RULES, EXPENSE_RULES, PAYMENT_RULES, VENDOR_RULES, VPAY_RULES,
   calcEventReceived, calcEventPL, toPaise, EXTRA_CHARGES, extraAmountP, extrasTotalP, billParts, repeatServices, repeatTotalP, BILL_FROM, checkExtra, usualExtras, billSet, billingSplit, calcVendorBalance, normGstin, gstinValid, isOnCredit, isPerson, unpaidCredit, unpaidBills, billKeyOf, daysUntil, addDays,
   sliceByPeriod, eventsMissingCosts, costByCategory, costVsUsual, priceCreep, sumRupees,
-  RECON_CHECKS, ACTIVE_ORDER, COUNT_MEALS, COUNT_METHODS, countPolicyAgreed, countKey, contractedFor, guestCountStatus, addOrderMessage, markOrderMessage, labourCovers, billOrderIds, deliveredWithoutBill, labourDuplicates, splitParts, checkSplit, equalSplit, pastSuggestions, eventGuests, gstPaise, clientDue, clientDueP, quoteOption, quoteOptions, QUOTE_STATUS, quoteTotal, checkQuote, nextQuoteDraft, quoteSuperseded, settlementStatus, SETTLE_KINDS, booksCheck, STOCK, duplicateBill, repeatBill, repeatBills, billCandidates, findHeads, closureReport, pendingWork, paymentSchedule, keepPaidMilestones, PAY_WHEN, counterGuests, counterSuggestion, lastCounterPlan, priceForMargin, priceForMarkup, marginPct, mealPlanTotal, MEAL_ORDER, menuChangeImpact, eventStage, reconStatus, reconciledIds, reconBlockers, reconcileFields, reopenFields, parseMenu, menuText, dishCounter, dishSource, learnedDishes, kitchenDishes, dishesTaken, JOB_STAGES, jobStage, jobGuests, jobScope, usualLabourRate, syncServices, isUnassigned, eventServices, applyServices, dishProblem, DISH_CATS, FOOD_TYPES, DIET_TAGS, menuSinceApproved, menuDiff, approvedMenus, approvedVersion, menuSnapshot,
+  RECON_CHECKS, ACTIVE_ORDER, COUNT_MEALS, COUNT_METHODS, countPolicyAgreed, countKey, contractedFor, guestCountStatus, addOrderMessage, nameFreeGreeting, markOrderMessage, labourCovers, billOrderIds, deliveredWithoutBill, labourDuplicates, splitParts, checkSplit, equalSplit, pastSuggestions, eventGuests, gstPaise, clientDue, clientDueP, quoteOption, quoteOptions, QUOTE_STATUS, quoteTotal, checkQuote, nextQuoteDraft, quoteSuperseded, settlementStatus, SETTLE_KINDS, booksCheck, STOCK, duplicateBill, repeatBill, repeatBills, billCandidates, findHeads, closureReport, pendingWork, paymentSchedule, keepPaidMilestones, PAY_WHEN, counterGuests, counterSuggestion, lastCounterPlan, priceForMargin, priceForMarkup, marginPct, mealPlanTotal, MEAL_ORDER, menuChangeImpact, eventStage, reconStatus, reconciledIds, reconBlockers, reconcileFields, reopenFields, parseMenu, menuText, dishCounter, dishSource, learnedDishes, kitchenDishes, dishesTaken, JOB_STAGES, jobStage, jobGuests, jobScope, usualLabourRate, syncServices, isUnassigned, eventServices, applyServices, dishProblem, DISH_CATS, FOOD_TYPES, DIET_TAGS, menuSinceApproved, menuDiff, approvedMenus, approvedVersion, menuSnapshot,
   generateInsights, isOverdue, hashPin, verifyPin, isLegacyPinHash
 } from './utils.js';
 
@@ -1593,21 +1593,44 @@ function labVenBox(r, i) {
    Nothing here saves anything or touches expenses; WhatsApp opening is not proof the message was sent. */
 const loRows = (ev, venId) => (ev.labour?.rows || []).map(labRow).filter(r => r.venId === venId && !isExtra(r));
 const loVens = ev => [...new Set((ev.labour?.rows || []).filter(r => r.venId && !isExtra(r) && D.vendors.some(v => v.id === r.venId)).map(r => r.venId))];
-let loDraft = null;   // { evId, venId, date, note, rates, ingr, rows: { [lineId]: { qty, shift, time } } }
-const loQty = r => Math.round(Number(loDraft?.rows[r.id]?.qty) || 0);
+/* Temporary order drafts (review of #133): one per contractor, so one contractor's instructions, rates, ingredients or
+   date never carry over to another; each starts with rates off. All drafts are dropped when the sheet closes (any way:
+   ×, Back, Escape) and rebuilt from the saved labour sheet when it opens again. */
+let loState = null;   // { evId, venId, drafts: { [venId]: { date, note, rates, ingr, rows: { [lineId]: { qty, shift, time } } } } }
+let loDraft = null;   // the shown contractor's draft
+function loNewDraft(ev, venId) {
+  const rows = {};
+  for (const r of loRows(ev, venId)) if (!isJob(r)) rows[r.id] = { qty: Number(r.asked) > 0 ? String(r.asked) : '', shift: '', time: '' };
+  return { date: ev.date, note: '', rates: false, ingr: false, rows };
+}
+function loShow(ev, venId) {
+  loState.venId = venId;
+  loDraft = loState.drafts[venId] ||= loNewDraft(ev, venId);
+  q('lo-date').value = loDraft.date || ''; q('lo-note').value = loDraft.note; q('lo-rates').checked = loDraft.rates; q('lo-ingr').checked = loDraft.ingr;
+  clearFieldErrors(); renderLabourOrder(true);
+}
+// The typed values, checked exactly as typed (nothing rounded): a whole number of people 1–10,000, a real date,
+// a listed shift and a 24-hour time when given
+const LO_MAX = 10000;
+const loQtyOk = v => /^\d+$/.test(String(v ?? '').trim()) && Number(v) >= 1 && Number(v) <= LO_MAX;
+const loDateOk = v => /^\d{4}-\d{2}-\d{2}$/.test(v || '') && !isNaN(new Date(v + 'T00:00:00')) && new Date(v + 'T00:00:00').toLocaleDateString('en-CA') === v;
+const loTimeOk = v => !v || /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+// Added up only when each worker type is on one line; the same type on two lines may be the same people on two shifts
+const loTotal = rows => new Set(rows.map(r => r.role)).size === rows.length;
 function labourOrderText(ev, venId, d = loDraft) {
   const rows = loRows(ev, venId), shiftRows = rows.filter(r => !isJob(r)), jobs = rows.filter(isJob);
-  const o = r => d.rows[r.id] || {}, qty = r => Math.round(Number(o(r).qty) || 0);
+  const o = r => d.rows[r.id] || {}, qty = r => loQtyOk(o(r).qty) ? Number(String(o(r).qty).trim()) : 0;
   const people = n => `${n} ${n === 1 ? 'person' : 'people'}`;
-  const lines = shiftRows.map(r => { const when = [o(r).shift ? SHIFTS[o(r).shift].split(' – ')[0] : '', o(r).time ? `report ${fmtTime(o(r).time)}` : ''].filter(Boolean).join(', ');
+  const lines = shiftRows.map(r => { const when = [SHIFTS[o(r).shift] ? SHIFTS[o(r).shift].split(' – ')[0] : '', o(r).time && loTimeOk(o(r).time) ? `report ${fmtTime(o(r).time)}` : ''].filter(Boolean).join(', ');
     return `• ${labName(r)} – ${qty(r) || '?'}${when ? ` (${when})` : ''}${d.rates && r.rate > 0 ? ` @ ${fmtCurrency(r.rate)} per shift` : ''}`; });
   const total = shiftRows.reduce((s, r) => s + qty(r), 0);
-  const cooks = jobs.map(r => `• ${labName(r)} – ${[heads(r) ? people(heads(r)) : 'how many: please tell us', jobWhat(r), jobGuests(ev, r) ? `${jobGuests(ev, r)} guests` : '',
-    d.rates && jobCharge(r) ? `agreed ${fmtCurrency(jobCharge(r))}${r.fareIn ? ' with transport' : ''}` : ''].filter(Boolean).join(' · ')}`);
+  // A cook's team size: the number given, or left to the contractor; with rates on, the agreed charge only (never the final bill)
+  const cooks = jobs.map(r => `• ${labName(r)} – ${[heads(r) ? people(heads(r)) : 'team size: please tell us how many', jobWhat(r), jobGuests(ev, r) ? `${jobGuests(ev, r)} guests` : '',
+    d.rates && Number(r.rate) > 0 ? `agreed ${fmtCurrency(Number(r.rate))}${r.fareIn ? ' with transport' : ''}` : ''].filter(Boolean).join(' · ')}`);
   const venue = venueNotes(ev), note = String(d.note || '').trim();
   return `Namaste! ${shiftRows.length ? 'Labour order' : 'Cooking labour order'}:\n`
-    + `Date: ${fmtDate(d.date || ev.date)}\nVenue: ${placeOf(ev, true) || '-'}\n` + (venue ? `At the venue: ${venue}\n` : '')
-    + (lines.length ? `\nLabour required:\n${lines.join('\n')}\nTotal: ${total} worker${total === 1 ? '' : 's'}\n` : '')
+    + `Date: ${loDateOk(d.date) ? fmtDate(d.date) : '?'}\nVenue: ${placeOf(ev, true) || '-'}\n` + (venue ? `At the venue: ${venue}\n` : '')
+    + (lines.length ? `\nLabour required:\n${lines.join('\n')}\n` + (loTotal(shiftRows) && shiftRows.length > 1 ? `Total: ${people(total)}\n` : '') : '')
     + (cooks.length ? `\nCooking work:\n${cooks.join('\n')}\n` + (d.ingr ? 'Ingredients: provided by us\n' : '') : '')
     + (note ? `\nInstructions: ${note}\n` : '') + `\nPlease confirm availability and numbers. Thank you!`;
 }
@@ -1615,57 +1638,63 @@ function openLabourOrder(venId) {
   const ev = D.events.find(e => e.id === curRef); if (!ev) return;
   const vens = loVens(ev); if (!vens.length) return;
   if (!vens.includes(venId)) venId = vens[0];
-  if (loDraft?.evId !== ev.id) loDraft = { evId: ev.id, venId, date: ev.date, note: '', rates: false, ingr: false, rows: {} };
-  loDraft.venId = venId;
-  for (const r of (ev.labour?.rows || []).map(labRow)) if (!isExtra(r) && !isJob(r) && !loDraft.rows[r.id]) loDraft.rows[r.id] = { qty: Number(r.asked) > 0 ? String(r.asked) : '', shift: '', time: '' };
+  loState = { evId: ev.id, venId, drafts: {} };
   q('lo-who').innerHTML = vens.map(id => `<option value="${esc(id)}"${id === venId ? ' selected' : ''}>${esc(venName(id))}</option>`).join('');
   q('lo-who-f').hidden = vens.length < 2;
-  q('lo-date').value = loDraft.date || ''; q('lo-note').value = loDraft.note; q('lo-rates').checked = loDraft.rates; q('lo-ingr').checked = loDraft.ingr;
-  renderLabourOrder(true); openSheet('lo-modal');
+  loShow(ev, venId);
+  openSheet('lo-modal', () => { loState = null; loDraft = null; });
 }
-// What stops this order going out: a worker line without a number of people
-function loProblems(ev) {
-  return loRows(ev, loDraft.venId).filter(r => !isJob(r) && !(loQty(r) > 0)).map(r => r.id);
+// Each wrong or missing box, by its own id, with what to fix
+function loErrors(ev) {
+  const err = {};
+  if (!loDateOk(loDraft.date)) err['lo-date'] = loDraft.date ? tr('Not a real date', 'तारीख चुकीची') : tr('Choose the date', 'तारीख निवडा');
+  for (const r of loRows(ev, loState.venId).filter(r => !isJob(r))) {
+    const o = loDraft.rows[r.id] || {}, v = String(o.qty ?? '').trim();
+    if (!loQtyOk(v)) err[`lo-q-${r.id}`] = !v ? tr('How many people?', 'किती जण?') : tr(`A whole number from 1 to ${LO_MAX.toLocaleString('en-IN')}`, `1 ते ${LO_MAX} पूर्ण संख्या`);
+    if (o.shift && !SHIFTS[o.shift]) err[`lo-s-${r.id}`] = tr('Choose a shift', 'शिफ्ट निवडा');
+    if (!loTimeOk(o.time)) err[`lo-t-${r.id}`] = tr('Not a real time', 'वेळ चुकीची');
+  }
+  return err;
 }
 function renderLabourOrder(rebuild) {
-  const ev = D.events.find(e => e.id === loDraft?.evId); if (!ev) return;
-  const ven = D.vendors.find(v => v.id === loDraft.venId), rows = loRows(ev, loDraft.venId), phone = phoneDigits(ven?.phone);
+  const ev = D.events.find(e => e.id === loState?.evId); if (!ev || !loDraft) return;
+  const ven = D.vendors.find(v => v.id === loState.venId), rows = loRows(ev, loState.venId), phone = phoneDigits(ven?.phone);
   if (rebuild) {
     q('lo-rows').innerHTML = rows.map(r => isJob(r) ? `
       <div class="row" style="min-height:52px" data-lo-job="${esc(r.id)}"><div class="row-ic">${icon('users', 18)}</div>
         <div class="row-body"><div class="title-sm" data-nl>${esc(labName(r))}</div>
-          <div class="meta">${stageChip(r)} ${esc([heads(r) ? `${heads(r)} ${heads(r) === 1 ? 'person' : 'people'}` : '', jobWhat(r)].filter(Boolean).join(' · '))}${heads(r) ? '' : ` <span class="due">${tr('people not given', 'किती जण नाही')}</span>`}</div></div></div>` : `
+          <div class="meta">${stageChip(r)} ${esc([heads(r) ? `${heads(r)} ${heads(r) === 1 ? 'person' : 'people'}` : '', jobWhat(r)].filter(Boolean).join(' · '))}${heads(r) ? '' : ` <span data-lo-team>${tr('team size: contractor tells us', 'किती जण: ठेकेदार सांगेल')}</span>`}</div></div></div>` : `
       <div class="lo-line" data-lo-line="${esc(r.id)}">
         <div class="title-sm" data-nl>${esc(labName(r))}${Number(r.asked) > 0 ? '' : ` <span class="meta">${tr('· not asked yet on the sheet', '· यादीत मागितले नाही')}</span>`}</div>
         <div class="lo-grid">
-          <div class="field" style="margin:0"><label for="lo-q-${esc(r.id)}">${tr('People', 'किती जण')}</label><input type="number" id="lo-q-${esc(r.id)}" data-lo-k="qty" min="1" max="10000" step="1" inputmode="numeric" value="${esc(loDraft.rows[r.id]?.qty || '')}"></div>
+          <div class="field" style="margin:0"><label for="lo-q-${esc(r.id)}">${tr('People', 'किती जण')}</label><input type="number" id="lo-q-${esc(r.id)}" data-lo-k="qty" min="1" max="${LO_MAX}" step="1" inputmode="numeric" value="${esc(loDraft.rows[r.id]?.qty || '')}"></div>
           <div class="field" style="margin:0"><label for="lo-s-${esc(r.id)}">${tr('Shift', 'शिफ्ट')}</label><select id="lo-s-${esc(r.id)}" data-lo-k="shift"><option value="">–</option>${Object.entries(SHIFTS).map(([k, l]) => `<option value="${k}"${loDraft.rows[r.id]?.shift === k ? ' selected' : ''}>${esc(l.split(' – ')[0])}</option>`).join('')}</select></div>
           <div class="field" style="margin:0"><label for="lo-t-${esc(r.id)}">${tr('Time', 'वेळ')}</label><input type="time" id="lo-t-${esc(r.id)}" data-lo-k="time" value="${esc(loDraft.rows[r.id]?.time || '')}"></div>
         </div></div>`).join('');
     const loose = (ev.labour?.rows || []).filter(r => !isExtra(r) && !r.venId).length;
     q('lo-loose').innerHTML = loose ? tr(`${loose} worker line${loose === 1 ? ' has' : 's have'} no contractor: choose one on the labour sheet to order them.`, `${loose} ओळींना ठेकेदार नाही: मजूर यादीत निवडा.`) : '';
     q('lo-ingr-f').hidden = !rows.some(isJob);
-    q('lo-rates-f').hidden = !rows.some(r => isJob(r) ? jobCharge(r) > 0 : r.rate > 0);
+    q('lo-rates-f').hidden = !rows.some(r => Number(r.rate) > 0);
   }
   q('lo-phone').innerHTML = phone ? `WhatsApp: ${esc(ven.phone)}`
     : `<span class="due">${tr(`${esc(ven?.name || '')} has no phone number: add it in Vendors, or copy the order.`, `फोन नंबर नाही: Vendors मध्ये जोडा, किंवा कॉपी करा.`)}</span>`;
   q('lo-wa').disabled = !phone;
-  q('lo-text').textContent = labourOrderText(ev, loDraft.venId);
+  q('lo-text').textContent = labourOrderText(ev, loState.venId);
   q('lo-err').textContent = '';
 }
-// Copy and WhatsApp both need a number of people on every worker line; the first missing box gets focus
+// Copy and WhatsApp go only with every box right; each wrong box says what to fix and the first one gets focus
 function loReady() {
-  const ev = D.events.find(e => e.id === loDraft?.evId); if (!ev) return null;
-  const missing = loProblems(ev);
-  if (missing.length) {
-    q('lo-err').innerHTML = tr('Give how many people are needed on each line', 'प्रत्येक ओळीत किती जण हवे ते लिहा');
-    q(`lo-q-${missing[0]}`)?.focus(); return null;
+  const ev = D.events.find(e => e.id === loState?.evId); if (!ev || !loDraft) return null;
+  const err = loErrors(ev);
+  if (Object.keys(err).length) {
+    showFieldErrors(err);
+    q('lo-err').innerHTML = tr('Fix the marked boxes first', 'खूण केलेले बॉक्स दुरुस्त करा'); return null;
   }
-  return labourOrderText(ev, loDraft.venId);
+  return labourOrderText(ev, loState.venId);
 }
 function sendLabourOrder() {
   const text = loReady(); if (text == null) return;
-  const ven = D.vendors.find(v => v.id === loDraft.venId), phone = phoneDigits(ven?.phone);
+  const ven = D.vendors.find(v => v.id === loState.venId), phone = phoneDigits(ven?.phone);
   if (!phone) { showToast('No phone number – copy the order instead', 'error'); return; }
   if (openWa(phone, text) === 'blocked') { q('lo-err').textContent = 'WhatsApp did not open. Try again, or copy the order. – WhatsApp उघडले नाही'; return; }
   showToast('WhatsApp opened: press send there – WhatsApp उघडले, तिथे पाठवा');
@@ -2704,7 +2733,8 @@ async function sendOrder(mode = 'send') {
    (a phone blocks a window opened after an await), so a message can never go out for a record that failed to save.
    Opening WhatsApp moves 'prepared' to 'opened', never to 'sent'; a blocked window leaves it 'prepared'. */
 function openWa(phone, text) {
-  const w = window.open(`https://wa.me/${phone}?text=${encodeURIComponent(text)}`, '_blank');
+  // 6.4.0 (owner): never a saved name after Namaste. A message kept from before still has one in its history; it goes without it.
+  const w = window.open(`https://wa.me/${phone}?text=${encodeURIComponent(nameFreeGreeting(text))}`, '_blank');
   if (w) try { w.opener = null; } catch { /* another origin */ }
   return w ? 'wa' : 'blocked';
 }
@@ -8136,7 +8166,7 @@ function bindAllEvents() {
     else if (t.id === 'lo-who') return; else if (t.id === 'lo-date') loDraft.date = t.value; else if (t.id === 'lo-note') loDraft.note = t.value;
     else if (t.id === 'lo-rates') loDraft.rates = t.checked; else if (t.id === 'lo-ingr') loDraft.ingr = t.checked;
     renderLabourOrder(false); });
-  q('lo-who').addEventListener('change', e => { if (!loDraft) return; loDraft.venId = e.target.value; renderLabourOrder(true); });
+  q('lo-who').addEventListener('change', e => { const ev = D.events.find(x => x.id === loState?.evId); if (ev) loShow(ev, e.target.value); });
   // Photo / import inputs
   q('photo-input').addEventListener('change', function () { handlePhotoInput(this.files); });
   q('photo-cam').addEventListener('change', function () { handlePhotoInput(this.files).finally(() => { this.value = ''; }); });

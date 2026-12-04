@@ -89,7 +89,7 @@ DATA.photos = [{ id: 'ph1', evId: 'E0', expId: 'old1', mime: 'image/png', data: 
     await p.locator('#lo-wa').click(); await p.waitForTimeout(300);
     const url = await p.evaluate(() => window.__opened.at(-1)), msg = decodeURIComponent(url.split('text=')[1]);
     assert.match(url, /^https:\/\/wa\.me\/(91)?9000000101\?text=/);
-    assert.match(msg, /^Namaste! Labour order:\nDate: .*\nVenue: Sample Hall, Sample Area\n\nLabour required:\n• Ghati – 3 @ ₹700 per shift\nTotal: 3 workers\n\nPlease confirm availability and numbers\. Thank you!$/);
+    assert.match(msg, /^Namaste! Labour order:\nDate: .*\nVenue: Sample Hall, Sample Area\n\nLabour required:\n• Ghati – 3 @ ₹700 per shift\n\nPlease confirm availability and numbers\. Thank you!$/);
     assert.doesNotMatch(msg, /Sample Gala Event|Sample Ghati Contractor|Extra Ghati|Boys|Rojiya/, 'only their own lines, no event or contractor name');
   });
 
