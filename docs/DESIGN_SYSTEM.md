@@ -16,7 +16,8 @@ One font stack: `--font` (Inter, then the system UI fonts, then Noto Sans Devana
 | Caption | `--fs-caption` | 13 | 400 | `.meta`, `.label`, `.chip`, metric labels, meal tabs |
 | Label | `--fs-label` | 14 | 600 | `.field > label`, `.btn-sm`, `.seg button`, `.f-chip` |
 | Card / list title | `--fs-label` | 14 | 600 | `.title-sm` |
-| Operational guidance | `--fs-label` | 14 | 400 | body text, `.ask-msg`, notes |
+| Operational guidance | `--fs-label` | 14 | 400 | body text, `.ask-msg`, notes, `.guide` (an instruction that must be read, e.g. the labour pay note and the menu tip: never at the caption size) |
+| Validation error | `--fs-label` | 14 | 600 | `.field-error` |
 | Inline money | `--fs-label` | 14 | 600 | `.amt-sm` |
 | Section heading | `--fs-body` | 16 | 600 | `.sec-title` |
 | Input and dropdown value | `--fs-body` | 16 | 500 | `.field input/select/textarea` (also stops iOS zoom) |
@@ -89,6 +90,8 @@ Button hierarchy: `.btn-primary` for the one main action of a screen or sheet; `
 - **Bilingual words inside a line** (`.t-in`, summaries, "Our kitchen · 3 dishes"): the Marathi follows on the same line; a stand-alone label keeps Marathi under the English.
 - **Bottom sheet** (`.modal-ov` > `.sheet`): handle, `.s-head` with `.s-title` and a close button, content, and a sticky `.s-foot` that keeps Save in reach while the keyboard is up.
 - **Add bar** (`.fab-bar`): the page's Add action, full width in its own strip above the navigation. It never floats over meal tabs, rows or buttons, and the page keeps room below its last item.
+- **Paired fields** (`.f2` in forms, `.pair` in compact sheets such as labour): two fields side by side share one label row and one box row (subgrid), so the boxes line up within 1px even when one label takes two lines; each box can shrink (a date never spills into its neighbour). Checked by `tests/review-632.cjs` and the design test.
+- **Menu-review selectors** (`.md-sels`): each selector in its own field at the standard size (16px, 48px), with its full value under it when cut; two side by side only when both are at least 9.5rem wide, otherwise stacked.
 - **Chips** (`.chip` for status, `.f-chip` for choices): a long or bilingual chip wraps inside the screen.
 - **Notes** (`.note`): an icon, the text (`.note-text`), and an optional action that moves under the text when space is short.
 - **Expandable lines** (compact labour sheet, menu lists): one summary row each; tapping opens one at a time; missing details in `--due`.
@@ -98,6 +101,8 @@ Button hierarchy: `.btn-primary` for the one main action of a screen or sheet; `
 - Always `fmtCurrency` (Indian grouping, ₹). Tabular figures are on for the whole app.
 - A contractual amount, bill or total is never cut with "…"; its container wraps or stacks instead.
 - Bill, received, pending, expenses, vendor payments, provisional contribution and reconciled profit keep their own labels and colours. Incomplete costs are shown as such, never as settled profit.
+- A billed event with no cost recorded yet (upcoming or past) shows its contribution muted ("before any costs") and its margin as "—" / "not known until costs are in", on the event page, Home, Reports and the closing report; a period with some such events says "so far".
+- An extra that came from a quote keeps its own record (`xid`); the app asks the owner when an older quote cannot be matched without guessing.
 - Visual changes never change a calculation.
 
 ## 8. Responsive behaviour and accessibility
@@ -105,6 +110,7 @@ Button hierarchy: `.btn-primary` for the one main action of a screen or sheet; `
 - Supported widths: 320, 360, 390, 412, 430 px phones and desktop up to 1280 px (content max 640 px). No sideways scrolling in normal use: a wider page makes a phone zoom out, and the design test fails on it.
 - Larger text: every size is in `rem`, so the phone's text scaling grows the whole interface. At 125% and 150% nothing may become wider than the screen or cut an amount (checked by the design test, and on the owner's phone on 3 Dec 2026).
 - Wrap and stack before shrinking. Paired fields (`.f2`) stack when they cannot both fit.
+- A focused or scrolled-to control stops above the Add bar and below the header (`scroll-padding` on the page), on phones and desktop.
 - Text contrast meets WCAG AA (4.5:1 body, 3:1 large text and controls) in both themes.
 - Motion is short and purposeful, and respects `prefers-reduced-motion`.
 - Nothing says *saved*, *paid*, *backed up* or *sent* before it actually happened.
@@ -120,9 +126,12 @@ Button hierarchy: `.btn-primary` for the one main action of a screen or sheet; `
 | `.del-btn` 32px visible | Deliberately quiet to avoid accidental removal; 44px hit area |
 | Print and PDF styles in `pt` | Paper sizes, not screens |
 | PIN pad keys 72px with 24px digits | A keypad, not a form |
+| The sheet footer (`.s-foot`) floats over the form while it scrolls | Save stays in reach with the keyboard up; the form scrolls clear of it |
+| Transport / fare tick boxes in the labour sheet keep their inline two-column grid | Tick boxes with short labels, not paired input boxes |
 
 ## 10. Checks
 
-- `tests/design-system.cjs`: type roles, the bilingual size rule, WCAG text contrast, control heights, no overflow or zoom-out, money not cut, and the Add bar, on every main screen and sheet at 320, 360 and 412 px, English and both languages, light and dark.
+- `tests/design-system.cjs`: type roles (including `.guide` and `.field-error`), the bilingual size rule, WCAG text contrast, control heights, no overflow or zoom-out, money not cut (also in list rows), paired boxes aligned, no overlapping tap targets, and the Add bar, on every main screen and sheet at 320, 360, 390, 412, 430 and 1280 px, in English, Marathi, both and Hinglish (one language set per width, not every combination), and in the dark theme on Home, the event, its labour sheet and Expenses.
+- `tests/review-632.cjs`: menu-review selector geometry, paired fields within 1px, focus never under the Add bar (360 and 1280 px), the no-cost margin on every screen that shows it, and quote/extra integrity.
 - `tests/ui-audit.cjs`: symmetry (equal widths and heights in grids, segmented choices and button rows) in both themes.
 - A new screen or sheet is added to `tests/design-system.cjs`.

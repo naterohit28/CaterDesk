@@ -28,7 +28,7 @@ import * as drive from './drive-backup.js';
 import { DRIVE_CLIENT_ID, DRIVE_ORIGINS } from './drive-config.js';
 
 // Shown in Settings; bump with each release so the phone can confirm which code it runs
-const APP_BUILD = '6.3.1';
+const APP_BUILD = '6.3.2';
 
 /* ── STATE ───────────────────────────────────────── */
 // drafts: bills snapped but not filled in yet. Stored in the expenses store with
@@ -362,6 +362,7 @@ function saveExpSnapshot() {
    the app so it works offline. Each release adds one entry (version, release date, English and Marathi). No popup after
    updates: only an entry marked `intro` (a notable change) shows a small card on Home once, which can be dismissed. */
 const WHATS_NEW = [
+  { v: '6.3.2', date: '2026-12-04', intro: true, en: 'Two extras with the same name (say a counter at lunch and one at dinner) now keep their own notes when a quote is accepted; if an older quote could mean either one, the app asks you which. An event with no costs entered yet no longer shows a 100% margin on the event, Home, Reports or the closing report: it says the margin is not known yet. Forms line up better and nothing hides under the Add button.', mr: 'एकाच नावाच्या दोन अतिरिक्त सेवा (उदा. दुपारचा आणि रात्रीचा काउंटर) कोटेशन मान्य झाल्यावर आपापल्या नोंदी ठेवतात; जुन्या कोटेशनमध्ये कोणती ते स्पष्ट नसेल तर ॲप तुम्हाला विचारते. खर्च नोंदवला नसलेल्या कार्यक्रमाला आता 100% मार्जिन दिसत नाही: मार्जिन अजून माहीत नाही असे दिसते. फॉर्म अधिक नीट जुळतात आणि Add बटणाखाली काही लपत नाही.' },
   { v: '6.3.1', date: '2026-12-04', intro: true, en: 'Events where an outside caterer makes the main food while your own counters run beside it: choose "Outside caterer" for a dish, or tap "Outside caterer makes these" under Our kitchen to move them all. The caterer gets one row and one order with only their dishes. After an event is over, the menu no longer asks you to order or approve.', mr: 'बाहेरचा केटरर मुख्य जेवण बनवतो आणि आपले काउंटर सोबत चालतात अशा कार्यक्रमांसाठी: पदार्थासाठी "बाहेरचा केटरर" निवडा, किंवा आपले किचनमध्ये "बाहेरचा केटरर हे बनवेल" दाबा. केटररला एकच ओळ व फक्त त्यांच्या पदार्थांची ऑर्डर. कार्यक्रम झाल्यावर मेनू ऑर्डर किंवा मान्यता विचारत नाही.' },
   { v: '6.3.0', date: '2026-12-03', en: 'One look across the whole app: text is a little larger and the same size for the same kind of label everywhere, Marathi is no longer smaller than English, and buttons and boxes are easier to tap. Amounts are never cut short. The Add button now has its own bar above the menu, so it no longer covers the meal tabs.', mr: 'संपूर्ण अ‍ॅप एकसारखे: अक्षरे थोडी मोठी व सगळीकडे सारखी, मराठी इंग्रजीपेक्षा लहान नाही, बटणे दाबायला सोपी. रक्कम कधीच अर्धवट दिसत नाही. जोडा बटण आता मेनूच्या वर स्वतःच्या पट्टीत, त्यामुळे जेवणाचे टॅब झाकत नाही.' },
   { v: '6.2.2', date: '2026-11-29', en: 'The bill now says where it came from: calculated from meals + extras, agreed with the client, or from an accepted quote. Only a calculated bill changes when you add an extra or change a meal price; an agreed bill never does. A meal served again (like a second dinner) is now charged on top, on the event page, in Edit event and in quotes. Quotes refuse an amount that is not quantity × rate.', mr: 'बिल कुठून आले ते आता दिसते: जेवण + अतिरिक्त यावरून, ग्राहकाशी ठरलेले, किंवा मान्य कोटेशनवरून. फक्त हिशोबाने आलेले बिल अतिरिक्त किंवा जेवणाचा दर बदलल्यावर बदलते; ठरलेले बिल कधीच नाही. पुन्हा दिलेले जेवण (जसे दुसरे रात्रीचे जेवण) आता बिलात जोडले जाते. कोटेशनमध्ये संख्या × दर न जुळणारी रक्कम स्वीकारली जात नाही.' },
@@ -930,16 +931,22 @@ function rHome() {
   const noBill = bs.unbilled;
   const pending = bs.pendingP / 100;
   const margin  = bs.margin ?? 0;
+  /* 6.3.2 (second review): billed events with no cost recorded yet (upcoming or past) make the period's contribution
+     look better than it is. The figures are unchanged; the margin is shown as unknown when no billed event has a cost
+     yet, and as "so far" when some have none. */
+  const costless = costlessIds(P.events, P.expenses), billedN = P.events.filter(billSet).length;
+  const marginEn = !costless.size ? `${margin}% margin` : costless.size >= billedN ? 'margin not known until costs are in' : `${margin}% margin so far (${costless.size} with no costs yet)`;
+  const marginMr = !costless.size ? `${margin}% मार्जिन` : costless.size >= billedN ? 'खर्च नोंदवेपर्यंत मार्जिन माहीत नाही' : `आतापर्यंत ${margin}% मार्जिन (${costless.size} खर्चाशिवाय)`;
   const collected = bs.dueP > 0 ? Math.min(100, (bs.recP - bs.advP) / bs.dueP * 100) : 0;
   const pl = periodLabel();
 
   q('kpi').innerHTML = `
     <div class="card hero">
       <div class="label">${tr(`Event contribution · ${pl.en}`, `कार्यक्रम योगदान · ${pl.mr}`)}</div>
-      <div class="amt-xl ${profit < 0 ? 'neg' : ''}" style="margin-top:4px">${fmtCurrency(profit)}</div>
+      <div class="amt-xl ${costless.size ? 'muted' : profit < 0 ? 'neg' : ''}" style="margin-top:4px"${costless.size ? ` data-costless="${costless.size}"` : ''}>${fmtCurrency(profit)}</div>
       <div class="hero-sub">${P.events.length ? tr(
-        `${margin}% margin on ${fmtCurrency(tb)} billed · ${P.events.length} event${P.events.length > 1 ? 's' : ''}${provisional ? ` · ${provisional} provisional` : ''}${noBill ? ` · ${noBill} without a bill yet` : ''}`,
-        `${fmtCurrency(tb)} बिलावर ${margin}% मार्जिन · ${P.events.length} कार्यक्रम${provisional ? ` · ${provisional} अंदाजे` : ''}${noBill ? ` · ${noBill} बिलाशिवाय` : ''}`)
+        `${marginEn} on ${fmtCurrency(tb)} billed · ${P.events.length} event${P.events.length > 1 ? 's' : ''}${provisional ? ` · ${provisional} provisional` : ''}${noBill ? ` · ${noBill} without a bill yet` : ''}`,
+        `${fmtCurrency(tb)} बिलावर ${marginMr} · ${P.events.length} कार्यक्रम${provisional ? ` · ${provisional} अंदाजे` : ''}${noBill ? ` · ${noBill} बिलाशिवाय` : ''}`)
         : tr('No events in this period', 'या कालावधीत कार्यक्रम नाहीत')}</div>
       <div class="metrics">
         <div class="metric"><div class="label">Received – मिळाले</div><div class="amt-md pos">${fmtCurrency(rc)}</div></div>
@@ -3023,13 +3030,18 @@ async function saveQuotes(mutate, extra = {}) {
 // A repeated meal's name on a quote (6.2.2): its own label, e.g. "Dinner · 12 Dec"
 const qMealName = l => l.svc ? String(l.label || MEALS[l.meal]) : MEALS[l.meal];
 const cleanLines = lines => lines.map(l => l.kind === 'meal' ? { kind: 'meal', meal: l.meal, ...(l.svc ? { svc: l.svc, label: String(l.label || '').slice(0, 80) } : {}), guests: Number(l.guests), rate: Number(l.rate), ...(l.menu ? { menu: l.menu } : {}) }
-  : l.kind === 'item' && hasQty(l) ? (q2 => ({ kind: 'item', ...(l.xid ? { xid: String(l.xid).slice(0, 40) } : {}), label: String(l.label).trim(), qty: q2, rate: toPaise(l.rate) / 100, ...(l.unit ? { unit: String(l.unit).slice(0, 20) } : {}),
+  : l.kind === 'item' && hasQty(l) ? (q2 => ({ kind: 'item', ...(l.xid ? { xid: String(l.xid) } : {}), label: String(l.label).trim(), qty: q2, rate: toPaise(l.rate) / 100, ...(l.unit ? { unit: String(l.unit).slice(0, 20) } : {}),
       amt: extraAmountP({ charge: 'piece', qty: q2, rate: toPaise(l.rate) / 100 }) / 100 }))(Math.round(Number(l.qty) * 100) / 100)
-  : { kind: l.kind, ...(l.kind === 'item' && l.xid ? { xid: String(l.xid).slice(0, 40) } : {}), label: String(l.label).trim(), amt: Number(l.amt) });
+  : { kind: l.kind, ...(l.kind === 'item' && l.xid ? { xid: String(l.xid) } : {}), label: String(l.label).trim(), amt: Number(l.amt) });
+/* 6.3.2: a quote line names at most one extra and an extra is named by at most one line. A repeated reference (a copied
+   line) or one longer than an extra's id is dropped, so that line is matched like a line typed by hand. */
+const XID_MAX = 64;
+const oneXidEach = lines => { const seen = new Set();
+  return lines.map(l => { if (!l.xid) return l; if (seen.has(l.xid) || l.xid.length > XID_MAX) { const { xid, ...rest } = l; return rest; } seen.add(l.xid); return l; }); };
 async function saveQuoteDraft() {
   readQuoteForm();
   const err = checkQuote(quoteDraft); if (err) { showToast(err + ' – तपासा', 'error'); return null; }
-  const d = { ...quoteDraft, lines: cleanLines(quoteDraft.lines), at: new Date().toISOString() };
+  const d = { ...quoteDraft, lines: oneXidEach(cleanLines(quoteDraft.lines)), at: new Date().toISOString() };
   if (d.gst) d.gst = { rate: Number(d.gst.rate), taxable: Number(d.gst.taxable) };
   const saved = await saveQuotes(qs => { const i = qs.findIndex(x => x.v === d.v); if (i >= 0) qs[i] = d; else qs.push(d); });
   if (saved) quoteDraft = structuredClone(d);
@@ -3042,19 +3054,47 @@ async function saveQuoteDraft() {
    gets that extra back; a line without one (older quotes, or typed by hand) takes an unclaimed extra of the same name.
    One extra is never given to two lines, so two "Counter setup" extras for lunch and dinner keep their own id, meal and
    notes. */
-function extrasFromQuote(e, qt) {
+/* 6.3.2 (second review): where an older quote line (no reference, or one to an extra since removed) could be any of
+   several same-named extras with different team details, the app does not guess: matchQuoteExtras reports it and the
+   owner picks (picks: line index → extra id, or 'new'). Identical extras need no question. */
+const XT_DETAIL = ['work', 'meal', 'time', 'note', 'unit'];
+function matchQuoteExtras(e, qt, picks = {}) {
   const old = Array.isArray(e.extras) ? e.extras : [], key = n => String(n || '').trim().toLowerCase();
-  const lines = (qt.lines || []).filter(l => l.kind === 'item'), used = new Set();
+  const lines = (qt.lines || []).filter(l => l.kind === 'item'), used = new Set(), ask = [];
   const claimed = new Set(lines.map(l => l.xid).filter(id => old.some(x => x.id === id && x.charge !== 'included')));
-  const charged = lines.map(l => {
+  const sameTeam = (a, b) => XT_DETAIL.every(k => String(a[k] ?? '') === String(b[k] ?? ''));
+  const charged = lines.map((l, i) => {
     const mine = l.xid && !used.has(l.xid) ? old.find(x => x.id === l.xid && x.charge !== 'included') : null;
-    const was = mine || old.find(x => x.charge !== 'included' && !used.has(x.id) && !claimed.has(x.id) && key(x.name) === key(l.label));
+    let was = mine;
+    if (!was) {
+      const cands = old.filter(x => x.charge !== 'included' && !used.has(x.id) && !claimed.has(x.id) && key(x.name) === key(l.label));
+      const pick = picks[i];
+      if (pick === 'new') was = null;
+      else if (pick && cands.some(x => x.id === pick)) was = cands.find(x => x.id === pick);
+      else if (cands.length > 1 && !cands.every(x => sameTeam(x, cands[0]))) { ask.push({ i, label: String(l.label).trim(), cands }); was = null; }
+      else was = cands[0] || null;
+    }
     if (was) used.add(was.id);
     const keep = { id: was?.id || uid('XT'), ...Object.fromEntries(['work', 'meal', 'time', 'note', 'unit'].filter(k => was?.[k] !== undefined).map(k => [k, was[k]])) };
     const name = String(l.label).trim().slice(0, 80);
     return l.qty ? { ...keep, name, charge: 'piece', qty: l.qty, rate: l.rate, ...(l.unit ? { unit: l.unit } : {}) } : { ...keep, name, charge: 'fixed', amt: l.amt };
   });
-  return [...old.filter(x => x.charge === 'included'), ...charged];
+  return { list: [...old.filter(x => x.charge === 'included'), ...charged], ask };
+}
+const extrasFromQuote = (e, qt, picks) => matchQuoteExtras(e, qt, picks).list;
+// Ask the owner, one unclear line at a time, which extra it is; null if they cancel
+async function pickQuoteExtras(e, qt) {
+  const picks = {};
+  for (let n = 0; n < 50; n++) {
+    const { ask } = matchQuoteExtras(e, qt, picks); if (!ask.length) return picks;
+    const a = ask[0], team = x => [x.meal && MEALS[x.meal], x.time, x.work, x.note].filter(Boolean).join(' · ') || 'no team details – तपशील नाही';
+    const v = await askSheet({ title: `Which "${a.label}" is this? – कोणते?`,
+      message: `This quote line could be any of these extras. Pick the one it charges for, so its team details stay with it. – हे कोणत्या अतिरिक्त सेवेसाठी आहे ते निवडा.`,
+      actions: [...a.cands.map(x => ({ label: `${x.name} · ${team(x)}`, value: x.id, style: 'btn-secondary' })), { label: 'A new extra – नवीन', value: 'new', style: 'btn-ghost' }] });
+    if (v == null) return null;
+    picks[a.i] = v;
+  }
+  return null;
 }
 async function quoteAction(action) {
   const ev = D.events.find(e => e.id === curRef); if (!ev) return;
@@ -3090,7 +3130,8 @@ async function quoteAction(action) {
     if (!evidence) { showToast('Say how the client accepted: written or verbal – मान्यता कशी मिळाली?', 'error'); return; }
     if (evidence === 'verbal' && !by) { showToast('For a verbal acceptance, write who accepted – कोणी मान्य केले?', 'error'); return; }
     const t = quoteTotal(cur), to = t.total;   // the bill is the business's income, before GST
-    const xs = extrasFromQuote(ev, cur), xsText = xs.filter(x => x.charge !== 'included').map(x => `${x.name} ${x.charge === 'piece' ? `${x.qty} × ${fmtCurrency(x.rate)}` : fmtCurrency(x.amt)}`).join(', ');
+    const picks = await pickQuoteExtras(ev, cur); if (!picks) return;
+    const xs = extrasFromQuote(ev, cur, picks), xsText = xs.filter(x => x.charge !== 'included').map(x => `${x.name} ${x.charge === 'piece' ? `${x.qty} × ${fmtCurrency(x.rate)}` : fmtCurrency(x.amt)}`).join(', ');
     const meals = Object.fromEntries(cur.lines.filter(l => l.kind === 'meal' && !l.svc).map(l => [l.meal, { guests: l.guests, rate: l.rate, ...(l.menu ? { menu: l.menu } : {}) }]));
     const svcLines = cur.lines.filter(l => l.kind === 'meal' && l.svc), repeats = repeatServices(ev);
     const mealText = [...Object.entries(meals).map(([m, v]) => `${MEALS[m]} ${v.guests} @ ${fmtCurrency(v.rate)}`), ...svcLines.map(l => `${qMealName(l)} ${l.guests} @ ${fmtCurrency(l.rate)}`)].join(', ');
@@ -3105,7 +3146,7 @@ async function quoteAction(action) {
         ...(Array.isArray(e.services) && (svcLines.length || dropped.length) ? { services: e.services.map(s => { const l = svcLines.find(x => x.svc === s.id);
           return l ? { ...s, guests: l.guests, rate: l.rate } : dropped.some(d => d.id === s.id) ? { ...s, rate: 0 } : s; }) } : {}),
         ...(Object.keys(meals).length ? { mealPlan: meals, meals: MEAL_ORDER.filter(m => meals[m] || (e.meals || []).includes(m)) } : {}),
-        ...(xs.length || (e.extras || []).length ? { extras: extrasFromQuote(e, cur) } : {}),
+        ...(xs.length || (e.extras || []).length ? { extras: extrasFromQuote(e, cur, picks) } : {}),
         ...(t.gstP ? { gst: { rate: cur.gst.rate, taxable: cur.gst.taxable, amount: t.gst, from: `Quote v${cur.v}` } } : {}) }));
     if (!saved) return;
     if (!t.gstP && ev.gst) await patchEvent(ev.id, {}, ['gst']);
@@ -4584,7 +4625,8 @@ function closureText(r) {
   L.push('', 'RESULT');
   if (r.perPlate.cost != null) line('Cost per plate', c(r.perPlate.cost));
   if (r.billSet && r.perPlate.bill != null) line('Bill per plate', c(r.perPlate.bill));
-  if (r.billSet) { line(`${r.ev.outsourced ? 'Commission' : 'Contribution'}${r.provisional ? ' (provisional)' : ''}`, `${c(r.contribution)}${r.bill > 0 ? ` · margin ${r.margin}%` : ''}`);
+  const noCost = !r.ev.outsourced && !r.costs;   // 6.3.2: no cost recorded yet: the margin is not known, not 100%
+  if (r.billSet) { line(`${r.ev.outsourced ? 'Commission' : 'Contribution'}${noCost ? ' (no costs recorded yet)' : r.provisional ? ' (provisional)' : ''}`, `${c(r.contribution)}${r.bill > 0 ? (noCost ? ' · margin not known' : ` · margin ${r.margin}%`) : ''}`);
     if (r.perPlate.contribution != null) line('Contribution per plate', c(r.perPlate.contribution)); }
   else L.push('Contribution: not known until the bill is set');
   if (r.open.length) { L.push('', 'STILL OPEN (costs may be incomplete)'); for (const o of r.open) L.push(`- ${o.en}`); }
@@ -5052,6 +5094,9 @@ async function saveSplit() {
 
 /* ── RECONCILIATION (D-4) ── */
 // Event contribution = bill − this event's recorded costs, before overheads. Provisional until reconciled.
+// 6.3.2: billed events of one's own with no cost recorded yet (drafts do not count), at any date
+const costlessIds = (events, expenses) => { const has = new Set(expenses.filter(x => !x.draft && x.evId).map(x => x.evId));
+  return new Set(events.filter(e => billSet(e) && !e.outsourced && !has.has(e.id)).map(e => e.id)); };
 function contributionLabel(ev, recon) {
   const base = ev.outsourced ? ['Commission', 'कमिशन'] : ['Contribution', 'योगदान'];
   return recon.state === 'reconciled' ? `${base[0]} – ${base[1]}` : `${base[0]} · provisional – ${base[1]} · अंदाजे`;
@@ -5624,6 +5669,7 @@ function rSummary() {
   const done      = reconciledIds(P.events, P.expenses);
   const noData    = t => `<div class="list-empty">${t}</div>`;
   const missing   = new Set(eventsMissingCosts(P.events, P.expenses).map(e => e.id));
+  const costless  = costlessIds(P.events, P.expenses), billedN = P.events.filter(billSet).length;   // 6.3.2: upcoming ones too
   const books     = booksCheck(D.events, D.expenses, D.cPays, D.vPays);
 
   const byCat = {};
@@ -5642,9 +5688,9 @@ function rSummary() {
   const plRows = evPL.map(r => `
     <div class="bar-row" role="button" tabindex="0" data-action="evdetail" data-id="${esc(r.ev.id)}">
       <div style="min-width:0"><div class="bar-label trunc" style="color:var(--text)" data-nl>${esc(r.ev.name)}</div>
-        <div class="meta">${!billSet(r.ev) ? `<span class="due">${tr('no bill yet', 'बिल नाही')}</span>` : missing.has(r.ev.id) ? `<span class="neg">${tr('no costs', 'खर्च नाही')}</span>` : fmtDate(r.ev.date) + (done.has(r.ev.id) ? '' : tr(' · provisional', ' · अंदाजे'))}</div></div>
-      <div class="bar-track"><div class="bar-fill" style="width:${billSet(r.ev) ? Math.abs(r.profit) / maxAbsPL * 100 : 0}%;background:var(${missing.has(r.ev.id) ? '--line-strong' : r.profit >= 0 ? '--pos' : '--neg'})"></div></div>
-      <div class="bar-val ${!billSet(r.ev) || missing.has(r.ev.id) ? 'muted' : r.profit >= 0 ? 'pos' : 'neg'}">${billSet(r.ev) ? fmtCurrency(r.profit) : '—'}</div>
+        <div class="meta">${!billSet(r.ev) ? `<span class="due">${tr('no bill yet', 'बिल नाही')}</span>` : missing.has(r.ev.id) ? `<span class="neg">${tr('no costs', 'खर्च नाही')}</span>` : costless.has(r.ev.id) ? `<span class="due">${tr('no costs yet', 'अजून खर्च नाही')}</span>` : fmtDate(r.ev.date) + (done.has(r.ev.id) ? '' : tr(' · provisional', ' · अंदाजे'))}</div></div>
+      <div class="bar-track"><div class="bar-fill" style="width:${billSet(r.ev) ? Math.abs(r.profit) / maxAbsPL * 100 : 0}%;background:var(${missing.has(r.ev.id) || costless.has(r.ev.id) ? '--line-strong' : r.profit >= 0 ? '--pos' : '--neg'})"></div></div>
+      <div class="bar-val ${!billSet(r.ev) || missing.has(r.ev.id) || costless.has(r.ev.id) ? 'muted' : r.profit >= 0 ? 'pos' : 'neg'}">${billSet(r.ev) ? fmtCurrency(r.profit) : '—'}</div>
     </div>`).join('') || noData('No events – कार्यक्रम नाही');
 
   const byMode = {};
@@ -5666,10 +5712,11 @@ function rSummary() {
 
   q('summary-content').innerHTML = `
     <div class="metric-tiles">
-      <div class="card"><div class="label">Contribution – योगदान</div><div class="amt-lg ${profit >= 0 ? 'pos' : 'neg'}">${fmtCurrency(profit)}</div>
+      <div class="card"><div class="label">Contribution – योगदान</div><div class="amt-lg ${costless.size ? 'muted' : profit >= 0 ? 'pos' : 'neg'}">${fmtCurrency(profit)}</div>
+        ${costless.size ? `<div class="meta due" id="contrib-costless">${tr(`${costless.size} billed event${costless.size > 1 ? 's have' : ' has'} no costs yet: not established`, `${costless.size} कार्यक्रमांचा खर्च अजून नाही: अंतिम नाही`)}</div>` : ''}
         ${P.events.length ? `<div class="meta" id="contrib-final">${tr(`${done.size} of ${P.events.length} final · before overheads`, `${P.events.length} पैकी ${done.size} अंतिम`)}</div>` : ''}
         ${bs.unbilled ? `<div class="meta due" id="contrib-awaiting">${tr(`${fmtCurrency(bs.awaitP / 100)} of costs awaiting billing (${bs.unbilled} event${bs.unbilled > 1 ? 's' : ''} without a bill): not included`, `बिल नसलेल्या कार्यक्रमांचा खर्च ${fmtCurrency(bs.awaitP / 100)} समाविष्ट नाही`)}</div>` : ''}</div>
-      <div class="card"><div class="label">Margin – मार्जिन</div><div class="amt-lg ${totalBill > 0 ? (profit >= 0 ? 'pos' : 'neg') : 'muted'}">${totalBill > 0 ? Math.round(profit / totalBill * 100) + '%' : '—'}</div></div>
+      <div class="card"><div class="label">Margin – मार्जिन</div><div class="amt-lg ${totalBill > 0 && !costless.size ? (profit >= 0 ? 'pos' : 'neg') : 'muted'}"${costless.size >= billedN && totalBill > 0 ? ' data-margin-unknown' : ''}>${totalBill > 0 && costless.size < billedN ? Math.round(profit / totalBill * 100) + '%' : '—'}</div>${costless.size && costless.size < billedN ? `<div class="meta">${tr('so far', 'आतापर्यंत')}</div>` : ''}</div>
       <div class="card"><div class="label">Billed – बिल</div><div class="amt-lg">${fmtCurrency(totalBill)}</div></div>
       <div class="card"><div class="label">Events – कार्यक्रम</div><div class="amt-lg">${P.events.length}</div>${bs.unbilled ? `<div class="meta">${tr(`${bs.unbilled} without a bill`, `${bs.unbilled} बिलाशिवाय`)}</div>` : ''}</div>
     </div>

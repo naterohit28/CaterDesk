@@ -568,12 +568,13 @@ html.modal-open, html.modal-open body { overflow: hidden; }
 /* The chosen name in full, under a dropdown too narrow to show it (added only then) */
 .sel-full { font-size: var(--fs-md); line-height: 1.4; color: var(--text-2); margin-top: 6px; overflow-wrap: anywhere; }
 .field-error { font-size: var(--fs-label); color: var(--neg); font-weight: 600; margin-top: 6px; }
-.f2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--s3); }
+.f2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 var(--s3); }
 /* 6.3.2 (CTO review): paired fields share one label row and one box row (subgrid), so the boxes line up even when one
    label takes two lines; .pair is the same for compact sheets (labour) */
 .f2 > .field, .pair > .field { display: grid; grid-row: span 4; grid-template-rows: subgrid; align-content: start; }
 .f2 > .field > label, .pair > .field > label { align-self: end; }
-.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--s2); }
+.f2 > .field > *, .pair > .field > * { min-width: 0; }   /* a date box never spills into its neighbour */
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 var(--s2); }
 .pair > .field { margin: 0 !important; }
 .guide { font-size: var(--fs-label); color: var(--text-2); }   /* guidance that must be read (not a caption) */
 /* A list of names (vendor, event) gets the whole row so the chosen name reads in full */
