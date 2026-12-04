@@ -155,6 +155,15 @@ Pre-existing issues, not regressions of 6.2.1. Close these before v6.5 work star
 - Removing the last charged extra leaves no unintended revenue.
 - Keep the GST, payment, reconciliation and historical-quote safeguards.
 
+**Partly outsourced events** (owner, 4 Dec 2026, from a real corporate event: an outside caterer made the main food while our own counters ran beside it). Today an event is either all ours or all outsourced, so the caterer's dishes showed as "Our kitchen" and the past event still said "6 to order". Plan (mockup shown 4 Dec 2026):
+- A new "who makes it" choice for a dish: **Outside caterer (part of the event)**, next to Our kitchen, at the venue, buy ready-made and the counters. No change to stored data: such a dish is grouped under the existing outsourced head, like a counter.
+- The menu shows one row **Outside caterer · name · N dishes** (with its order and bill), while our counters keep their own rows and Order buttons, and Our kitchen lists only what we cook.
+- One tap on Our kitchen: **"Outside caterer makes these N"** moves all its dishes at once (the usual way to set up such an event).
+- The caterer's order lists only their dishes; their bill is an ordinary expense linked to that order; the event's contribution counts it like any cost (not "commission").
+- The function sheet lists the caterer's dishes apart from ours (Kitchen and Vendors copies).
+- After the event date, the menu no longer says "N to order": it says "Event over · N orders not recorded"; the menu-approval reminder is hidden.
+- Fully outsourced events stay as they are.
+
 **Function sheets**
 - The text and the pictures say the same things.
 - Long timings, titles, venues and instructions wrap and continue across pages in pictures (today only the first line of some header fields is drawn).
