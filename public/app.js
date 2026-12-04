@@ -1220,7 +1220,7 @@ function costingBlock(pl, noCosts) {
     <div class="metrics">
       <div class="metric"><div class="label">${tr(`Bill/plate · ${pl.guests}`, `बिल/ताट · ${pl.guests}`)}</div><div class="amt-md">${fmtCurrency(pl.billPerPlate)}</div></div>
       <div class="metric"><div class="label">Cost/plate – खर्च/ताट</div><div class="amt-md">${fmtCurrency(pl.costPerPlate)}</div></div>
-      <div class="metric"><div class="label">Contribution / plate – योगदान / ताट</div><div class="amt-md ${noCosts ? 'muted' : pl.profitPerPlate >= 0 ? 'pos' : 'neg'}">${fmtCurrency(pl.profitPerPlate)}</div></div>
+      <div class="metric"><div class="label">Contribution / plate – योगदान / ताट</div><div class="amt-md ${noCosts ? 'muted' : pl.profitPerPlate >= 0 ? 'pos' : 'neg'}">${noCosts && !pl.expTotal ? '—' : fmtCurrency(pl.profitPerPlate)}</div></div>
     </div>` : '';
   const used = pl.budgetUsed || 0;
   const tone = used > 100 ? 'neg' : used >= 90 ? 'due' : 'pos';
@@ -1326,6 +1326,9 @@ async function showEvDetail(id, { fromHistory = false } = {}) {
   const photos = await getPhotosForEvent(id);
   const phone = phoneDigits(ev.mobile);
   const noCosts = isOverdue(ev) && !ev.outsourced && !exps.length;
+  /* 6.3.2 (CTO review of #129): no cost recorded yet (upcoming or past): the bill is not a 100% margin. The contribution
+     shows as "before any costs" and the margin as unknown; the calculation itself is unchanged. */
+  const costsNone = !ev.outsourced && !exps.some(x => !x.draft);
   const outVen = ev.outsourced ? D.vendors.find(v => v.id === ev.outVenId) : null;
   const menu = menuById(ev.menu);
   const recon = reconStatus(ev, D.expenses);
@@ -1366,10 +1369,10 @@ async function showEvDetail(id, { fromHistory = false } = {}) {
       ${eventTools(ev)}
       <div class="metrics">
         <div class="metric"><div class="label">Expenses – खर्च</div><div class="amt-md">${fmtCurrency(exTot)}</div></div>
-        <div class="metric"><div class="label">${contributionLabel(ev, recon)}</div>${billSet(ev) ? `<div class="amt-md ${noCosts ? 'muted' : profit >= 0 ? 'pos' : 'neg'}">${fmtCurrency(profit)}</div>` : `<div class="amt-md muted" id="ev-contrib-unset">—</div><div class="meta">${tr('bill not set', 'बिल ठरले नाही')}</div>`}</div>
-        <div class="metric"><div class="label">Margin – मार्जिन</div><div class="amt-md ${noCosts ? 'muted' : profit >= 0 ? 'pos' : 'neg'}">${ev.billing > 0 ? margin + '%' : '—'}</div></div>
+        <div class="metric"><div class="label">${contributionLabel(ev, recon)}</div>${billSet(ev) && costsNone ? `<div class="amt-md muted" data-no-costs>${fmtCurrency(profit)}</div><div class="meta">${tr('before any costs', 'खर्चाआधी')}</div>` : billSet(ev) ? `<div class="amt-md ${noCosts ? 'muted' : profit >= 0 ? 'pos' : 'neg'}">${fmtCurrency(profit)}</div>` : `<div class="amt-md muted" id="ev-contrib-unset">—</div><div class="meta">${tr('bill not set', 'बिल ठरले नाही')}</div>`}</div>
+        <div class="metric"><div class="label">Margin – मार्जिन</div>${costsNone ? `<div class="amt-md muted" data-margin-unknown>—</div><div class="meta">${tr('once costs are in', 'खर्च नोंदल्यावर')}</div>` : `<div class="amt-md ${noCosts ? 'muted' : profit >= 0 ? 'pos' : 'neg'}">${ev.billing > 0 ? margin + '%' : '—'}</div>`}</div>
       </div>
-      ${ev.outsourced ? '' : costingBlock(plFull, noCosts)}
+      ${ev.outsourced ? '' : costingBlock(plFull, noCosts || costsNone)}
       ${phone ? `<div class="btn-row" style="margin-top:var(--s4)" id="ev-contact">
         <a class="btn btn-secondary" href="tel:+${esc(phone)}">${icon('phone', 18)}${tr('Call', 'कॉल')}</a>
         ${remindAmount(ev, pend) > 0
@@ -1616,13 +1619,13 @@ function renderLabRows() {
   if (labOpen >= labRows.length) labOpen = -1;
   const body = labRows.map((r, i) => isExtra(r) ? `
     <div class="lab-body" data-lab-body="${i}">
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--s2);margin-bottom:var(--s2)">
+      <div class="pair" style="margin-bottom:var(--s2)">
         <div class="field" style="margin:0"><label>Extra – जादा</label><select data-k="extra">${Object.entries(EXTRAS).map(([k, x]) => `<option value="${k}"${k === r.extra ? ' selected' : ''}>${esc(short(x.name))}</option>`).join('')}</select></div>
         <div class="field" style="margin:0"><label>Note – नोंद</label><input type="text" data-k="label" placeholder="${r.extra === 'other' ? 'e.g. Ice cream cutting' : 'optional'}" value="${esc(r.label || '')}"></div>
       </div>
       ${labVenBox(r, i)}
       ${usualBtn(r, i)}
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--s2)">
+      <div class="pair">
         <div class="field" style="margin:0"><label>Count – संख्या</label><input type="number" data-k="count" min="1" step="1" inputmode="numeric" value="${r.count || ''}"></div>
         <div class="field" style="margin:0"><label>Rate ₹ (later) – दर</label><input type="number" data-k="rate" min="1" inputmode="decimal" placeholder="${esc(rateHint(r))}" value="${r.rate || ''}"></div>
       </div>
@@ -1634,18 +1637,18 @@ function renderLabRows() {
       <div class="field" style="margin:0 0 var(--s2)"><label>Worker – मजूर</label><select data-k="role" aria-label="Worker type">${roles.map(h => `<option value="${esc(h)}"${h === r.role ? ' selected' : ''}>${esc(h)}</option>`).join('')}</select></div>
       ${jobSwitch(r, i)}
       ${labVenBox(r, i)}
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--s2);margin-bottom:var(--s2)">
+      <div class="pair" style="margin-bottom:var(--s2)">
         <div class="field" style="margin:0"><label>Meal – जेवण</label><select data-k="meal"><option value="">Whole event – पूर्ण कार्यक्रम</option>${labMeals().map(o => `<option value="${esc(o.v)}"${o.v === (r.svc ? `${r.meal}|${r.svc}` : r.meal || '') ? ' selected' : ''}>${esc(o.l)}</option>`).join('')}</select></div>
         <div class="field" style="margin:0"><label>People – किती जण</label><input type="number" data-k="people" min="0" step="1" inputmode="numeric" placeholder="optional" value="${r.people || ''}"></div>
       </div>
       ${jobDishPicker(r, i)}
       <div class="field" style="margin:0 0 var(--s2)"><label>${(r.dishes || []).length || kitchenDishes(labEvent(), r.meal, r.svc).length ? 'Other work – इतर काम' : 'Dishes or work – पदार्थ / काम'}</label><input type="text" data-k="items" maxlength="200" placeholder="${(r.dishes || []).length ? 'optional' : 'e.g. Hakka Noodles, Manchurian'}" value="${esc(r.items || '')}"></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--s2);margin-bottom:var(--s2)">
+      <div class="pair" style="margin-bottom:var(--s2)">
         <div class="field" style="margin:0"><label>Needed on – दिनांक</label><input type="date" data-k="date" value="${esc(r.date || '')}"></div>
         <div class="field" style="margin:0"><label>Time – वेळ</label><input type="time" data-k="time" value="${esc(r.time || '')}"></div>
       </div>
       <label class="check-row" style="margin:0 0 var(--s2)"><input type="checkbox" data-k="confirmed"${r.confirmed ? ' checked' : ''}><span>${tr('Contractor confirmed (no charge yet is fine)', 'ठेकेदाराने होकार दिला')}</span></label>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--s2);margin-bottom:var(--s2)">
+      <div class="pair" style="margin-bottom:var(--s2)">
         <div class="field" style="margin:0"><label>Agreed ₹ – ठरलेली मजुरी</label><input type="number" data-k="rate" min="0" inputmode="decimal" placeholder="${esc(rateHint(r))}" value="${r.rate || ''}"></div>
         <div class="field" style="margin:0"><label>Final ₹ (later) – अंतिम</label><input type="number" data-k="final" min="0" inputmode="decimal" placeholder="if different" value="${r.final || ''}"></div>
       </div>
@@ -1659,7 +1662,7 @@ function renderLabRows() {
       </div>
     </div>` : `
     <div class="lab-body" data-lab-body="${i}">
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--s2);margin-bottom:var(--s2)">
+      <div class="pair" style="margin-bottom:var(--s2)">
         <div class="field" style="margin:0"><label>Worker – मजूर</label><select data-k="role" aria-label="Worker type">${roles.map(h => `<option value="${esc(h)}"${h === r.role ? ' selected' : ''}>${esc(h)}</option>`).join('')}</select></div>
         <div class="field" style="margin:0"><label>Rate ₹ per shift (later) – दर</label><input type="number" data-k="rate" min="1" inputmode="decimal" placeholder="${esc(rateHint(r))}" value="${r.rate || ''}"></div>
       </div>
@@ -2340,7 +2343,7 @@ function renderMenuReview() {
   const ev = D.events.find(e => e.id === curRef); if (!ev) return;
   const meals = MEAL_ORDER.filter(m => (ev.meals || []).includes(m));
   const heads = EXPENSE_HEADS['Live Counter'].filter(h => !/counter setup/i.test(h));
-  const sel = (i, k, opts, v) => `<select data-md="${i}" data-k="${k}" style="flex:1;min-width:0">${opts.map(([val, label]) => `<option value="${esc(val)}"${val === v ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select>`;
+  const sel = (i, k, opts, v) => `<div class="field md-sel"><select data-md="${i}" data-k="${k}">${opts.map(([val, label]) => `<option value="${esc(val)}"${val === v ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select></div>`;
   // A heading we could not read: its dishes were not added to the meal above it; the user chooses (5.2.1)
   const unsure = menuUnsure.length ? `<div class="meta due" role="status" data-menu-unsure style="margin:var(--s2) 0">${tr(
     `Not sure which meal: ${menuUnsure.map(h => `“${esc(h)}”`).join(', ')}. The dishes after it are not added to the meal above. Choose their meal below, or write the heading as Breakfast, Lunch, High tea, Dinner or Late night.`,
@@ -2349,8 +2352,8 @@ function renderMenuReview() {
     + menuDraft.map((d, i) => `<div class="check-row" style="flex-direction:column;align-items:stretch;gap:6px;cursor:default">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:var(--s2)"><span class="title-sm trunc" data-nl>${esc(d.name)}</span>
         <button type="button" class="icon-btn" data-md-del="${i}" aria-label="Remove dish">${icon('x', 16)}</button></div>
-      <div class="field md-sels" style="display:flex;gap:var(--s2);margin:0">
-        ${ev.outsourced ? '' : sel(i, 'head', [['', 'Our kitchen – आपले किचन'], ['@venue', 'We cook it at the venue – साइटवर'], OUT_PICK, ...SRC_OPTS, ...heads.map(h => [h, h])], whoValue(d))}${d.part ? `<span class="meta" style="align-self:center">${tr('part', 'थोडे')}</span>` : ''}
+      <div class="md-sels">
+        ${ev.outsourced ? '' : sel(i, 'head', [['', 'Our kitchen – आपले किचन'], ['@venue', 'We cook it at the venue – साइटवर'], OUT_PICK, ...SRC_OPTS, ...heads.map(h => [h, h])], whoValue(d))}${d.part ? `<span class="meta md-part">${tr('part', 'थोडे')}</span>` : ''}
         ${meals.length > 1 || isUnassigned(ev, d) ? sel(i, 'meal', [...(isUnassigned(ev, d) ? [[d.meal, `${MEALS[d.meal]} (not in this event) – choose`]] : []), ['', 'All meals – सर्व जेवण'], ...meals.map(m => [m, MEALS[m]])], d.meal || '') : ''}
       </div></div>`).join('') : '');
 }
@@ -3020,9 +3023,9 @@ async function saveQuotes(mutate, extra = {}) {
 // A repeated meal's name on a quote (6.2.2): its own label, e.g. "Dinner · 12 Dec"
 const qMealName = l => l.svc ? String(l.label || MEALS[l.meal]) : MEALS[l.meal];
 const cleanLines = lines => lines.map(l => l.kind === 'meal' ? { kind: 'meal', meal: l.meal, ...(l.svc ? { svc: l.svc, label: String(l.label || '').slice(0, 80) } : {}), guests: Number(l.guests), rate: Number(l.rate), ...(l.menu ? { menu: l.menu } : {}) }
-  : l.kind === 'item' && hasQty(l) ? (q2 => ({ kind: 'item', label: String(l.label).trim(), qty: q2, rate: toPaise(l.rate) / 100, ...(l.unit ? { unit: String(l.unit).slice(0, 20) } : {}),
+  : l.kind === 'item' && hasQty(l) ? (q2 => ({ kind: 'item', ...(l.xid ? { xid: String(l.xid).slice(0, 40) } : {}), label: String(l.label).trim(), qty: q2, rate: toPaise(l.rate) / 100, ...(l.unit ? { unit: String(l.unit).slice(0, 20) } : {}),
       amt: extraAmountP({ charge: 'piece', qty: q2, rate: toPaise(l.rate) / 100 }) / 100 }))(Math.round(Number(l.qty) * 100) / 100)
-  : { kind: l.kind, label: String(l.label).trim(), amt: Number(l.amt) });
+  : { kind: l.kind, ...(l.kind === 'item' && l.xid ? { xid: String(l.xid).slice(0, 40) } : {}), label: String(l.label).trim(), amt: Number(l.amt) });
 async function saveQuoteDraft() {
   readQuoteForm();
   const err = checkQuote(quoteDraft); if (err) { showToast(err + ' – तपासा', 'error'); return null; }
@@ -3035,10 +3038,18 @@ async function saveQuoteDraft() {
 /* 6.2.0 (owner's phone test): the accepted quote is the agreement, so its items become the event's charged extras (as its
    meals become the meal plan). An extra already on the event keeps its team details (work, meal, time, note) by name;
    extras included in the package stay as they are. Drafts and sent quotes change nothing on the event. */
+/* 6.3.2 (CTO review of #129): each quote line finds its own extra. A line drafted from an extra carries its id (xid) and
+   gets that extra back; a line without one (older quotes, or typed by hand) takes an unclaimed extra of the same name.
+   One extra is never given to two lines, so two "Counter setup" extras for lunch and dinner keep their own id, meal and
+   notes. */
 function extrasFromQuote(e, qt) {
   const old = Array.isArray(e.extras) ? e.extras : [], key = n => String(n || '').trim().toLowerCase();
-  const charged = (qt.lines || []).filter(l => l.kind === 'item').map(l => {
-    const was = old.find(x => x.charge !== 'included' && key(x.name) === key(l.label));
+  const lines = (qt.lines || []).filter(l => l.kind === 'item'), used = new Set();
+  const claimed = new Set(lines.map(l => l.xid).filter(id => old.some(x => x.id === id && x.charge !== 'included')));
+  const charged = lines.map(l => {
+    const mine = l.xid && !used.has(l.xid) ? old.find(x => x.id === l.xid && x.charge !== 'included') : null;
+    const was = mine || old.find(x => x.charge !== 'included' && !used.has(x.id) && !claimed.has(x.id) && key(x.name) === key(l.label));
+    if (was) used.add(was.id);
     const keep = { id: was?.id || uid('XT'), ...Object.fromEntries(['work', 'meal', 'time', 'note', 'unit'].filter(k => was?.[k] !== undefined).map(k => [k, was[k]])) };
     const name = String(l.label).trim().slice(0, 80);
     return l.qty ? { ...keep, name, charge: 'piece', qty: l.qty, rate: l.rate, ...(l.unit ? { unit: l.unit } : {}) } : { ...keep, name, charge: 'fixed', amt: l.amt };
@@ -3375,7 +3386,7 @@ function menuSection(ev) {
   const sharedBuys = many ? buys.filter(r => r.svc === '') : [];
   const outRow = ev.outsourced && rows.length ? `<div class="card list">${rows.map(r => moCounterRow(ev, r, rows)).join('')}
       <div class="meta" style="padding:var(--s3) 0">${tr('Outsourced event: the full menu goes to the caterer doing the event.', 'आउटसोर्स कार्यक्रम: संपूर्ण मेनू त्या केटररला जातो.')}</div></div>` : '';
-  const tip = !ev.outsourced && dishes.some(d => !isUnassigned(ev, d)) ? `<div class="meta mo-tip">${tr('Tap a dish to change where it comes from', 'पदार्थ कुठून येतो ते बदलण्यासाठी टॅप करा')}</div>` : '';
+  const tip = !ev.outsourced && dishes.some(d => !isUnassigned(ev, d)) ? `<div class="meta guide mo-tip">${tr('Tap a dish to change where it comes from', 'पदार्थ कुठून येतो ते बदलण्यासाठी टॅप करा')}</div>` : '';
   // Two ways in, as before: Add menu (one meal) and Edit (every meal at once, e.g. a pasted menu with meal headings)
   return `<div class="sec"><span class="sec-title">Menu & orders – मेनू व ऑर्डर</span>
       <div class="row-btns mo-btns">${noMeals ? '' : `<button type="button" class="btn-sm" data-action="svc-add">${icon('plus', 16)}${tr('Add menu', 'मेनू जोडा')}</button>`}

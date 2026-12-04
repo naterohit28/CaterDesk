@@ -607,6 +607,8 @@ export async function prepareImport(payload) {
       if (row.gst !== undefined && (!row.gst || !(Number(row.gst.rate) > 0 && Number(row.gst.rate) <= 100) || (amount(row.gst.taxable, 'GST taxable amount'), amount(row.gst.amount, 'GST'), false)
         || (row.gst.from !== undefined && typeof row.gst.from !== 'string'))) throw new Error('Invalid GST');
       if (row.quotes?.some(qt => qt.gst !== undefined && (!qt.gst || !(Number(qt.gst.rate) > 0 && Number(qt.gst.rate) <= 100) || (amount(qt.gst.taxable, 'GST taxable amount'), false)))) throw new Error('Invalid quote');
+      // 6.3.2: a quote item drafted from an extra names it (xid)
+      if (row.quotes?.some(qt => qt?.lines?.some(l => l?.xid !== undefined && (l.kind !== 'item' || typeof l.xid !== 'string' || !l.xid || l.xid.length > 40)))) throw new Error('Invalid quote');
       // 6.2.2: where the bill came from (calculated, agreed, accepted quote); a quote line for a repeated meal names its service
       if (row.billFrom !== undefined && !['calc', 'agreed', 'quote'].includes(row.billFrom)) throw new Error('Invalid bill');
       if (row.quotes?.some(qt => qt?.lines?.some(l => l?.kind === 'meal' && ((l.svc !== undefined && (typeof l.svc !== 'string' || !l.svc || l.svc.length > 40)) || (l.label !== undefined && (typeof l.label !== 'string' || l.label.length > 80)))))) throw new Error('Invalid quote');
