@@ -1,6 +1,6 @@
 # CaterDesk product roadmap
 
-**Status (29 Nov 2026):** live version **6.2.0**. **6.2.1** (labour and order maintenance, compact labour sheet) is in PR #127, awaiting the owner's approval. **Before any new feature work, the v6.2.x maintenance backlog below is closed** (CTO review of PR #127, 29 Nov 2026): small, separately tested fixes for money, privacy and function-sheet exports. **v6.5 starts only when the owner directs it.** A full UI/UX stress test on the phone is planned for the week of 6 Dec 2026. Each release adds one plain-language line to the in-app "What's new" (`WHATS_NEW` in app.js). Engineering rules: [AGENTS.md](../AGENTS.md).
+**Status (4 Dec 2026):** live version **6.2.1** (PR #127). **6.2.2** (money fixes, PR #128) and **6.3.0** (design system, PR #129) approved by the owner to merge in that order once each passes its full tests. **Before any new feature work, the v6.2.x maintenance backlog below is closed** (CTO review of PR #127, 29 Nov 2026): small, separately tested fixes for money, privacy and function-sheet exports. **v6.5 starts only when the owner directs it.** A full UI/UX stress test on the phone is planned for the week of 6 Dec 2026. Each release adds one plain-language line to the in-app "What's new" (`WHATS_NEW` in app.js). Engineering rules: [AGENTS.md](../AGENTS.md).
 
 ## Objective
 Make CaterDesk a compact, reliable catering operations and money app that cuts paperwork, admin time, repeated entry and forgotten transactions for independent Indian caterers (operators aged 40–70, coming from paper, Excel and WhatsApp).
@@ -66,8 +66,9 @@ The owner's spreadsheet was checked read-only, outside this repository, in Nov 2
 | **6.2.0** | **Client extras and a function sheet for each reader** (owner, 29 Nov 2026; CTO go) | **Shipped 29 Nov 2026 (live).** Extras charged besides the meals (per piece, fixed, or included in the package) on the bill, quotes and function sheet; function sheet as Everything / Kitchen / Vendors, all meals or one, text or pictures made on the phone. Builds on the quote and money engine (whole paise); no parallel calculation |
 | 6.2.1 | Labour and order maintenance (owner's findings, CTO review) | PR #127: orders and purchases remember the date they were made for (`forDate`: the meal service's own date, else the event's), so early deliveries are not flagged and moves are; compact labour sheet for big events; voice-added labour lines open for a check |
 | 6.2.2 | Money fixes from the CTO review | Bill origin remembered (calculated / agreed / quote); repeated meals charged on top everywhere; quotes keep repeated meals and extras in step; `checkQuote()` limits; last extra removed leaves no amount |
+| 6.3.0 | Design system (owner, 3 Dec 2026) | One type scale, spacing, control sizes and components for every screen (`docs/DESIGN_SYSTEM.md`), checked by `tests/design-system.cjs`. Screen only, no data change |
 | **6.2.x** | **Maintenance backlog (before v6.5)** | Money, privacy and export fixes listed below, each small and separately tested |
-| **6.5.0** | **CaterDesk Smart: an app that understands how you work** (approved direction) | One public release built from six work packages (below). The first commercial pilot milestone |
+| **6.5.0** | **CaterDesk Smart: an app that understands how you work** (approved direction) | One public release built from eight work packages (below), including **Smart Quote & Cost Intelligence (6.5-H)**. The first commercial pilot milestone |
 | 7.0 (proposed) | CaterDesk Intelligence: one assistant | Questions answered from the caterer's own confirmed records and the existing calculations ("Aaj kya kaam baaki hai?", lowest-margin events, supplier price rises, quotation from similar past events) |
 | 7.5 (proposed) | Reading bills and documents | Optional, with the owner's approval for any outside service |
 | 8.0 (proposed) | Business intelligence and analytics | |
@@ -95,7 +96,7 @@ All 556 pass with zero safety violations (independently re-run by the CTO on PR 
 
 Target sentences (become regression tests): "Sabzi ka 4500 cash diya" (paid vegetables), "Bay of Snacks ka 2490 udhaar hai" (credit with that supplier), "Client ne 50 thousand advance diya" (client receipt), "Ramesh ko 10 hazaar diye" (possible settlement: ask), "Kal Vashi mein 100 plates ka birthday hai" (quick event), "Dinner ke liye 15 boys bulana" (labour need), "Chinese ke liye noodles aur Manchurian, 2 log" (cooking assignment), "Kirana wale ko 25 kilo rice aur 10 kilo sugar" (multi-item order), "Dinner 350 se 400 plates ho gaya" (guest change for approval), "Naya vegetable supplier add karo" (vendor form).
 
-### v6.5: one release, six work packages (owner, 28 Nov 2026)
+### v6.5: one release, eight work packages (owner, 28 Nov 2026; F–H reorganised 4 Dec 2026)
 Built and tested as separate work packages, each in its own commits and reviewable PRs (never one oversized change), and released together as v6.5.0. **v6.5 work starts only after v6.0 has passed its release requirements.** No merge or deployment without the owner's authorisation.
 
 | Package | Scope |
@@ -105,9 +106,40 @@ Built and tested as separate work packages, each in its own commits and reviewab
 | **6.5-C** Compact event workspace | Planning, menus, cooks, orders, deliveries, labour, expenses, billing, payments and closure connected in one place, with fewer screens, taps and repeats. Reuses the existing records, components and financial engine |
 | **6.5-D** Multi-event coordination | Same-day view across events: supplier needs, contractors and attendance, deliveries, shortages, shared bills, collections, payments, unfinished work. Each event keeps its own identity and money. No compulsory inventory or production system |
 | **6.5-E** Simple and Pro mode | Simple: everyday work (quick entry and voice, expenses, orders, labour, deliveries, receipts, pending work). Pro: everything (quotes, ledgers, contribution, reconciliation, closing reports, recommendations). Same database, rules and money engine; switching changes no record. An interface preference, not a permission |
-| **6.5-F** Usability and pilot readiness | The backlog below, performance work backed by benchmarks, accessibility and Android usability, and a controlled pilot with real catering operators (not only synthetic examples) |
+| **6.5-F** Connectivity preferences | What works offline and what needs the internet, and the owner's choices about it (named in the CTO review of 4 Dec 2026). **Scope to be written in from the owner's earlier decisions before work starts** |
+| **6.5-G** Performance and commercial readiness | (was 6.5-F) The backlog below, performance work backed by benchmarks, accessibility and Android usability, onboarding, and a controlled pilot with real catering operators (not only synthetic examples) |
+| **6.5-H** Smart Quote & Cost Intelligence | Estimate what an event will cost us before quoting, then recommend a price for a target margin; learn from every reconciled event. Details below. Developed and tested on its own; starts only after the v6.2.x backlog is closed and the owner directs v6.5 |
 
 Must be preserved throughout: event and vendor IDs, offline use, encrypted backups, historical records, integer-paise accounting, reconciliation and the transaction safeguards.
+
+### 6.5-H Smart Quote & Cost Intelligence (owner's original quotation vision, 10 Nov 2026; brought back 4 Dec 2026)
+**Why:** CaterDesk manages an event well once the price is decided. The original aim was to help decide the price: predict costs, protect the contribution before booking, and learn from completed events. Avoiding one underquoted wedding can pay for the app for years.
+
+**Where it starts from (verified in the 6.3.0 source, 4 Dec 2026):**
+- `updateQuote()` (Edit event): the reconciled cost per plate of past events with the same menu, else the same event type; the margin at the current bill; the minimum price for a 30% margin (`priceForMargin`).
+- `pastSuggestions()`: expected costs, past selling prices, usual suppliers, labour rates and venue costs from earlier events.
+- `nextQuoteDraft()`: a quote from the event's meals, guests, rates, repeated meals and extras.
+- Venue logistics are recorded on the event, but only as reminders.
+- Limits today: past events are matched only by menu or event type; cost per guest uses the largest meal's guests (`eventGuests`), so breakfast, lunch and dinner are not costed separately; venue, service type, menu complexity, live counters, labour, equipment and transport do not enter the estimate.
+
+**What it has to understand (each an input, kept separate):**
+- **Venue and infrastructure:** banquet hall, lawn, open ground, house, office, society, hotel; kitchen, power, water, access, royalty (from the existing venue logistics).
+- **Service type** (new, independent of venue): pickup, parcel delivery, delivery with setup, standard buffet, full service, premium, traditional sit-down, outsourced, hybrid.
+- **Menu spread, at category level:** courses, premium items, live counters, specialist cooking, how each dish is sourced. No recipe costing or inventory.
+- **Who provides what:** own ingredients plus hired specialist labour (Chinese, roti) is costed differently from vendor counters paid per plate (chaat, dosa). Live counters are never treated as one kind.
+- **Each meal on its own,** including repeated meals.
+
+**Cost estimate (an internal worksheet, filled from the event):** grocery, vegetables, dairy, starters, counters, cooking labour, service labour, transport, equipment and setup, gas and utilities, disposables and cleaning, venue royalty, extras, contingency (owner-set). Each line says where its figure comes from: past reconciled events (which ones, how many), a supplier's usual rate, a labour rate, or the owner's own estimate. **With too little history the line asks for an estimate; it never invents a rate.**
+
+**Price:** selling price = estimated cost ÷ (1 − target margin), shown for several margins (e.g. 20–40%) with the per-plate figure; the owner picks the commercial price. GST stays with the existing quote controls. A change (guests, a counter removed, paneer instead of vegetables, another venue, parcel instead of full service, an extra breakfast) recalculates the affected lines, not the whole bill × guests.
+
+**Learning:** every reconciled event improves the estimate: venue patterns, supplier per-plate rates, staffing for similar events, menu combinations that cost more than the package, fixed costs on small events, past selling prices, recent price rises. Every recommendation shows its sources, sample size, assumptions and what is missing.
+
+**Quote page:** keep today's editor and add a preparation layer: **Build** (guests, menu, venue, service type, infrastructure, sourcing; prefilled from the event) → **Cost & Price** (estimate, breakdown, margin target, comparable events, missing-cost warnings, recommended price, scenarios) → **Client Quote** (today's quote, annexure, extras, discounts, GST, share or PDF, acceptance). Two paths: **Quick Quote** (package, guests, card rate, manual price) and **Smart Quote** (full estimate, reviewed before generating).
+
+**How it is built:** business rules, local business memory (6.5-B), a deterministic costing engine on the existing whole-paise money code, and the existing language layer (`nl.js`) to read a typed or spoken enquiry ("300 people, lawn in Thane, premium veg buffet with chaat and Chinese, full service, 30% margin"). Offline; no paid AI service. The owner confirms every figure.
+
+**Rules:** recommendations only; a quote's money changes only when the owner confirms. New event fields (such as service type) need the owner's approval before the database changes. Test with synthetic events; check the estimate against real reconciled events only on the owner's device.
 
 Product names: v5 CaterDesk (manage your catering business) · v6.0 CaterDesk Voice (speak instead of typing) · v6.5 CaterDesk Smart · v7 CaterDesk Intelligence (your business assistant) · v8 CaterDesk Business Intelligence.
 
@@ -123,6 +155,15 @@ Pre-existing issues, not regressions of 6.2.1. Close these before v6.5 work star
 - Removing the last charged extra leaves no unintended revenue.
 - Keep the GST, payment, reconciliation and historical-quote safeguards.
 
+**Partly outsourced events** (owner, 4 Dec 2026, from a real corporate event: an outside caterer made the main food while our own counters ran beside it). Today an event is either all ours or all outsourced, so the caterer's dishes showed as "Our kitchen" and the past event still said "6 to order". Plan (mockup shown 4 Dec 2026):
+- A new "who makes it" choice for a dish: **Outside caterer (part of the event)**, next to Our kitchen, at the venue, buy ready-made and the counters. No change to stored data: such a dish is grouped under the existing outsourced head, like a counter.
+- The menu shows one row **Outside caterer · name · N dishes** (with its order and bill), while our counters keep their own rows and Order buttons, and Our kitchen lists only what we cook.
+- One tap on Our kitchen: **"Outside caterer makes these N"** moves all its dishes at once (the usual way to set up such an event).
+- The caterer's order lists only their dishes; their bill is an ordinary expense linked to that order; the event's contribution counts it like any cost (not "commission").
+- The function sheet lists the caterer's dishes apart from ours (Kitchen and Vendors copies).
+- After the event date, the menu no longer says "N to order": it says "Event over · N orders not recorded"; the menu-approval reminder is hidden.
+- Fully outsourced events stay as they are.
+
 **Function sheets**
 - The text and the pictures say the same things.
 - Long timings, titles, venues and instructions wrap and continue across pages in pictures (today only the first line of some header fields is drawn).
@@ -134,9 +175,9 @@ Pre-existing issues, not regressions of 6.2.1. Close these before v6.5 work star
 - Bilingual layouts that overflow; new Marathi labels for checks and decisions.
 - Exact money amounts stay readable; incomplete costs and provisional margins shown neutrally.
 
-**Performance and scale (6.5-F unless needed earlier):** page-by-page unpaid bills, reports and backups benchmarked with large data and many bill photos, entry-level Android phones, larger fonts.
+**Performance and scale (6.5-G unless needed earlier):** page-by-page unpaid bills, reports and backups benchmarked with large data and many bill photos, entry-level Android phones, larger fonts.
 
-### Smaller items still open (go into 6.5-F unless fixed earlier)
+### Smaller items still open (go into 6.5-G unless fixed earlier)
 Simpler payment entry (with v6) · wider Hinglish vocabulary (from phone feedback) · outsourced charge status: agreed, incurred, paid, unpaid (with quick events and voice) · multi-event closing report (6.5) · check supplier-order revisions and partial deliveries, and free-form quantities, against real catering lists before v6 orders · Excel export (after the voice MVP), import later · page-by-page unpaid-bill list (before commercial scale) · Google Drive sync, multi-device and staff use (commercial) · licensing and subscriptions (before launch).
 
 ### 5.2.x: meals, menus and sourcing (owner's additional requirements, 26 Nov 2026)

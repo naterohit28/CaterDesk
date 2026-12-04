@@ -28,7 +28,7 @@ import * as drive from './drive-backup.js';
 import { DRIVE_CLIENT_ID, DRIVE_ORIGINS } from './drive-config.js';
 
 // Shown in Settings; bump with each release so the phone can confirm which code it runs
-const APP_BUILD = '6.2.2';
+const APP_BUILD = '6.3.0';
 
 /* ── STATE ───────────────────────────────────────── */
 // drafts: bills snapped but not filled in yet. Stored in the expenses store with
@@ -362,7 +362,8 @@ function saveExpSnapshot() {
    the app so it works offline. Each release adds one entry (version, release date, English and Marathi). No popup after
    updates: only an entry marked `intro` (a notable change) shows a small card on Home once, which can be dismissed. */
 const WHATS_NEW = [
-  { v: '6.2.2', date: '2026-11-29', intro: true, en: 'The bill now says where it came from: calculated from meals + extras, agreed with the client, or from an accepted quote. Only a calculated bill changes when you add an extra or change a meal price; an agreed bill never does. A meal served again (like a second dinner) is now charged on top, on the event page, in Edit event and in quotes. Quotes refuse an amount that is not quantity × rate.', mr: 'बिल कुठून आले ते आता दिसते: जेवण + अतिरिक्त यावरून, ग्राहकाशी ठरलेले, किंवा मान्य कोटेशनवरून. फक्त हिशोबाने आलेले बिल अतिरिक्त किंवा जेवणाचा दर बदलल्यावर बदलते; ठरलेले बिल कधीच नाही. पुन्हा दिलेले जेवण (जसे दुसरे रात्रीचे जेवण) आता बिलात जोडले जाते. कोटेशनमध्ये संख्या × दर न जुळणारी रक्कम स्वीकारली जात नाही.' },
+  { v: '6.3.0', date: '2026-12-03', intro: true, en: 'One look across the whole app: text is a little larger and the same size for the same kind of label everywhere, Marathi is no longer smaller than English, and buttons and boxes are easier to tap. Amounts are never cut short. The Add button now has its own bar above the menu, so it no longer covers the meal tabs.', mr: 'संपूर्ण अ‍ॅप एकसारखे: अक्षरे थोडी मोठी व सगळीकडे सारखी, मराठी इंग्रजीपेक्षा लहान नाही, बटणे दाबायला सोपी. रक्कम कधीच अर्धवट दिसत नाही. जोडा बटण आता मेनूच्या वर स्वतःच्या पट्टीत, त्यामुळे जेवणाचे टॅब झाकत नाही.' },
+  { v: '6.2.2', date: '2026-11-29', en: 'The bill now says where it came from: calculated from meals + extras, agreed with the client, or from an accepted quote. Only a calculated bill changes when you add an extra or change a meal price; an agreed bill never does. A meal served again (like a second dinner) is now charged on top, on the event page, in Edit event and in quotes. Quotes refuse an amount that is not quantity × rate.', mr: 'बिल कुठून आले ते आता दिसते: जेवण + अतिरिक्त यावरून, ग्राहकाशी ठरलेले, किंवा मान्य कोटेशनवरून. फक्त हिशोबाने आलेले बिल अतिरिक्त किंवा जेवणाचा दर बदलल्यावर बदलते; ठरलेले बिल कधीच नाही. पुन्हा दिलेले जेवण (जसे दुसरे रात्रीचे जेवण) आता बिलात जोडले जाते. कोटेशनमध्ये संख्या × दर न जुळणारी रक्कम स्वीकारली जात नाही.' },
   { v: '6.2.1', date: '2026-11-29', en: 'Orders and purchases delivered a day or two before the event are no longer marked “sent for another date”; only a moved event or meal is; an older order delivered early says “check”. The labour card has “+ Add”, and a new worker line opens ready to fill. A long dish name no longer makes the labour sheet scroll sideways. The labour sheet is now compact for big events: workers by shift, cooks by order, and fare and fees, each worker type on one line with its total; tap a line to change it, and anything missing (short, no rate, dishes not given) shows in orange. New “+ Cook by order” button.', mr: 'कार्यक्रमाच्या आदल्या दिवशी येणाऱ्या ऑर्डरवर आता “दुसऱ्या तारखेसाठी” असे दिसत नाही; फक्त कार्यक्रम किंवा जेवण हलवल्यास दिसते; आधी येणाऱ्या जुन्या ऑर्डरवर “तपासा” दिसते. मजूर कार्डवर “+ जोडा”; नवीन ओळ लगेच भरता येते. लांब पदार्थाच्या नावाने मजूर शीट बाजूला सरकत नाही. मोठ्या कार्यक्रमासाठी मजूर शीट आता छोटी: शिफ्टप्रमाणे मजूर, ऑर्डरप्रमाणे आचारी, भाडे व फी; प्रत्येक प्रकार एका ओळीत; बदलण्यासाठी ओळीवर टॅप करा; कमी आलेले, दर नाही, पदार्थ नाहीत हे नारिंगी रंगात. नवीन “+ आचारी” बटण.' },
   { v: '6.2.0', date: '2026-11-29', intro: true, en: 'Extras for the client: on the event, add counter setup, a bhatji package, nadaswaram, thamboolam or any item, charged per piece, as a fixed amount, or included in the package. The bill shows meals + extras, quotes list them (quantity × rate, or the amount only), and your usual rates fill in. The function sheet now asks who it is for (Everything, Kitchen or Vendors) and which meal, and can be sent as text or as pictures, made on the phone even offline.', mr: 'ग्राहकासाठी अतिरिक्त: कार्यक्रमात काउंटर सेटअप, भटजी, नादस्वरम, तांबूलम किंवा कोणतीही बाब जोडा: नगानुसार, ठरलेली रक्कम किंवा पॅकेजमध्ये. बिलात जेवण + अतिरिक्त दिसते, दरपत्रकात त्या ओळी येतात. फंक्शन शीट आता कोणासाठी (सर्व, किचन, विक्रेते) व कोणते जेवण विचारते, आणि मजकूर किंवा चित्र म्हणून पाठवता येते.' },
   { v: '6.1.0', date: '2026-11-29', intro: true, en: 'One Menu & orders section on the event page: tap a meal (Breakfast, Lunch, High tea, Dinner) to see only that meal. Each dish is listed once, under who makes it: our kitchen, a counter with its order, or an item to buy. A dot shows a meal with something still to order. Guests and price per plate can now be changed in the meal’s menu sheet, and breakfast and high tea packages are easier to find there.', mr: 'कार्यक्रमात एकच "मेनू व ऑर्डर" विभाग: जेवण निवडा (नाश्ता, दुपारचे, हाय टी, रात्रीचे), फक्त त्याचाच मेनू दिसेल. प्रत्येक पदार्थ एकदाच, बनवणाऱ्याखाली: आपले किचन, काउंटर व त्याची ऑर्डर, किंवा विकत घ्यायचे. ठिपका म्हणजे अजून ऑर्डर बाकी. जेवणाच्या मेनूमध्येच पाहुणे व प्रति ताट दर बदलता येतो; नाश्ता व हाय टी पॅकेज सहज सापडतात.' },
@@ -404,7 +405,7 @@ function whatsNewCard() {
   if (!w?.intro || readPref('ffv2_intro_seen', '') === APP_BUILD) return '';
   if (!readPref('ffv2_seen_build', '') && !D.events.length && !D.expenses.length) return '';
   return `<div class="card pad" id="whatsnew-intro" style="display:flex;gap:var(--s2);align-items:flex-start;margin-bottom:var(--s3)">
-    <div style="flex:1"><div class="title-sm">${tr(`New in ${APP_BUILD}`, `${APP_BUILD} मध्ये नवीन`)}</div><div class="meta" style="white-space:normal">${tr(esc(w.en), esc(w.mr))}</div>
+    <div style="flex:1"><div class="title-sm">${tr(`New in ${APP_BUILD}`, `${APP_BUILD} मध्ये नवीन`)}</div><div class="meta wn-text" style="white-space:normal">${tr(esc(w.en), esc(w.mr))}</div>
       <button type="button" class="btn-sm" data-action="whatsnew-open" style="margin-top:var(--s2)">${tr("See what's new", 'नवीन काय')}</button></div>
     <button type="button" class="icon-btn" data-action="whatsnew-dismiss" aria-label="Dismiss">${icon('x', 16)}</button></div>`;
 }
@@ -863,14 +864,14 @@ function todayCard() {
   const when = ev => on(ev, t) ? 'today' : on(ev, tm) ? 'tomorrow' : '';
   const soon = D.events.map(ev => ({ ev, w: when(ev) })).filter(r => r.w)
     .sort((a, b) => (a.w === b.w ? 0 : a.w === 'today' ? -1 : 1) || (a.ev.time || '').localeCompare(b.ev.time || ''));
-  const head = `<div class="sec"><span class="sec-title">${tr('Today', 'आज')} – ${esc(fmtDate(t))}</span>${soon.length ? `<span class="meta">${soon.length}</span>` : ''}</div>`;
+  const head = `<div class="sec"><span class="sec-title">${tr(`Today – ${esc(fmtDate(t))}`, `आज – ${esc(fmtDate(t))}`)}</span>${soon.length ? `<span class="meta">${soon.length}</span>` : ''}</div>`;
   if (!soon.length) {
     const next = D.events.filter(e => e.date > tm).sort((a, b) => a.date.localeCompare(b.date))[0];
     return head + `<div class="card list" id="today-list">${next ? `
       <div class="row" role="button" tabindex="0" data-action="evdetail" data-id="${esc(next.id)}">
         <div class="row-ic">${icon('calendar', 18)}</div>
         <div class="row-body"><div class="title-sm trunc">${tr('No events today or tomorrow', 'आज-उद्या कार्यक्रम नाही')}</div>
-          <div class="meta trunc">${tr('Next', 'पुढील')}: <span data-nl>${esc(next.name)}</span> · ${esc(fmtDate(next.date))}</div></div>
+          <div class="meta trunc"><span class="t-in">${tr('Next', 'पुढील')}</span>: <span data-nl>${esc(next.name)}</span> · ${esc(fmtDate(next.date))}</div></div>
         ${icon('chevron', 18)}
       </div>` : `<div class="row"><div class="row-body"><div class="meta">${tr('No upcoming events', 'आगामी कार्यक्रम नाहीत')}</div></div></div>`}</div>`;
   }
@@ -971,7 +972,7 @@ function rHome() {
     (needBackup ? `
       <div class="card" style="margin-top:var(--s3)">
         <div class="note warning" style="align-items:center"><span class="note-ic">${icon('download', 16)}</span>
-          <div style="flex:1">${backupDays === null
+          <div class="note-text">${backupDays === null
             ? tr('You have never backed up. If this phone is lost, your data is gone.', 'तुम्ही कधीही बॅकअप घेतलेला नाही.')
             : tr(`Last backup ${backupDays} days ago`, `शेवटचा बॅकअप ${backupDays} दिवसांपूर्वी`)}</div>
           <button type="button" class="btn-sm" data-action="export">${tr('Back up', 'बॅकअप')}</button></div>
@@ -2900,7 +2901,7 @@ function renderQuote() {
     const mealOpts = sel => Object.entries(MEALS).map(([k, v]) => `<option value="${k}"${k === sel ? ' selected' : ''}>${v}</option>`).join('');
     q('quote-body').innerHTML = `
       ${cur.lines.some(l => l.kind === 'meal') ? `<div class="q-head" aria-hidden="true"><span>${tr('Meal', 'जेवण')}</span><span>${tr('Guests', 'पाहुणे')}</span><span>${tr('₹ / plate', '₹ / ताट')}</span><span></span></div>` : ''}
-      <div id="quote-lines">${cur.lines.map((l, i) => `<div class="q-line${l.kind === 'discount' ? ' discount' : ''}" data-ql="${i}">
+      <div id="quote-lines">${cur.lines.map((l, i) => `${l.kind === 'item' && cur.lines.findIndex(x => x.kind === 'item') === i ? `<div class="q-head q-items" aria-hidden="true"><span>${tr('Item', 'बाब')}</span><span>${tr('Qty', 'नग')}</span><span>${tr('₹ / amount', '₹ / रक्कम')}</span><span></span></div>` : ''}<div class="q-line${l.kind === 'discount' ? ' discount' : ''}" data-ql="${i}">
         ${l.kind === 'discount' ? `<div class="q-tag">${tr('Discount (taken off the total)', 'सवलत (एकूणमधून वजा)')}</div>` : ''}
         ${l.kind === 'meal'
           ? `<div class="field" style="margin:0">${l.svc ? `<div class="q-svc" data-q-svc="${esc(l.svc)}">${esc(qMealName(l))}</div>` : `<select data-k="meal" aria-label="Meal">${mealOpts(l.meal)}</select>`}</div>
@@ -3216,7 +3217,7 @@ let moMarks = true;   // food-type marks: shown only where a meal mixes veg with
 function moDish(ev, d, name = d.name) {
   const diet = (d.diet || []).map(x => DIET_NAME[x]).join(', ');
   const inner = `${d.type && moMarks ? `<i class="ft ft-${d.type}" aria-hidden="true"></i><span class="sr">${TYPE_NAME[d.type]}: </span>` : ''}${esc(name)}${diet ? ` <small>${esc(diet)}</small>` : ''}`;
-  return ev.outsourced || !Number.isInteger(d.ref) ? `<span class="mo-dish" data-nl>${inner}</span>`
+  return ev.outsourced || !Number.isInteger(d.ref) ? `<span class="mo-dish${d.preview ? ' preview' : ''}" data-nl>${inner}</span>`
     : `<button type="button" class="mo-dish" data-action="dish-assign" data-id="${d.ref}" data-nl>${inner}</button>`;
 }
 // Our kitchen's dishes, a line per course ("Starter: …"); one plain line when no course is set
@@ -3324,15 +3325,16 @@ function menuSection(ev) {
     const kRow = kitchenRow(ev, s, kitchen);
     const list = kRow + cs.map(r => moCounterRow(ev, r, rows)).join('') + bs.map(r => moBuyRow(ev, r)).join('');
     const tplLine = s.fromTemplate
-      ? `<div class="svc-from"><div class="meta">${tr(`From ${esc(s.template.name)} menu · ${s.dishes.filter(d => d.preview).length} dishes · not confirmed yet`, `${esc(s.template.name)} मेनू · अजून पक्के नाही`)}</div>
-          <button type="button" class="btn-sm" data-action="svc-use" data-id="${esc(s.id)}">${icon('check', 16)}${tr('Use these dishes', 'हे पदार्थ घ्या')}</button></div>`
+      ? `<div class="meta svc-from" data-nl>${tr(`From ${esc(s.template.name)} menu · ${s.dishes.filter(d => d.preview).length} dishes · not confirmed yet`, `${esc(s.template.name)} मेनू · अजून पक्के नाही`)}</div>`
       : s.template ? `<div class="meta svc-tpl">${tr(`Started from ${esc(s.template.name)} menu`, `${esc(s.template.name)} मेनूवरून`)}</div>` : '';
     return `<div class="card svc-card mo-card" data-svc="${esc(s.id)}" data-meal-menu="${esc(s.meal || 'all')}"${many && s.id !== sel ? ' hidden' : ''}>
-      <div class="mo-h"><div class="title-sm">${title}${s.fromTemplate ? ` <span class="chip due" data-preview>${tr('Preview · not saved', 'फक्त पाहणी')}</span>` : ''}</div>
+      <div class="mo-h"><div class="title-sm">${title}</div>
         <button type="button" class="btn-sm mo-edit" ${noMeals ? 'data-action="menu-edit"' : `data-action="svc-edit" data-id="${esc(s.id)}"`} aria-label="Edit ${plainTitle} menu">${icon('pencil', 14)}${tr('Edit', 'बदला')}</button></div>
       ${facts ? `<div class="meta" data-nl>${esc(facts)}</div>` : ''}
-      ${total ? `<div class="mo-prog">${stagesLine(stages)}</div>` : own.length && !ev.outsourced ? `<div class="mo-prog"><span class="chip" data-progress>${tr('Nothing to order: all from our kitchen', 'ऑर्डर नाही: सर्व आपल्या किचनमध्ये')}</span></div>` : ''}
-      ${s.fromTemplate ? `${dishCourses(s.dishes.filter(d => d.preview))}${tplLine}` : ''}
+      ${s.fromTemplate ? `<div class="mo-prog"><span class="chip due" data-preview>${tr('Preview · not saved', 'फक्त पाहणी')}</span></div>` : total ? `<div class="mo-prog">${stagesLine(stages)}</div>` : own.length && !ev.outsourced ? `<div class="mo-prog"><span class="chip" data-progress>${tr('Nothing to order: all from our kitchen', 'ऑर्डर नाही: सर्व आपल्या किचनमध्ये')}</span></div>` : ''}
+      ${s.fromTemplate ? `<div class="list mo-list"><div class="row mo-row" data-preview-row><div class="row-body">
+        <div class="mo-top"><div class="title-sm">${tr('Package dishes', 'पॅकेजचे पदार्थ')}</div><button type="button" class="btn-sm" data-action="svc-use" data-id="${esc(s.id)}">${icon('check', 16)}${tr('Use these dishes', 'हे पदार्थ घ्या')}</button></div>
+        <div class="meta mo-dishes">${moCourses(ev, s.dishes.filter(d => d.preview))}</div>${tplLine}</div></div></div>` : ''}
       ${ev.outsourced && own.length ? dishCourses(own) : ''}
       ${list ? `<div class="list mo-list">${list}</div>` : !own.length && !s.fromTemplate ? `<div class="meta">${tr('No dishes yet', 'अजून पदार्थ नाहीत')}</div>` : ''}
       ${s.fromTemplate ? '' : tplLine}
@@ -3393,7 +3395,7 @@ function approvalBar(ev) {
     : !st.count ? tr(`Approved v${last.n} · ${when}`, `मान्य आवृत्ती ${last.n} · ${when}`)
     : tr(`Changed since approved v${last.n} · ${st.count} change${st.count > 1 ? 's' : ''}`, `मान्य आवृत्ती ${last.n} नंतर ${st.count} बदल`);
   return `<div class="card pad ma-bar ${!last ? '' : st.count ? 'due-note' : 'ok-note'}" id="menu-approval" role="status">
-    <div class="meta ma-text" data-nl>${!last ? '' : st.count ? '' : icon('check', 16)}${text}</div>
+    <div class="meta ma-text" data-nl>${!last ? '' : st.count ? '' : icon('check', 16)}<span>${text}</span></div>
     <div class="row-btns">${!last || st.count ? `<button type="button" class="btn-sm" data-action="menu-approve">${tr(!last ? 'Mark approved' : 'Review & approve', !last ? 'मान्य झाले' : 'तपासा व मान्य')}</button>` : ''}
       <button type="button" class="btn-sm" data-action="menu-send">${icon('message', 16)}${tr('Send menu', 'मेनू पाठवा')}</button>
       ${last ? `<button type="button" class="btn-sm" data-action="menu-versions">${tr(`Versions (${approvedMenus(ev).length})`, `आवृत्त्या (${approvedMenus(ev).length})`)}</button>` : ''}</div>
@@ -4597,7 +4599,7 @@ function extrasCard(ev) {
   return `<div class="sec"><span class="sec-title">${tr('Extras for the client', 'ग्राहकासाठी अतिरिक्त')}</span>
       <button type="button" class="btn-sm" data-action="extra-add">${icon('plus', 16)}${tr('Add extra', 'जोडा')}</button></div>
     ${xs.length ? `<div class="card list" id="extras-list">${xs.map(x => `<div class="row" role="button" tabindex="0" data-action="extra-edit" data-id="${esc(x.id)}">
-        <div class="row-body"><div class="title-sm trunc" data-nl>${esc(x.name)}</div><div class="meta" data-nl>${extraRowText(x)}</div>${x.note ? `<div class="meta" data-nl>${esc(x.note)}</div>` : ''}</div>
+        <div class="row-body"><div class="title-sm trunc" data-nl>${esc(x.name)}</div><div class="meta t-flow" data-nl>${extraRowText(x)}</div>${x.note ? `<div class="meta" data-nl>${esc(x.note)}</div>` : ''}</div>
         <div class="amt-sm">${x.charge === 'included' ? `<span class="meta">${tr('Included', 'पॅकेजमध्ये')}</span>` : fmtCurrency(extraAmountP(x) / 100)}</div></div>`).join('')}
       <div class="row" style="min-height:44px"><div class="row-body"><div class="title-sm">${tr('Extras total', 'एकूण अतिरिक्त')}</div></div><div class="amt-sm" data-extras-sum>${fmtCurrency(totalP / 100)}</div></div></div>`
     : `<div class="card pad"><div class="meta">${tr('Counter setup, a bhatji package, nadaswaram, thamboolam… anything charged besides the meals. What you pay for them stays an ordinary expense.', 'जेवणाशिवाय आकारलेले: काउंटर सेटअप, भटजी, नादस्वरम, तांबूलम… त्यांचा खर्च नेहमीसारखा खर्चात.')}</div></div>`}`;

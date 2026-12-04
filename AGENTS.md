@@ -44,6 +44,7 @@ CaterDesk is the owner's catering operations and money app: a vanilla-JS PWA (In
 - Files use CRLF line endings. Keep them.
 
 ## 5. UX
+- **Design system:** follow [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) for type, spacing, colour, controls and components. Use its tokens and shared components; no pixel font sizes or one-off styles where a token or component exists. Add new screens and sheets to `tests/design-system.cjs`.
 - Few taps, little typing, large readable controls, familiar words, one obvious primary action, safe defaults from context, easy correction, advanced options tucked away.
 - The app must not grow visually more complicated as features are added. Kitchen staff may stay on paper and suppliers on WhatsApp. CaterDesk reduces the owner's work.
 
