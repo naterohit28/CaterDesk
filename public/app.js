@@ -14,7 +14,7 @@ import {
   EXPENSE_HEADS, RETIRED_HEADS, headNow, catNow, EVENT_TYPES, VENUE_TYPES, LOGISTICS, venueTypeLabel, logisticsPrompts, venueSuggestion, PAY_MODES, PERIODS, PERIOD_SHORT, MENUS, allMenus, setSavedMenus, menusForMeal, cleanSlabs, isEditedStarter, menuById, menuRate, menuCostPerPlate, costChecklist, costGaps,
   uid, today, localDay, localTime, localStamp, daysSince, fmtDate, fmtCurrency, esc,
   validate, EVENT_RULES, EXPENSE_RULES, PAYMENT_RULES, VENDOR_RULES, VPAY_RULES,
-  calcEventReceived, calcEventPL, toPaise, EXTRA_CHARGES, extraAmountP, extrasTotalP, billParts, checkExtra, usualExtras, billSet, billingSplit, calcVendorBalance, normGstin, gstinValid, isOnCredit, isPerson, unpaidCredit, unpaidBills, billKeyOf, daysUntil, addDays,
+  calcEventReceived, calcEventPL, toPaise, EXTRA_CHARGES, extraAmountP, extrasTotalP, billParts, repeatServices, repeatTotalP, BILL_FROM, checkExtra, usualExtras, billSet, billingSplit, calcVendorBalance, normGstin, gstinValid, isOnCredit, isPerson, unpaidCredit, unpaidBills, billKeyOf, daysUntil, addDays,
   sliceByPeriod, eventsMissingCosts, costByCategory, costVsUsual, priceCreep, sumRupees,
   RECON_CHECKS, ACTIVE_ORDER, COUNT_MEALS, COUNT_METHODS, countPolicyAgreed, countKey, contractedFor, guestCountStatus, addOrderMessage, markOrderMessage, labourCovers, billOrderIds, deliveredWithoutBill, labourDuplicates, splitParts, checkSplit, equalSplit, pastSuggestions, eventGuests, gstPaise, clientDue, clientDueP, quoteOption, quoteOptions, QUOTE_STATUS, quoteTotal, checkQuote, nextQuoteDraft, quoteSuperseded, settlementStatus, SETTLE_KINDS, booksCheck, STOCK, duplicateBill, repeatBill, repeatBills, billCandidates, findHeads, closureReport, pendingWork, paymentSchedule, keepPaidMilestones, PAY_WHEN, counterGuests, counterSuggestion, lastCounterPlan, priceForMargin, priceForMarkup, marginPct, mealPlanTotal, MEAL_ORDER, menuChangeImpact, eventStage, reconStatus, reconciledIds, reconBlockers, reconcileFields, reopenFields, parseMenu, menuText, dishCounter, dishSource, learnedDishes, kitchenDishes, dishesTaken, JOB_STAGES, jobStage, jobGuests, jobScope, usualLabourRate, syncServices, isUnassigned, eventServices, applyServices, dishProblem, DISH_CATS, FOOD_TYPES, DIET_TAGS, menuSinceApproved, menuDiff, approvedMenus, approvedVersion, menuSnapshot,
   generateInsights, isOverdue, hashPin, verifyPin, isLegacyPinHash
@@ -28,7 +28,7 @@ import * as drive from './drive-backup.js';
 import { DRIVE_CLIENT_ID, DRIVE_ORIGINS } from './drive-config.js';
 
 // Shown in Settings; bump with each release so the phone can confirm which code it runs
-const APP_BUILD = '6.2.1';
+const APP_BUILD = '6.2.2';
 
 /* ── STATE ───────────────────────────────────────── */
 // drafts: bills snapped but not filled in yet. Stored in the expenses store with
@@ -362,7 +362,8 @@ function saveExpSnapshot() {
    the app so it works offline. Each release adds one entry (version, release date, English and Marathi). No popup after
    updates: only an entry marked `intro` (a notable change) shows a small card on Home once, which can be dismissed. */
 const WHATS_NEW = [
-  { v: '6.2.1', date: '2026-11-29', intro: true, en: 'Orders and purchases delivered a day or two before the event are no longer marked “sent for another date”; only a moved event or meal is; an older order delivered early says “check”. The labour card has “+ Add”, and a new worker line opens ready to fill. A long dish name no longer makes the labour sheet scroll sideways. The labour sheet is now compact for big events: workers by shift, cooks by order, and fare and fees, each worker type on one line with its total; tap a line to change it, and anything missing (short, no rate, dishes not given) shows in orange. New “+ Cook by order” button.', mr: 'कार्यक्रमाच्या आदल्या दिवशी येणाऱ्या ऑर्डरवर आता “दुसऱ्या तारखेसाठी” असे दिसत नाही; फक्त कार्यक्रम किंवा जेवण हलवल्यास दिसते; आधी येणाऱ्या जुन्या ऑर्डरवर “तपासा” दिसते. मजूर कार्डवर “+ जोडा”; नवीन ओळ लगेच भरता येते. लांब पदार्थाच्या नावाने मजूर शीट बाजूला सरकत नाही. मोठ्या कार्यक्रमासाठी मजूर शीट आता छोटी: शिफ्टप्रमाणे मजूर, ऑर्डरप्रमाणे आचारी, भाडे व फी; प्रत्येक प्रकार एका ओळीत; बदलण्यासाठी ओळीवर टॅप करा; कमी आलेले, दर नाही, पदार्थ नाहीत हे नारिंगी रंगात. नवीन “+ आचारी” बटण.' },
+  { v: '6.2.2', date: '2026-11-29', intro: true, en: 'The bill now says where it came from: calculated from meals + extras, agreed with the client, or from an accepted quote. Only a calculated bill changes when you add an extra or change a meal price; an agreed bill never does. A meal served again (like a second dinner) is now charged on top, on the event page, in Edit event and in quotes. Quotes refuse an amount that is not quantity × rate.', mr: 'बिल कुठून आले ते आता दिसते: जेवण + अतिरिक्त यावरून, ग्राहकाशी ठरलेले, किंवा मान्य कोटेशनवरून. फक्त हिशोबाने आलेले बिल अतिरिक्त किंवा जेवणाचा दर बदलल्यावर बदलते; ठरलेले बिल कधीच नाही. पुन्हा दिलेले जेवण (जसे दुसरे रात्रीचे जेवण) आता बिलात जोडले जाते. कोटेशनमध्ये संख्या × दर न जुळणारी रक्कम स्वीकारली जात नाही.' },
+  { v: '6.2.1', date: '2026-11-29', en: 'Orders and purchases delivered a day or two before the event are no longer marked “sent for another date”; only a moved event or meal is; an older order delivered early says “check”. The labour card has “+ Add”, and a new worker line opens ready to fill. A long dish name no longer makes the labour sheet scroll sideways. The labour sheet is now compact for big events: workers by shift, cooks by order, and fare and fees, each worker type on one line with its total; tap a line to change it, and anything missing (short, no rate, dishes not given) shows in orange. New “+ Cook by order” button.', mr: 'कार्यक्रमाच्या आदल्या दिवशी येणाऱ्या ऑर्डरवर आता “दुसऱ्या तारखेसाठी” असे दिसत नाही; फक्त कार्यक्रम किंवा जेवण हलवल्यास दिसते; आधी येणाऱ्या जुन्या ऑर्डरवर “तपासा” दिसते. मजूर कार्डवर “+ जोडा”; नवीन ओळ लगेच भरता येते. लांब पदार्थाच्या नावाने मजूर शीट बाजूला सरकत नाही. मोठ्या कार्यक्रमासाठी मजूर शीट आता छोटी: शिफ्टप्रमाणे मजूर, ऑर्डरप्रमाणे आचारी, भाडे व फी; प्रत्येक प्रकार एका ओळीत; बदलण्यासाठी ओळीवर टॅप करा; कमी आलेले, दर नाही, पदार्थ नाहीत हे नारिंगी रंगात. नवीन “+ आचारी” बटण.' },
   { v: '6.2.0', date: '2026-11-29', intro: true, en: 'Extras for the client: on the event, add counter setup, a bhatji package, nadaswaram, thamboolam or any item, charged per piece, as a fixed amount, or included in the package. The bill shows meals + extras, quotes list them (quantity × rate, or the amount only), and your usual rates fill in. The function sheet now asks who it is for (Everything, Kitchen or Vendors) and which meal, and can be sent as text or as pictures, made on the phone even offline.', mr: 'ग्राहकासाठी अतिरिक्त: कार्यक्रमात काउंटर सेटअप, भटजी, नादस्वरम, तांबूलम किंवा कोणतीही बाब जोडा: नगानुसार, ठरलेली रक्कम किंवा पॅकेजमध्ये. बिलात जेवण + अतिरिक्त दिसते, दरपत्रकात त्या ओळी येतात. फंक्शन शीट आता कोणासाठी (सर्व, किचन, विक्रेते) व कोणते जेवण विचारते, आणि मजकूर किंवा चित्र म्हणून पाठवता येते.' },
   { v: '6.1.0', date: '2026-11-29', intro: true, en: 'One Menu & orders section on the event page: tap a meal (Breakfast, Lunch, High tea, Dinner) to see only that meal. Each dish is listed once, under who makes it: our kitchen, a counter with its order, or an item to buy. A dot shows a meal with something still to order. Guests and price per plate can now be changed in the meal’s menu sheet, and breakfast and high tea packages are easier to find there.', mr: 'कार्यक्रमात एकच "मेनू व ऑर्डर" विभाग: जेवण निवडा (नाश्ता, दुपारचे, हाय टी, रात्रीचे), फक्त त्याचाच मेनू दिसेल. प्रत्येक पदार्थ एकदाच, बनवणाऱ्याखाली: आपले किचन, काउंटर व त्याची ऑर्डर, किंवा विकत घ्यायचे. ठिपका म्हणजे अजून ऑर्डर बाकी. जेवणाच्या मेनूमध्येच पाहुणे व प्रति ताट दर बदलता येतो; नाश्ता व हाय टी पॅकेज सहज सापडतात.' },
   { v: '6.0.0', date: '2026-11-28', intro: true, en: 'Type it in words: on Home, write or speak what happened ("Sabzi ka 4500 cash diya", "Client ne 50 thousand advance diya", "Dinner ke liye 15 boys"), in English, Hindi or Marathi. CaterDesk shows what it understood, asks what it is not sure of (which event, paid or credit), then opens the usual form filled in. Nothing is saved until you check it and press Save. The microphone works where the phone is online; offline, use the 🎤 on your keyboard.', mr: 'शब्दांत लिहा: होमवर काय झाले ते लिहा किंवा बोला (इंग्रजी, हिंदी, मराठी). CaterDesk समजलेले दाखवते, शंका असेल ते विचारते, मग नेहमीचा फॉर्म भरून उघडते. तपासून जतन केल्याशिवाय काहीही जतन होत नाही.' },
@@ -1349,7 +1350,7 @@ async function showEvDetail(id, { fromHistory = false } = {}) {
 
     <div class="card pad">
       <div class="metrics" style="margin:0;padding:0;border:0">
-        <div class="metric"><div class="label">Bill – बिल</div>${billSet(ev) ? `<div class="amt-md">${fmtCurrency(ev.billing)}</div>` : `<div class="amt-md muted" id="ev-bill-unset">${tr('Not set', 'ठरले नाही')}</div>`}${ev.gst?.amount ? `<div class="meta" id="ev-gst">${billSet(ev) ? tr(`+ GST ${fmtCurrency(ev.gst.amount)}`, `+ जीएसटी ${fmtCurrency(ev.gst.amount)}`) : tr(`GST ${fmtCurrency(ev.gst.amount)} on record, not due until the bill is set`, `जीएसटी ${fmtCurrency(ev.gst.amount)} नोंद; बिल ठरल्यावर देय`)}</div>` : ''}</div>
+        <div class="metric"><div class="label">Bill – बिल</div>${billSet(ev) ? `<div class="amt-md">${fmtCurrency(ev.billing)}</div>${billFromText(ev)}` : `<div class="amt-md muted" id="ev-bill-unset">${tr('Not set', 'ठरले नाही')}</div>`}${ev.gst?.amount ? `<div class="meta" id="ev-gst">${billSet(ev) ? tr(`+ GST ${fmtCurrency(ev.gst.amount)}`, `+ जीएसटी ${fmtCurrency(ev.gst.amount)}`) : tr(`GST ${fmtCurrency(ev.gst.amount)} on record, not due until the bill is set`, `जीएसटी ${fmtCurrency(ev.gst.amount)} नोंद; बिल ठरल्यावर देय`)}</div>` : ''}</div>
         <div class="metric"><div class="label">Received – मिळाले</div><div class="amt-md pos">${fmtCurrency(rec)}</div></div>
         <div class="metric"><div class="label">Pending – बाकी</div><div class="amt-md ${pend > 0 ? (pendingOverdue(ev) ? 'neg' : 'due') : 'muted'}" id="ev-pending">${billSet(ev) ? fmtCurrency(Math.max(0, pend)) : '—'}</div></div>
       </div>
@@ -2869,7 +2870,7 @@ function quoteText(ev, q) {
   const t = quoteTotal(q), L = [`Quotation (${opt}version ${q.v}) – ${quoteEvent(ev, q).name}`, `${fmtDate(quoteEvent(ev, q).date)}${quoteEvent(ev, q).venue ? ' · ' + quoteEvent(ev, q).venue : ''}`, ''];
   for (const l of t.lines) {
     // Rates hidden: each line shows its amount only (no guest count or per-plate rate)
-    const mealName = l.kind === 'meal' ? MEALS[l.meal] + (l.menu && quoteMenu(q, l.menu) ? ` (${quoteMenu(q, l.menu).name} menu)` : '') : '';
+    const mealName = l.kind === 'meal' ? qMealName(l) + (l.menu && quoteMenu(q, l.menu) ? ` (${quoteMenu(q, l.menu).name} menu)` : '') : '';
     // With a menu annexure the dishes come from it alone (the approved event menu), never also from the library menu
     const dishes = l.kind === 'meal' && q.showItems && l.menu && !q.annex ? (quoteMenu(q, l.menu)?.items || []) : [];
     if (l.kind === 'meal') L.push(q.showRates !== false ? `${mealName}: ${l.guests} guests × ${fmtCurrency(l.rate)} = ${fmtCurrency(l.total)}` : `${mealName}: ${fmtCurrency(l.total)}`);
@@ -2902,7 +2903,7 @@ function renderQuote() {
       <div id="quote-lines">${cur.lines.map((l, i) => `<div class="q-line${l.kind === 'discount' ? ' discount' : ''}" data-ql="${i}">
         ${l.kind === 'discount' ? `<div class="q-tag">${tr('Discount (taken off the total)', 'सवलत (एकूणमधून वजा)')}</div>` : ''}
         ${l.kind === 'meal'
-          ? `<div class="field" style="margin:0"><select data-k="meal" aria-label="Meal">${mealOpts(l.meal)}</select></div>
+          ? `<div class="field" style="margin:0">${l.svc ? `<div class="q-svc" data-q-svc="${esc(l.svc)}">${esc(qMealName(l))}</div>` : `<select data-k="meal" aria-label="Meal">${mealOpts(l.meal)}</select>`}</div>
              <div class="field" style="margin:0"><input type="number" data-k="guests" min="1" inputmode="numeric" placeholder="Guests" aria-label="Guests" value="${l.guests ?? ''}"></div>
              <div class="field" style="margin:0"><input type="number" data-k="rate" min="0" inputmode="decimal" placeholder="₹ / plate" aria-label="Rate per plate" value="${l.rate ?? ''}"></div>`
           : l.kind === 'item'
@@ -2948,7 +2949,7 @@ function renderQuote() {
   const acceptedOther = sup === 'notchosen' ? (ev.quotes || []).find(o => o.status === 'accepted') : null;
   const when = at => at ? fmtDate(localDay(at)) : '';
   q('quote-body').innerHTML = `
-    <div class="list" style="padding:0">${t.lines.map(l => `<div class="row" style="min-height:44px"><div class="row-body"><div class="title-sm">${l.kind === 'meal' ? MEALS[l.meal] : esc(l.label)}</div>
+    <div class="list" style="padding:0">${t.lines.map(l => `<div class="row" style="min-height:44px"><div class="row-body"><div class="title-sm">${l.kind === 'meal' ? esc(qMealName(l)) : esc(l.label)}</div>
       ${l.kind === 'meal' ? `<div class="meta">${l.guests} × ${fmtCurrency(l.rate)}</div>` : l.kind === 'item' && l.qty ? `<div class="meta">${esc(itemQtyText(l))}</div>` : ''}</div><div class="amt-sm">${l.kind === 'discount' ? '−' : ''}${fmtCurrency(Math.abs(l.total))}</div></div>`).join('')}</div>
     <div style="margin-top:var(--s2)">${quoteTotalsHtml(cur)}</div>
     ${cur.annex ? `<div class="meta" style="margin-top:var(--s2)">${tr(`With menu annexure: ${esc((cur.snap?.annex || clientMenu(ev, cur.annex))?.label || '')}`, 'मेनू परिशिष्टासह')}</div>` : ''}
@@ -2985,7 +2986,9 @@ async function saveQuotes(mutate, extra = {}) {
   try { return await patchEvent(ev.id, { quotes: qs, ...(typeof extra === 'function' ? extra(qs, ev) : extra) }); }
   catch (e) { showToast(e.message || 'Could not save. Nothing was changed.', 'error'); return null; }
 }
-const cleanLines = lines => lines.map(l => l.kind === 'meal' ? { kind: 'meal', meal: l.meal, guests: Number(l.guests), rate: Number(l.rate), ...(l.menu ? { menu: l.menu } : {}) }
+// A repeated meal's name on a quote (6.2.2): its own label, e.g. "Dinner · 12 Dec"
+const qMealName = l => l.svc ? String(l.label || MEALS[l.meal]) : MEALS[l.meal];
+const cleanLines = lines => lines.map(l => l.kind === 'meal' ? { kind: 'meal', meal: l.meal, ...(l.svc ? { svc: l.svc, label: String(l.label || '').slice(0, 80) } : {}), guests: Number(l.guests), rate: Number(l.rate), ...(l.menu ? { menu: l.menu } : {}) }
   : l.kind === 'item' && hasQty(l) ? (q2 => ({ kind: 'item', label: String(l.label).trim(), qty: q2, rate: toPaise(l.rate) / 100, ...(l.unit ? { unit: String(l.unit).slice(0, 20) } : {}),
       amt: extraAmountP({ charge: 'piece', qty: q2, rate: toPaise(l.rate) / 100 }) / 100 }))(Math.round(Number(l.qty) * 100) / 100)
   : { kind: l.kind, label: String(l.label).trim(), amt: Number(l.amt) });
@@ -3046,14 +3049,19 @@ async function quoteAction(action) {
     if (evidence === 'verbal' && !by) { showToast('For a verbal acceptance, write who accepted – कोणी मान्य केले?', 'error'); return; }
     const t = quoteTotal(cur), to = t.total;   // the bill is the business's income, before GST
     const xs = extrasFromQuote(ev, cur), xsText = xs.filter(x => x.charge !== 'included').map(x => `${x.name} ${x.charge === 'piece' ? `${x.qty} × ${fmtCurrency(x.rate)}` : fmtCurrency(x.amt)}`).join(', ');
-    const meals = Object.fromEntries(cur.lines.filter(l => l.kind === 'meal').map(l => [l.meal, { guests: l.guests, rate: l.rate, ...(l.menu ? { menu: l.menu } : {}) }]));
-    const mealText = Object.entries(meals).map(([m, v]) => `${MEALS[m]} ${v.guests} @ ${fmtCurrency(v.rate)}`).join(', ');
+    const meals = Object.fromEntries(cur.lines.filter(l => l.kind === 'meal' && !l.svc).map(l => [l.meal, { guests: l.guests, rate: l.rate, ...(l.menu ? { menu: l.menu } : {}) }]));
+    const svcLines = cur.lines.filter(l => l.kind === 'meal' && l.svc), repeats = repeatServices(ev);
+    const mealText = [...Object.entries(meals).map(([m, v]) => `${MEALS[m]} ${v.guests} @ ${fmtCurrency(v.rate)}`), ...svcLines.map(l => `${qMealName(l)} ${l.guests} @ ${fmtCurrency(l.rate)}`)].join(', ');
+    const dropped = repeats.filter(s => !svcLines.some(l => l.svc === s.id));
     const ok = await askSheet({ title: `Use quote v${cur.v} for this event? – वापरायचे?`,
-      message: `Bill ${fmtCurrency(ev.billing)} → ${fmtCurrency(to)} (before GST). ${t.gstP ? `GST ${fmtCurrency(t.gst)} (${cur.gst.rate}% on ${fmtCurrency(cur.gst.taxable)}) is added to what the client pays: ${fmtCurrency(t.grand)}. GST is not your income, so contribution uses ${fmtCurrency(to)}. ` : ev.gst ? 'This quote has no GST, so the GST recorded on the event is removed. ' : ''}Agreed meals: ${mealText || 'none'}. Client extras: ${xsText || 'none'} (their team details are kept). Guest counts already started keep their own contracted figures. A reconciled event becomes provisional again.`,
+      message: `Bill ${fmtCurrency(ev.billing)} → ${fmtCurrency(to)} (before GST). ${t.gstP ? `GST ${fmtCurrency(t.gst)} (${cur.gst.rate}% on ${fmtCurrency(cur.gst.taxable)}) is added to what the client pays: ${fmtCurrency(t.grand)}. GST is not your income, so contribution uses ${fmtCurrency(to)}. ` : ev.gst ? 'This quote has no GST, so the GST recorded on the event is removed. ' : ''}Agreed meals: ${mealText || 'none'}. Client extras: ${xsText || 'none'} (their team details are kept).${dropped.length ? ` Not in this quote, so no longer charged: ${dropped.map(s => svcLabel(ev, s, eventServices(ev).services)).join(', ')}.` : ''} Guest counts already started keep their own contracted figures. A reconciled event becomes provisional again.`,
       actions: [{ label: 'Yes, use it – हो', value: true, style: 'btn-primary' }] });
     if (!ok) return;
     const saved = await saveQuotes(qs => { Object.assign(qs.find(y => y.v === cur.v), { status: 'accepted', acceptedAt: now, evidence, ...(by ? { by } : {}) }); },
-      (qs, e) => ({ ...(toPaise(e.billing) !== t.totalP ? { billing: to, billChanges: [...(e.billChanges || []), { at: now, from: e.billing, to, reason: `Quote v${cur.v} accepted` }] } : {}),
+      (qs, e) => ({ ...(toPaise(e.billing) !== t.totalP ? { billing: to, billChanges: [...(e.billChanges || []), { at: now, from: e.billing, to, reason: `Quote v${cur.v} accepted` }] } : {}), billFrom: 'quote',
+        // 6.2.2: each repeated meal takes the quote's guests and rate; one the quote does not charge keeps its guests, no rate
+        ...(Array.isArray(e.services) && (svcLines.length || dropped.length) ? { services: e.services.map(s => { const l = svcLines.find(x => x.svc === s.id);
+          return l ? { ...s, guests: l.guests, rate: l.rate } : dropped.some(d => d.id === s.id) ? { ...s, rate: 0 } : s; }) } : {}),
         ...(Object.keys(meals).length ? { mealPlan: meals, meals: MEAL_ORDER.filter(m => meals[m] || (e.meals || []).includes(m)) } : {}),
         ...(xs.length || (e.extras || []).length ? { extras: extrasFromQuote(e, cur) } : {}),
         ...(t.gstP ? { gst: { rate: cur.gst.rate, taxable: cur.gst.taxable, amount: t.gst, from: `Quote v${cur.v}` } } : {}) }));
@@ -3750,6 +3758,11 @@ async function saveServiceSheet() {
     if (hit.size) patch.orders = ev.orders.map(o => hit.has(o.id) ? { ...o, menuChanged: true } : o);
     flagPurchases(ev, { ...ev, ...patch }, patch);
   }
+  /* 6.2.2: a calculated bill follows the meals (main and repeated) as it follows extras; an agreed or quoted bill, or a
+     reconciled event, never changes here */
+  const nextBillP = billParts(syncServices({ ...ev, ...patch })).totalP, billFollows = ev.billFrom === 'calc' && !ev.recon
+    && !(ev.quotes || []).some(x => x.status === 'accepted') && nextBillP > 0 && nextBillP !== toPaise(ev.billing || 0);
+  if (billFollows) Object.assign(patch, { billing: nextBillP / 100, billChanges: [...(ev.billChanges || []), { at: new Date().toISOString(), from: Number(ev.billing) || 0, to: nextBillP / 100, reason: 'Meal prices changed' }] });
   const btn = q('btn-save-svc'), label = btn.textContent;
   btn.disabled = true; btn.textContent = 'Saving… – जतन होत आहे';
   try {
@@ -3763,10 +3776,10 @@ async function saveServiceSheet() {
   closeModals(); svcState = null; mealTab[ev.id] = st.id;   // the saved meal is the one shown
   const flagged = (patch.orders || []).filter(o => o.menuChanged).length;
   // The bill is never changed from here: when the meal prices no longer add up to it, say so (the event page shows it too)
-  const after = D.events.find(e => e.id === ev.id), mt = after && mealPlanTotal(after.mealPlan || {});
-  const billOff = grChanged && mt?.lines.length && toPaise(after.billing || 0) !== mt.totalPaise;
+  const after = D.events.find(e => e.id === ev.id);
+  const calcP = after ? billParts(after).totalP : 0, billOff = !billFollows && grChanged && calcP > 0 && toPaise(after.billing || 0) !== calcP;
   const recheck = grChanged && after ? (after.orders || []).filter(o => guestsMoved(after, o)).length : 0;   // orders kept as they were
-  showToast(`${st.label} menu saved${menuRec ? ` · ${menuRec.name} added to the Menu Library` : ' for this event'}${flagged ? ` · ${flagged} order${flagged > 1 ? 's' : ''} sent earlier may need updating` : ''}${billOff ? ` · meals now come to ${fmtCurrency(mt.total)}; the bill is unchanged (Edit event to change it)` : ''}${recheck ? ` · ${recheck} order${recheck > 1 ? 's' : ''} made for the old guests: check the plates` : ''} – जतन झाले`, flagged || billOff || recheck ? 'error' : 'success');
+  showToast(`${st.label} menu saved${menuRec ? ` · ${menuRec.name} added to the Menu Library` : ' for this event'}${flagged ? ` · ${flagged} order${flagged > 1 ? 's' : ''} sent earlier may need updating` : ''}${billFollows ? ` · bill now ${fmtCurrency(nextBillP / 100)} (meals + extras)` : ''}${billOff ? ` · meals + extras now come to ${fmtCurrency(calcP / 100)}; the bill is unchanged (Edit event to change it)` : ''}${recheck ? ` · ${recheck} order${recheck > 1 ? 's' : ''} made for the old guests: check the plates` : ''} – जतन झाले`, flagged || billOff || recheck ? 'error' : 'success');
   refreshCurrent();
 }
 // "Use these dishes" on the event page: the library menu's dishes become the meal's own dishes
@@ -3858,7 +3871,7 @@ function quoteDocHtml(ev, qt, profile) {
   const line = (a, b, c, cls = '') => `<tr class="${cls}"><td>${a}</td><td class="n">${b}</td><td class="n">${c}</td></tr>`;
   const rows = t.lines.map(l => {
     if (l.kind === 'meal') { const mn = l.menu && quoteMenu(qt, l.menu), dishes = qt.showItems && mn && !annex ? mn.items || [] : [];
-      return line(`<b>${MEALS[l.meal]}</b>${mn ? ` – ${esc(mn.name)} menu` : ''}${dishes.length ? `<div class="pd-dishes">${dishes.map(esc).join(' · ')}</div>` : ''}${annex ? '<div class="pd-dishes">Dishes: see the menu annexure</div>' : ''}`,
+      return line(`<b>${esc(qMealName(l))}</b>${mn ? ` – ${esc(mn.name)} menu` : ''}${dishes.length ? `<div class="pd-dishes">${dishes.map(esc).join(' · ')}</div>` : ''}${annex ? '<div class="pd-dishes">Dishes: see the menu annexure</div>' : ''}`,
         qt.showRates !== false ? `${l.guests} × ${fmtCurrency(l.rate)}` : '', fmtCurrency(l.total)); }
     if (l.kind === 'item') return line(esc(l.label), qt.showRates !== false && l.qty ? esc(itemQtyText(l)) : '', fmtCurrency(l.amt));
     return line(`${esc(l.label)} <span class="pd-muted">(discount)</span>`, '', `−${fmtCurrency(l.amt)}`);
@@ -3951,7 +3964,7 @@ async function settleAction(action) {
     actions: [{ label: `Lower by ${fmtCurrency(amt)} – कमी करा`, value: true, style: 'btn-primary' }] });
   if (!ok) return;
   const left = toPaise(st.outstanding) - toPaise(amt);
-  await patchEvent(ev.id, { billing: to, billChanges: [...(ev.billChanges || []), { at: now, from: ev.billing, to, reason, kind, ack, taxReview: true }],
+  await patchEvent(ev.id, { billing: to, billFrom: 'agreed', billChanges: [...(ev.billChanges || []), { at: now, from: ev.billing, to, reason, kind, ack, taxReview: true }],
     ...(ev.dispute && left > 0 ? { dispute: { ...ev.dispute, amt: Math.min(ev.dispute.amt, left / 100) } } : {}) }, ev.dispute && left <= 0 ? ['dispute'] : []);
   closeModals(); refreshCurrent(); showToast(`Bill is now ${fmtCurrency(to)} – बिल अद्ययावत`);
 }
@@ -4085,7 +4098,7 @@ async function countAction(action, id) {
       actions: [{ label: `Add ${fmtCurrency(add / 100)} – जोडा`, value: true, style: 'btn-primary' }] });
     if (!ok) return;
     const saved = await saveGuestCounts(c => { for (const r of c.requests) if (r.status === 'approved' && !r.billedAt && r.accepted > 0) r.billedAt = now; },
-      (c, e) => ({ billing: to, billChanges: [...(e.billChanges || []), { at: now, from: e.billing, to, reason: `${s.unbilled} approved extra ${MEAL_NAME(countMeal).toLowerCase()} plates` }] }));
+      (c, e) => ({ billing: to, billFrom: 'agreed', billChanges: [...(e.billChanges || []), { at: now, from: e.billing, to, reason: `${s.unbilled} approved extra ${MEAL_NAME(countMeal).toLowerCase()} plates` }] }));
     if (!saved) return;   // saveGuestCounts already said why; the bill is unchanged
     closeModals(); refreshCurrent(); showToast(`Bill is now ${fmtCurrency(to)} – बिल अद्ययावत`); return;
   }
@@ -4152,7 +4165,7 @@ async function saveQuickEvent() {
   const errs = Object.fromEntries(Object.entries(errors).map(([k, v]) => [{ name: 'qev-name', date: 'qev-date', billing: 'qev-bill', guests: 'qev-guests', rec: 'qev-rec', charge: 'qev-out-charge' }[k], v]));
   if (out && !venId) errs['qev-out-ven'] = 'Choose who does it – निवडा';
   if (Object.keys(errs).length) { showFieldErrors(errs); return; }
-  const record = { id: uid('EV'), name: name.slice(0, 80), date, type: 'Other – इतर', venue: qv('qev-venue').trim().slice(0, 120), billing: Number(bill) || 0,
+  const record = { id: uid('EV'), name: name.slice(0, 80), date, type: 'Other – इतर', venue: qv('qev-venue').trim().slice(0, 120), billing: Number(bill) || 0, ...(Number(bill) > 0 ? { billFrom: 'agreed' } : {}),
     guests: Number(guests) || 0, photoIds: [], quick: true, _v: 2, ...(out ? { outsourced: true, outVenId: venId } : {}) };
   const pay = rec !== '' ? { id: uid('CP'), evId: record.id, amt: Number(rec), date: today(), mode: qv('qev-mode'), notes: '' } : null;
   const owed = charge !== '' ? { id: uid('EX'), evId: record.id, cat: 'Operations', head: 'Outsourced Event – आउटसोर्स कार्यक्रम', amt: Number(charge),
@@ -4638,11 +4651,17 @@ function pickUsualExtra(i) {
     : tr('No usual rate yet: enter this event\'s', 'दर लिहा');
 }
 // The bill after an extras change: the app's own figure follows meals + extras; anything else is left as the owner set it
+/* 6.2.2 (CTO review; owner: "remember it"): only a calculated bill follows meals + extras. An agreed or quoted bill is
+   never changed here, even when its amount happens to match. An older event (no record of where its bill came from)
+   whose bill matches meals + extras is asked about once (ask). Removing the last charged extra when nothing else is
+   priced takes a calculated bill back to ₹0 instead of leaving the extras' amount as income. */
 function billAfterExtras(ev, list) {
   const before = billParts(ev), after = billParts({ ...ev, extras: list });
   const accepted = (ev.quotes || []).some(qt => qt.status === 'accepted'), billP = toPaise(ev.billing || 0);
-  const ours = !accepted && !ev.recon && (!billSet(ev) || billP === before.totalP);
-  return { follow: ours && after.totalP !== billP && after.totalP > 0, after, billP, why: accepted ? 'accepted' : ev.recon ? 'reconciled' : !ours ? 'typed' : '' };
+  const from = BILL_FROM.includes(ev.billFrom) ? ev.billFrom : '';
+  const ours = !accepted && !ev.recon && (!billSet(ev) || from === 'calc');
+  const ask = !accepted && !ev.recon && billSet(ev) && !from && billP === before.totalP && after.totalP !== billP;
+  return { follow: ours && after.totalP !== billP && (after.totalP > 0 || billP > 0), ask, after, billP, why: accepted ? 'accepted' : ev.recon ? 'reconciled' : !ours ? 'typed' : '' };
 }
 async function saveExtra() {
   const ev = D.events.find(e => e.id === curRef); if (!ev || !xtState) return;
@@ -4666,9 +4685,18 @@ async function deleteExtra() {
 }
 async function commitExtras(ev, list, what, name) {
   const b = billAfterExtras(ev, list), now = new Date().toISOString(), to = b.after.totalP / 100;
-  const patch = { extras: list, ...(b.follow ? { billing: to, billChanges: [...(ev.billChanges || []), { at: now, from: Number(ev.billing) || 0, to, reason: 'Client extras changed' }] } : {}) };
+  let from = '';
+  if (b.ask) {
+    const how = await askSheet({ title: `Bill ${fmtCurrency(ev.billing)}: worked out or agreed? – बिल`,
+      message: `It equals the meals + extras. Is it the app's calculation (it then becomes ${fmtCurrency(to)} with this change), or the amount agreed with the client (it stays ${fmtCurrency(ev.billing)})? Asked once for this event.`,
+      actions: [{ label: `Calculated – make it ${fmtCurrency(to)}`, value: 'calc', style: 'btn-primary' }, { label: `Agreed – keep ${fmtCurrency(ev.billing)}`, value: 'agreed', style: 'btn-secondary' }] });
+    if (!how) return;   // closed: nothing saved
+    from = how; b.follow = how === 'calc'; b.why = how === 'calc' ? '' : 'typed';
+  }
+  const patch = { extras: list, ...(from ? { billFrom: from } : {}),
+    ...(b.follow ? { billing: to, billChanges: [...(ev.billChanges || []), { at: now, from: Number(ev.billing) || 0, to, reason: 'Client extras changed' }], ...(to === 0 ? { billClearedAt: now } : { billFrom: 'calc' }) } : {}) };
   const btn = q('btn-save-extra'); btn.disabled = true;
-  try { await patchEvent(ev.id, list.length ? patch : { ...patch, extras: [] }); }
+  try { await patchEvent(ev.id, list.length ? patch : { ...patch, extras: [] }, b.follow && to === 0 ? ['billFrom'] : []); }
   catch (e) { btn.disabled = false; showToast(e.message || 'Could not save. Nothing was changed.', 'error'); return; }
   btn.disabled = false; closeModals(); xtState = null;
   const off = !b.follow && b.after.totalP !== b.billP;
@@ -5866,7 +5894,7 @@ function eventOptions() {
 function openEvModal(id) {
   const ev = id ? D.events.find(e => e.id === id) : null;
   formBase.ev = snapshot(ev);
-  billAutoOk = !ev;
+  billAutoOk = !ev; billTyped = false;
   q('ev-id').value      = ev?.id      || '';
   q('ev-name').value    = ev?.name    || '';
   q('ev-date').value    = ev?.date    || '';
@@ -6010,13 +6038,27 @@ async function savePlan() {
 // Event page: the bill by meal; the bill itself stays the one commercial amount
 // Meals as a small table: meal (and its menu) · guests × rate · amount, then the total
 function mealTable(t) {
-  return `<div class="meal-table">${t.lines.map(l => `<div class="mt-row"><span class="mt-meal">${MEALS[l.meal]}${l.menu && menuById(l.menu) ? `<small>${esc(menuById(l.menu).name)}</small>` : ''}</span>
+  return `<div class="meal-table">${t.lines.map(l => `<div class="mt-row"${l.svc ? ` data-repeat="${esc(l.svc)}"` : ''}><span class="mt-meal">${l.label ? esc(l.label) : MEALS[l.meal]}${l.menu && menuById(l.menu) ? `<small>${esc(menuById(l.menu).name)}</small>` : ''}</span>
       <span class="mt-calc">${l.guests} × ${fmtCurrency(l.rate)}</span><span class="mt-amt">${fmtCurrency(l.total)}</span></div>`).join('')}
     ${t.lines.length > 1 ? `<div class="mt-row mt-total"><span class="mt-meal">${tr('Meals total', 'एकूण')}</span><span class="mt-calc"></span><span class="mt-amt">${fmtCurrency(t.total)}</span></div>` : ''}</div>`;
 }
 // The bill next to what it is made of: each priced meal, then the client extras (6.2.0); a bill that differs is pointed out
+/* 6.2.2: where the bill came from (owner: "remember it"), under the amount. A calculated bill that no longer adds up
+   (e.g. approved plates were added) is pointed out below it instead. */
+function billFromText(ev) {
+  const qt = ev.billFrom === 'quote' ? (ev.quotes || []).find(x => x.status === 'accepted') : null;
+  const txt = ev.billFrom === 'calc' ? tr('Calculated: meals + extras', 'जेवण + अतिरिक्त यावरून') : ev.billFrom === 'agreed' ? tr('Agreed with the client', 'ग्राहकाशी ठरलेले')
+    : ev.billFrom === 'quote' ? tr(`From accepted quote${qt ? ` v${qt.v}` : ''}`, 'मान्य कोटेशनवरून') : '';
+  return txt ? `<div class="meta" data-bill-from="${esc(ev.billFrom)}">${txt}</div>` : '';
+}
+// The meal plan's lines plus each priced repeated meal (6.2.2), as the event page's table shows them
+function mealLines(ev) {
+  const t = mealPlanTotal(ev.mealPlan || {}), all = eventServices(ev).services;
+  const reps = repeatServices(ev).map(s => ({ meal: s.meal, svc: s.id, label: svcLabel(ev, s, all), guests: Number(s.guests), rate: Number(s.rate), total: Number(s.guests) * toPaise(s.rate) / 100, ...(s.template?.id ? { menu: s.template.id } : {}) }));
+  return { lines: [...t.lines, ...reps], total: (t.totalPaise + repeatTotalP(ev)) / 100 };
+}
 function mealPlanLine(ev) {
-  const t = mealPlanTotal(ev.mealPlan || {}), parts = billParts(ev), xs = (ev.extras || []).filter(x => x.charge !== 'included');
+  const t = mealLines(ev), parts = billParts(ev), xs = (ev.extras || []).filter(x => x.charge !== 'included');
   if (!t.lines.length && !xs.length) return '';
   const diff = toPaise(ev.billing) - parts.totalP;
   const extrasRow = xs.length ? `<div class="mt-row" data-extras-total><span class="mt-meal">${tr(`Extras (${xs.length})`, `अतिरिक्त (${xs.length})`)}</span><span class="mt-calc"></span><span class="mt-amt">${fmtCurrency(parts.extrasP / 100)}</span></div>`
@@ -6032,6 +6074,7 @@ let mpAuto = '';
 // Opening an existing event never changes its bill: prices fill an empty bill only after a pricing change in this
 // sheet (meals, guests, menu or rate). A new event fills it as before (Codex P2 on c00549c).
 let billAutoOk = true;
+let billTyped = false;   // 6.2.2: the bill was typed in this form (an agreed figure), not filled from the meals
 const pricing = fn => e => { billAutoOk = true; fn(e); };   // the bill value last filled from the meal total, so a typed bill is never overwritten
 function readMealPlan() {
   const plan = {};
@@ -6083,12 +6126,20 @@ function mealPlanFields(meals) {
   for (const m of meals) if (plan[m]?.guests > 0) out[m] = { guests: plan[m].guests, rate: plan[m].rate > 0 ? Math.round(plan[m].rate * 100) / 100 : 0, ...(plan[m].menu ? { menu: plan[m].menu } : {}) };
   return out;
 }
+// What the event form's meals come to with the event's repeated meals and extras (6.2.2: one calculation everywhere)
+function formCalc() {
+  const meals = MEAL_ORDER.filter(m => evMeals().includes(m)), base = D.events.find(e => e.id === qv('ev-id'));
+  const t = mealPlanTotal(mealPlanFields(meals));
+  const rest = base ? billParts({ ...base, meals, mealPlan: mealPlanFields(meals) }) : null;
+  return { t, repeatP: rest?.repeatP || 0, extrasP: rest?.extrasP || 0, totalP: t.totalPaise + (rest?.repeatP || 0) + (rest?.extrasP || 0) };
+}
 function updateMealPlan() {
-  const t = mealPlanTotal(mealPlanFields(MEAL_ORDER.filter(m => evMeals().includes(m))));
-  q('ev-mp-total').innerHTML = t.lines.length ? mealTable(t) + `<div class="meta" style="margin-top:4px">${tr('Before tax', 'कराआधी')}</div>` : '';
-  // The meal total fills the bill only if the bill is empty or still holds the last filled total
+  const c = formCalc(), t = c.t, full = c.totalP / 100;
+  const more = [c.repeatP ? tr(`repeated meals ${fmtCurrency(c.repeatP / 100)}`, `पुन्हा जेवण ${fmtCurrency(c.repeatP / 100)}`) : '', c.extrasP ? tr(`extras ${fmtCurrency(c.extrasP / 100)}`, `अतिरिक्त ${fmtCurrency(c.extrasP / 100)}`) : ''].filter(Boolean);
+  q('ev-mp-total').innerHTML = t.lines.length ? mealTable(t) + `<div class="meta" style="margin-top:4px">${more.length ? `${tr('Plus', 'अधिक')} ${more.join(' + ')} = ${fmtCurrency(full)} · ` : ''}${tr('Before tax', 'कराआधी')}</div>` : '';
+  // The calculation fills the bill only if the bill is empty or still holds the last filled total
   const bill = q('ev-billing').value;
-  if (billAutoOk && t.total > 0 && (!bill || bill === mpAuto || bill === evAuto.bill)) { q('ev-billing').value = String(t.total); mpAuto = String(t.total); evAuto.bill = ''; updateQuote(); }
+  if (billAutoOk && full > 0 && (!bill || bill === mpAuto || bill === evAuto.bill)) { q('ev-billing').value = String(full); mpAuto = String(full); evAuto.bill = ''; updateQuote(); }
 }
 
 /* ── Venue details in the event form (CD5-VEN-01) ── */
@@ -6300,6 +6351,9 @@ async function saveEvent() {
 
   const base = id ? formBase.ev : null;
   const meals = Object.keys(MEALS).filter(m => evMeals().includes(m));
+  // 6.2.2: a bill left as it was keeps where it came from; typed here it is agreed; filled from the meals it is calculated
+  const billP = toPaise(Number(data.billing) || 0), sameBill = !!base && toPaise(base.billing || 0) === billP;
+  const billFrom = !(billP > 0) ? '' : sameBill && !billTyped ? base.billFrom || '' : billTyped ? 'agreed' : billP === formCalc().totalP ? 'calc' : 'agreed';
   const record = keepForDates(base, keepPaidMilestones(base, syncServices(editedRecord(base, {
     id:       id || uid('EV'),
     name:     data.name,
@@ -6310,6 +6364,7 @@ async function saveEvent() {
     ...venueFields(),
     ...(Object.keys(mealPlanFields(meals)).length ? { mealPlan: mealPlanFields(meals) } : {}),
     billing:  Number(data.billing) || 0,
+    ...(billFrom ? { billFrom } : {}),
     // A set bill cleared by hand: noted, so an older waiver to ₹0 in its history no longer counts as today's bill
     ...(base && Number(base.billing) > 0 && !(Number(data.billing) > 0) ? { billClearedAt: new Date().toISOString() } : {}),
     mobile:   data.mobile,
@@ -6323,7 +6378,7 @@ async function saveEvent() {
   }, [...(meals.length ? [] : ['meals']), ...(out ? [] : ['outsourced', 'outVenId']), ...emptyVenueFields(), ...(Object.keys(mealPlanFields(meals)).length ? [] : ['mealPlan']),
       // Older events keep their shape: an empty mobile or budget, or the format marker, is not added to them
       ...['mobile', 'notes', 'menu'].filter(k => !(base && k in base) && !{ mobile: data.mobile, notes: qv('ev-notes'), menu: mainMealMenu() || qv('ev-menu') }[k]),
-      ...(!(Number(data.budget) > 0) && !(base && 'budget' in base) ? ['budget'] : []),
+      ...(!(Number(data.budget) > 0) && !(base && 'budget' in base) ? ['budget'] : []), ...(billFrom ? [] : ['billFrom']),
       ...(base && !('_v' in base) ? ['_v'] : [])])), D.cPays));
 
   // The advance is saved with the event in one go, as its first payment received
@@ -8084,7 +8139,7 @@ function bindAllEvents() {
   // Dependent select
   q('ven-cat').addEventListener('change', () => loadVenSpecialty());
   q('ev-menu').addEventListener('change', pricing(updateMenuHint));
-  q('ev-billing').addEventListener('input', updateQuote);
+  q('ev-billing').addEventListener('input', e => { if (e.isTrusted) billTyped = true; updateQuote(); });
   q('ev-type').addEventListener('change', updateQuote);
   document.querySelectorAll('[data-contact]').forEach(b => {
     b.hidden = !canPickContact;

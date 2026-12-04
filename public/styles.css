@@ -874,6 +874,8 @@ span.mo-dish { cursor: default; text-decoration: none; }
 #extras-list .row { min-height: 56px; }
 #fs-modal .btn-row { grid-template-columns: repeat(3, 1fr); }
 /* 6.2.1: a long dish name in a cook's line wraps inside its chip instead of pushing the labour sheet sideways */
+/* 6.2.2: a quote line for a repeated meal names its service (no meal choice) */
+.q-svc { min-height: 44px; display: flex; align-items: center; font-weight: 600; font-size: var(--fs-sm); overflow-wrap: anywhere; }
 /* 6.2.1 compact labour sheet: grouped summary rows, one open at a time */
 .lab-grp { display: flex; justify-content: space-between; gap: var(--s2); font-size: var(--fs-sm); font-weight: 600; color: var(--text-2); margin: var(--s3) 2px var(--s2); }
 .lab-card { padding: 0 var(--s3); margin-bottom: var(--s3); }

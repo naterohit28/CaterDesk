@@ -184,11 +184,20 @@ export function extraAmountP(x) {
   return toPaise(x.amt);
 }
 export const extrasTotalP = ev => (Array.isArray(ev?.extras) ? ev.extras : []).reduce((s, x) => s + extraAmountP(x), 0);
-// What the event's bill is made of: the priced meals and the charged extras (the bill itself may differ: it is the owner's)
+/* 6.2.2 (owner, 29 Nov 2026: "charge it on top"): a meal served again (e.g. a second dinner, 50 guests at ₹1,000 on
+   another date) is charged on top of the main meals when it has guests and a rate, everywhere the bill is worked out:
+   the event page, Edit event, extras and quotes. The main service of each meal is priced by the meal plan as before. */
+export const repeatServices = ev => ev ? eventServices(ev).services.filter(s => !s.main && s.meal && Number(s.guests) > 0 && Number(s.rate) > 0) : [];
+export const repeatTotalP = ev => repeatServices(ev).reduce((t, s) => t + Number(s.guests) * toPaise(s.rate), 0);
+// What the event's bill is made of: the priced meals (main and repeated) and the charged extras (the bill itself may differ: it is the owner's)
 export function billParts(ev) {
-  const mealsP = mealPlanTotal(ev?.mealPlan || {}).totalPaise, extrasP = extrasTotalP(ev);
-  return { mealsP, extrasP, totalP: mealsP + extrasP };
+  const mainP = mealPlanTotal(ev?.mealPlan || {}).totalPaise, repeatP = repeatTotalP(ev), extrasP = extrasTotalP(ev);
+  return { mealsP: mainP + repeatP, mainP, repeatP, extrasP, totalP: mainP + repeatP + extrasP };
 }
+/* 6.2.2 (owner: "remember it"): where the bill came from, so it is never guessed from a matching amount.
+   'calc' = the app's figure, meals + extras (it follows them); 'agreed' = typed or changed by the owner;
+   'quote' = an accepted quote. Older events have none: the app asks once when an extra would change the bill. */
+export const BILL_FROM = ['calc', 'agreed', 'quote'];
 // '' when the extra can be saved, else what to fix (the money checks are the shared ones: 2 decimals, a size cap)
 export function checkExtra(x) {
   const two = v => Number.isFinite(Number(v)) && Math.abs(Number(v) * 100 - Math.round(Number(v) * 100)) < .001;
@@ -409,16 +418,34 @@ export function quoteTotal(q) {
   const g = q?.gst, gstP = g && Number(g.rate) > 0 ? Math.round(toPaise(g.taxable || 0) * Number(g.rate) / 100) : 0;
   return { lines, totalP, total: fromPaise(totalP), gstP, gst: fromPaise(gstP), grandP: totalP + gstP, grand: fromPaise(totalP + gstP) };
 }
+/* 6.2.2 (CTO review of #127): the shared check itself refuses what does not add up, whichever screen or backup it
+   comes from: an item charged per piece must cost exactly quantity × rate, and no line, rate or total may be beyond
+   what a catering quote can be (the same caps as client extras; a whole quote up to ₹100 crore). */
+export const QUOTE_LIMITS = { guests: 100000, rate: EXTRA_LIMITS.rate, amt: EXTRA_LIMITS.amt, total: 1e9 };
+// A repeated meal's name on a quote, as the event page names it: "Dinner 2 · 11 Dec 2026"
+const MEAL_WORD = { breakfast: 'Breakfast', lunch: 'Lunch', hightea: 'High Tea', dinner: 'Dinner', latenight: 'Late Night' };
+export function repeatLabel(ev, s) {
+  const same = eventServices(ev).services.filter(x => x.meal === s.meal), n = same.findIndex(x => x.id === s.id) + 1, d = s.date || ev.date;
+  const dd = /^\d{4}-\d{2}-\d{2}$/.test(d || '') ? new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  return `${MEAL_WORD[s.meal] || s.meal}${n > 1 ? ' ' + n : ''}${dd ? ' · ' + dd : ''}`;
+}
 export function checkQuote(q) {
   const lines = q?.lines || [];
   if (!lines.some(l => l.kind === 'meal' || l.kind === 'item')) return 'Add at least one meal or item';
   for (const l of lines) {
     if (l.kind === 'meal' && !(Number.isSafeInteger(Number(l.guests)) && Number(l.guests) > 0 && Number(l.rate) > 0)) return 'Each meal needs guests and a rate';
     if (l.kind !== 'meal' && !(String(l.label || '').trim() && Number(l.amt) > 0)) return 'Each item or discount needs a name and an amount';
-    if (l.kind === 'item' && l.qty != null && String(l.qty).trim() !== '' && !(Number(l.qty) > 0 && Number(l.qty) <= 100000 && Math.abs(Number(l.qty) * 100 - Math.round(Number(l.qty) * 100)) < .001)) return 'Quantity: more than 0, up to 2 decimals';
+    const perPiece = l.kind === 'item' && l.qty != null && String(l.qty).trim() !== '';
+    if (perPiece && !(Number(l.qty) > 0 && Number(l.qty) <= 100000 && Math.abs(Number(l.qty) * 100 - Math.round(Number(l.qty) * 100)) < .001)) return 'Quantity: more than 0, up to 2 decimals';
     if ([l.rate, l.amt].some(v => v != null && v !== '' && Math.abs(Number(v) * 100 - Math.round(Number(v) * 100)) > .001)) return 'Use at most two decimals';
+    if (l.kind === 'meal' && Number(l.guests) > QUOTE_LIMITS.guests) return `Guests: up to ${QUOTE_LIMITS.guests.toLocaleString('en-IN')}`;
+    if ((l.kind === 'meal' || perPiece) && Number(l.rate) > QUOTE_LIMITS.rate) return 'Rate too large: check it';
+    if (l.kind !== 'meal' && Number(l.amt) > QUOTE_LIMITS.amt) return 'Amount too large: check it';
+    if (perPiece && !(Number(l.rate) > 0)) return 'An item charged per piece needs its rate';
+    if (perPiece && toPaise(l.amt) !== extraAmountP({ charge: 'piece', qty: Number(l.qty), rate: Number(l.rate) })) return `${String(l.label).trim()}: the amount must be quantity × rate`;
   }
-  if (new Set(lines.filter(l => l.kind === 'meal').map(l => l.meal)).size !== lines.filter(l => l.kind === 'meal').length) return 'Each meal can appear only once';
+  if (quoteTotal(q).totalP > QUOTE_LIMITS.total * 100) return 'The quote total is too large: check the amounts';
+  if (new Set(lines.filter(l => l.kind === 'meal').map(l => l.meal + '|' + (l.svc || ''))).size !== lines.filter(l => l.kind === 'meal').length) return 'Each meal can appear only once';
   if (quoteTotal(q).totalP <= 0) return 'The discount is more than the quote';
   if (q.gst) {
     const r = Number(q.gst.rate), tP = toPaise(q.gst.taxable || 0);
@@ -442,6 +469,9 @@ export function nextQuoteDraft(ev, { from = null, newOption = false } = {}) {
   const lines = last ? structuredClone(last.lines)
     : [...meals.map(m => { const mp = ev.mealPlan?.[m] || {};
       return { kind: 'meal', meal: m, guests: mp.guests > 0 ? mp.guests : Number(ev.guests) || '', rate: mp.rate > 0 ? mp.rate : '', ...(mp.menu ? { menu: mp.menu } : {}) }; }),
+      // 6.2.2: each repeated meal service with guests, as its own line (label e.g. "Dinner · 12 Dec")
+      ...eventServices(ev).services.filter(s => !s.main && s.meal && Number(s.guests) > 0).map(s => ({ kind: 'meal', meal: s.meal, svc: s.id, label: repeatLabel(ev, s),
+        guests: s.guests, rate: Number(s.rate) > 0 ? s.rate : '', ...(s.template?.id ? { menu: s.template.id } : {}) })),
       // 6.2.0: and the event's charged extras, each as an item (quantity × rate when charged per piece); included ones are not billed
       ...(Array.isArray(ev.extras) ? ev.extras : []).filter(x => x.charge !== 'included').map(x => x.charge === 'piece'
         ? { kind: 'item', label: x.name, qty: x.qty, rate: x.rate, ...(x.unit ? { unit: x.unit } : {}), amt: extraAmountP(x) / 100 }

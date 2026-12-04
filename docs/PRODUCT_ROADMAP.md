@@ -65,6 +65,7 @@ The owner's spreadsheet was checked read-only, outside this repository, in Nov 2
 | **6.1.0** | **One Menu & orders section with meal tabs** (owner, 29 Nov 2026) | **Shipped.** Menu by meal, Menu & orders and To buy merged on the event page; guests and price per plate in the meal menu sheet; package picker names the packages for the meal. Screen only, no data change. A first step towards 6.5-C (compact event workspace) |
 | **6.2.0** | **Client extras and a function sheet for each reader** (owner, 29 Nov 2026; CTO go) | **Shipped 29 Nov 2026 (live).** Extras charged besides the meals (per piece, fixed, or included in the package) on the bill, quotes and function sheet; function sheet as Everything / Kitchen / Vendors, all meals or one, text or pictures made on the phone. Builds on the quote and money engine (whole paise); no parallel calculation |
 | 6.2.1 | Labour and order maintenance (owner's findings, CTO review) | PR #127: orders and purchases remember the date they were made for (`forDate`: the meal service's own date, else the event's), so early deliveries are not flagged and moves are; compact labour sheet for big events; voice-added labour lines open for a check |
+| 6.2.2 | Money fixes from the CTO review | Bill origin remembered (calculated / agreed / quote); repeated meals charged on top everywhere; quotes keep repeated meals and extras in step; `checkQuote()` limits; last extra removed leaves no amount |
 | **6.2.x** | **Maintenance backlog (before v6.5)** | Money, privacy and export fixes listed below, each small and separately tested |
 | **6.5.0** | **CaterDesk Smart: an app that understands how you work** (approved direction) | One public release built from six work packages (below). The first commercial pilot milestone |
 | 7.0 (proposed) | CaterDesk Intelligence: one assistant | Questions answered from the caterer's own confirmed records and the existing calculations ("Aaj kya kaam baaki hai?", lowest-margin events, supplier price rises, quotation from similar past events) |
@@ -113,7 +114,7 @@ Product names: v5 CaterDesk (manage your catering business) · v6.0 CaterDesk Vo
 ### v6.2.x maintenance backlog (CTO review of PR #127, 29 Nov 2026)
 Pre-existing issues, not regressions of 6.2.1. Close these before v6.5 work starts; each fix small, reviewable and tested on its own. Keep offline use, encrypted backup compatibility, the money safeguards and all 556 language cases.
 
-**Money**
+**Money** (done in 6.2.2, PR stacked on #127; owner chose: remember where the bill came from; charge repeated meals on top)
 - Record where a bill came from (calculated from meals and extras, or agreed by hand), or ask the owner; never infer it from a matching amount, so adding an extra cannot change an agreed bill.
 - The same calculation in Edit event, Extras and quotes.
 - Repeated priced meal services (e.g. a second dinner) counted the same way everywhere (today `billParts()` leaves the second service out).
