@@ -28,7 +28,7 @@ import * as drive from './drive-backup.js';
 import { DRIVE_CLIENT_ID, DRIVE_ORIGINS } from './drive-config.js';
 
 // Shown in Settings; bump with each release so the phone can confirm which code it runs
-const APP_BUILD = '6.3.0';
+const APP_BUILD = '6.3.1';
 
 /* ── STATE ───────────────────────────────────────── */
 // drafts: bills snapped but not filled in yet. Stored in the expenses store with
@@ -362,7 +362,8 @@ function saveExpSnapshot() {
    the app so it works offline. Each release adds one entry (version, release date, English and Marathi). No popup after
    updates: only an entry marked `intro` (a notable change) shows a small card on Home once, which can be dismissed. */
 const WHATS_NEW = [
-  { v: '6.3.0', date: '2026-12-03', intro: true, en: 'One look across the whole app: text is a little larger and the same size for the same kind of label everywhere, Marathi is no longer smaller than English, and buttons and boxes are easier to tap. Amounts are never cut short. The Add button now has its own bar above the menu, so it no longer covers the meal tabs.', mr: 'संपूर्ण अ‍ॅप एकसारखे: अक्षरे थोडी मोठी व सगळीकडे सारखी, मराठी इंग्रजीपेक्षा लहान नाही, बटणे दाबायला सोपी. रक्कम कधीच अर्धवट दिसत नाही. जोडा बटण आता मेनूच्या वर स्वतःच्या पट्टीत, त्यामुळे जेवणाचे टॅब झाकत नाही.' },
+  { v: '6.3.1', date: '2026-12-04', intro: true, en: 'Events where an outside caterer makes the main food while your own counters run beside it: choose "Outside caterer" for a dish, or tap "Outside caterer makes these" under Our kitchen to move them all. The caterer gets one row and one order with only their dishes. After an event is over, the menu no longer asks you to order or approve.', mr: 'बाहेरचा केटरर मुख्य जेवण बनवतो आणि आपले काउंटर सोबत चालतात अशा कार्यक्रमांसाठी: पदार्थासाठी "बाहेरचा केटरर" निवडा, किंवा आपले किचनमध्ये "बाहेरचा केटरर हे बनवेल" दाबा. केटररला एकच ओळ व फक्त त्यांच्या पदार्थांची ऑर्डर. कार्यक्रम झाल्यावर मेनू ऑर्डर किंवा मान्यता विचारत नाही.' },
+  { v: '6.3.0', date: '2026-12-03', en: 'One look across the whole app: text is a little larger and the same size for the same kind of label everywhere, Marathi is no longer smaller than English, and buttons and boxes are easier to tap. Amounts are never cut short. The Add button now has its own bar above the menu, so it no longer covers the meal tabs.', mr: 'संपूर्ण अ‍ॅप एकसारखे: अक्षरे थोडी मोठी व सगळीकडे सारखी, मराठी इंग्रजीपेक्षा लहान नाही, बटणे दाबायला सोपी. रक्कम कधीच अर्धवट दिसत नाही. जोडा बटण आता मेनूच्या वर स्वतःच्या पट्टीत, त्यामुळे जेवणाचे टॅब झाकत नाही.' },
   { v: '6.2.2', date: '2026-11-29', en: 'The bill now says where it came from: calculated from meals + extras, agreed with the client, or from an accepted quote. Only a calculated bill changes when you add an extra or change a meal price; an agreed bill never does. A meal served again (like a second dinner) is now charged on top, on the event page, in Edit event and in quotes. Quotes refuse an amount that is not quantity × rate.', mr: 'बिल कुठून आले ते आता दिसते: जेवण + अतिरिक्त यावरून, ग्राहकाशी ठरलेले, किंवा मान्य कोटेशनवरून. फक्त हिशोबाने आलेले बिल अतिरिक्त किंवा जेवणाचा दर बदलल्यावर बदलते; ठरलेले बिल कधीच नाही. पुन्हा दिलेले जेवण (जसे दुसरे रात्रीचे जेवण) आता बिलात जोडले जाते. कोटेशनमध्ये संख्या × दर न जुळणारी रक्कम स्वीकारली जात नाही.' },
   { v: '6.2.1', date: '2026-11-29', en: 'Orders and purchases delivered a day or two before the event are no longer marked “sent for another date”; only a moved event or meal is; an older order delivered early says “check”. The labour card has “+ Add”, and a new worker line opens ready to fill. A long dish name no longer makes the labour sheet scroll sideways. The labour sheet is now compact for big events: workers by shift, cooks by order, and fare and fees, each worker type on one line with its total; tap a line to change it, and anything missing (short, no rate, dishes not given) shows in orange. New “+ Cook by order” button.', mr: 'कार्यक्रमाच्या आदल्या दिवशी येणाऱ्या ऑर्डरवर आता “दुसऱ्या तारखेसाठी” असे दिसत नाही; फक्त कार्यक्रम किंवा जेवण हलवल्यास दिसते; आधी येणाऱ्या जुन्या ऑर्डरवर “तपासा” दिसते. मजूर कार्डवर “+ जोडा”; नवीन ओळ लगेच भरता येते. लांब पदार्थाच्या नावाने मजूर शीट बाजूला सरकत नाही. मोठ्या कार्यक्रमासाठी मजूर शीट आता छोटी: शिफ्टप्रमाणे मजूर, ऑर्डरप्रमाणे आचारी, भाडे व फी; प्रत्येक प्रकार एका ओळीत; बदलण्यासाठी ओळीवर टॅप करा; कमी आलेले, दर नाही, पदार्थ नाहीत हे नारिंगी रंगात. नवीन “+ आचारी” बटण.' },
   { v: '6.2.0', date: '2026-11-29', intro: true, en: 'Extras for the client: on the event, add counter setup, a bhatji package, nadaswaram, thamboolam or any item, charged per piece, as a fixed amount, or included in the package. The bill shows meals + extras, quotes list them (quantity × rate, or the amount only), and your usual rates fill in. The function sheet now asks who it is for (Everything, Kitchen or Vendors) and which meal, and can be sent as text or as pictures, made on the phone even offline.', mr: 'ग्राहकासाठी अतिरिक्त: कार्यक्रमात काउंटर सेटअप, भटजी, नादस्वरम, तांबूलम किंवा कोणतीही बाब जोडा: नगानुसार, ठरलेली रक्कम किंवा पॅकेजमध्ये. बिलात जेवण + अतिरिक्त दिसते, दरपत्रकात त्या ओळी येतात. फंक्शन शीट आता कोणासाठी (सर्व, किचन, विक्रेते) व कोणते जेवण विचारते, आणि मजकूर किंवा चित्र म्हणून पाठवता येते.' },
@@ -1920,6 +1921,14 @@ function orderStatus(o, ev) {
 const kitchenName = d => d.name + (d.part ? ' (rest)' : '') + (d.at === 'venue' ? ' · at venue' : '');
 // The event's dishes grouped by the counter that supplies them ('' = your own kitchen)
 const OUT_HEAD = 'Outsourced Event – आउटसोर्स कार्यक्रम';
+/* 6.3.1 (owner, 4 Dec 2026: an outside caterer made the main food while our own counters ran beside it): in an event of
+   our own, a dish whose maker is the outside caterer is grouped under OUT_HEAD, like a counter. The caterer gets one row
+   ("Outside caterer"), one order with their dishes and guests, and their bill is an ordinary cost of the event. Nothing
+   new is stored. A fully outsourced event is unchanged. */
+const headName = h => h === OUT_HEAD ? 'Outside caterer' : short(h);
+const noPlan = (ev, head) => !!ev?.outsourced || head === OUT_HEAD;   // no take-up plan or plate minimum for a caterer
+const OUT_PICK = [OUT_HEAD, 'Outside caterer (part of the event) – बाहेरचा केटरर'];
+const eventOver = ev => !!ev?.date && ev.date < today();
 function dishGroups(ev) {
   if (ev.outsourced) return new Map((ev.dishes || []).length ? [[OUT_HEAD, ev.dishes.map(d => d.name)]] : []);
   const groups = new Map();
@@ -2010,7 +2019,7 @@ function counterVendor(head) {
 
 // Counter row: planned portions (for that meal's guests) and what was ordered; actual served is never inferred from the order
 function counterPlanLine(ev, head, o, svcId = '') {
-  const plan = ev.counterPlan?.[head]; if (ev.outsourced || !plan?.takeUp) return '';
+  const plan = ev.counterPlan?.[head]; if (noPlan(ev, head) || !plan?.takeUp) return '';
   const { guests } = orderGuests(ev, head, svcId), s = counterSuggestion(guests, plan.takeUp, plan.minimum);
   if (!s) return '';
   return `<div class="meta">${tr(`Plan ${s.proposed} (${plan.takeUp}% of ${guests})${o?.plates && o.plates !== s.proposed ? ` · ordered ${o.plates}` : ''}${o?.belowMinimum ? ' · below minimum' : ''}`,
@@ -2028,7 +2037,7 @@ function offMenuOrders(ev) {
       const ven = D.vendors.find(v => v.id === o.venId), st = orderStatus(o, ev), allMeals = !o.svc && rows.some(r => r.head === o.head);
       return `<div class="row" style="min-height:56px" data-off-order="${esc(o.id)}">
         <div class="row-ic">${icon('utensils', 18)}</div>
-        <div class="row-body"><div class="title-sm trunc">${esc(short(o.head))}${ven ? ` · <span data-nl>${esc(ven.name)}</span>` : ''}</div>
+        <div class="row-body"><div class="title-sm trunc">${esc(headName(o.head))}${ven ? ` · <span data-nl>${esc(ven.name)}</span>` : ''}</div>
           <div class="meta">${allMeals ? tr('Older order · all meals', 'जुनी ऑर्डर · सर्व जेवण') : tr('Not on the current menu', 'सध्याच्या मेनूत नाही')}</div></div>
         <button type="button" class="chip ${o.menuChanged ? 'due' : st.tone}" data-action="order-status" data-id="${esc(o.id)}">${o.menuChanged ? tr('Menu changed · resend', 'मेनू बदलला · पुन्हा पाठवा') : (x => tr(st.en + x, st.mr + x))(o.plates ? ' · ' + o.plates : '')}</button>
       </div>`; }).join('');
@@ -2341,7 +2350,7 @@ function renderMenuReview() {
       <div style="display:flex;align-items:center;justify-content:space-between;gap:var(--s2)"><span class="title-sm trunc" data-nl>${esc(d.name)}</span>
         <button type="button" class="icon-btn" data-md-del="${i}" aria-label="Remove dish">${icon('x', 16)}</button></div>
       <div class="field md-sels" style="display:flex;gap:var(--s2);margin:0">
-        ${ev.outsourced ? '' : sel(i, 'head', [['', 'Our kitchen – आपले किचन'], ['@venue', 'We cook it at the venue – साइटवर'], ...SRC_OPTS, ...heads.map(h => [h, h])], whoValue(d))}${d.part ? `<span class="meta" style="align-self:center">${tr('part', 'थोडे')}</span>` : ''}
+        ${ev.outsourced ? '' : sel(i, 'head', [['', 'Our kitchen – आपले किचन'], ['@venue', 'We cook it at the venue – साइटवर'], OUT_PICK, ...SRC_OPTS, ...heads.map(h => [h, h])], whoValue(d))}${d.part ? `<span class="meta" style="align-self:center">${tr('part', 'थोडे')}</span>` : ''}
         ${meals.length > 1 || isUnassigned(ev, d) ? sel(i, 'meal', [...(isUnassigned(ev, d) ? [[d.meal, `${MEALS[d.meal]} (not in this event) – choose`]] : []), ['', 'All meals – सर्व जेवण'], ...meals.map(m => [m, MEALS[m]])], d.meal || '') : ''}
       </div></div>`).join('') : '');
 }
@@ -2373,6 +2382,24 @@ async function saveMenu() {
   refreshCurrent();
 }
 
+// 6.3.1: "Outside caterer makes these N": every dish of this meal's kitchen (not a part-made one) goes to the caterer
+async function kitchenToCaterer(svcId) {
+  const ev = D.events.find(e => e.id === curRef); if (!ev || ev.outsourced) return;
+  const s = eventServices(ev).services.find(x => x.id === svcId); if (!s) return;
+  const refs = new Set(s.dishes.filter(d => Number.isInteger(d.ref) && !d.preview && !d.shared && !d.head && !d.src && !d.part).map(d => d.ref));
+  if (!refs.size) return;
+  const ok = await askSheet({ title: `Outside caterer makes these ${refs.size}? – बाहेरचा केटरर`,
+    message: `${[...refs].map(j => ev.dishes[j].name).join(', ')}\n\nThey move from Our kitchen to one "Outside caterer" row with its own order. Your counters stay as they are. You can change any dish back later.`,
+    actions: [{ label: 'Yes, move them – हो', value: true, style: 'btn-primary' }] });
+  if (!ok) return;
+  const dishes = ev.dishes.map((x, j) => { if (!refs.has(j)) return x; const y = { ...x }; setWho(y, OUT_HEAD); delete y.at; return y; });
+  const patch = { dishes };
+  const hit = new Set(ordersHit(ev, { ...ev, dishes }));
+  if (hit.size) patch.orders = ev.orders.map(o => hit.has(o.id) ? { ...o, menuChanged: true } : o);
+  flagPurchases(ev, { ...ev, dishes }, patch);
+  try { await patchEvent(ev.id, patch); } catch (e) { showToast(e.message || 'Could not save. Nothing was changed.', 'error'); return; }
+  refreshCurrent(); showToast(`${refs.size} dish${refs.size > 1 ? 'es' : ''} now made by the outside caterer – जतन`);
+}
 async function assignDish(i) {
   const ev = D.events.find(e => e.id === curRef); const d = ev?.dishes?.[i]; if (!d) return;
   const heads = EXPENSE_HEADS['Live Counter'].filter(h => !/counter setup/i.test(h));
@@ -2382,6 +2409,7 @@ async function assignDish(i) {
     title: `${d.name} – comes from?`,
     actions: [{ label: 'Our kitchen – आपले किचन', value: '__kitchen', style: !d.src && !d.head && d.at !== 'venue' ? 'btn-primary' : 'btn-secondary' },
               { label: 'We cook it at the venue – साइटवर बनवू', value: '@venue', style: !d.src && !d.head && d.at === 'venue' ? 'btn-primary' : 'btn-secondary' },
+              { label: OUT_PICK[1], value: OUT_HEAD, style: !d.part && d.head === OUT_HEAD ? 'btn-primary' : 'btn-secondary' },
               { label: 'Only part from outside, rest by us – थोडे बाहेरून', value: '__part', style: d.part ? 'btn-primary' : 'btn-secondary' },
               ...sources.map(x => ({ ...x, style: !d.part && whoValue(d) === x.value ? 'btn-primary' : 'btn-secondary' }))]
   });
@@ -2415,7 +2443,7 @@ function openOrderModal({ head, svc = '', orderId }) {
   const when = s || (svc ? null : rowOf(ev, { head })?.svc) || null;
   q('ord-id').value = o?.id || '';
   q('ord-head').value = head; q('ord-svc').value = svc;
-  q('ord-mtitle').textContent = ev.outsourced ? 'Menu to caterer – केटररला मेनू' : `${short(head)} order${s ? ` · ${svcLabel(ev, s, all)}` : ''} – ऑर्डर`;
+  q('ord-mtitle').textContent = ev.outsourced ? 'Menu to caterer – केटररला मेनू' : `${headName(head)} order${s ? ` · ${svcLabel(ev, s, all)}` : ''} – ऑर्डर`;
   q('ord-items').textContent = orderItems(ev, { head, svc }).join(', ');
   const [usual, inCat, others] = rankVendors('Live Counter', head, o?.venId || '');
   const opt = v => ({ v: v.id, l: v.name + (v.oneTime ? ' (one-time)' : '') + (v.phone ? '' : ' (no phone)') });
@@ -2425,9 +2453,9 @@ function openOrderModal({ head, svc = '', orderId }) {
   // Counter plan: this event's, else the last one used for this counter (a starting point; nothing assumed)
   const own = ev.counterPlan?.[head], prev = own ? null : lastCounterPlan(D.events, head, ev.id);
   const plan = own || prev || {};
-  q('ord-plan-fields').hidden = !!ev.outsourced;
-  q('ord-takeup').value = !ev.outsourced && plan.takeUp ? plan.takeUp : '';
-  q('ord-min').value = !ev.outsourced && plan.minimum ? plan.minimum : '';
+  q('ord-plan-fields').hidden = noPlan(ev, head);
+  q('ord-takeup').value = !noPlan(ev, head) && plan.takeUp ? plan.takeUp : '';
+  q('ord-min').value = !noPlan(ev, head) && plan.minimum ? plan.minimum : '';
   ordAuto = '';
   q('ord-plates').value = o?.plates || '';
   updateCounterPlan();
@@ -2447,7 +2475,7 @@ let ordAuto = '';   // plates last filled from the plan, so a number typed by ha
 function updateCounterPlan() {
   const ev = D.events.find(e => e.id === curRef); if (!ev) return;
   const hint = q('ord-plan');
-  if (ev.outsourced) { hint.hidden = true; return; }
+  if (noPlan(ev, qv('ord-head'))) { hint.hidden = true; return; }
   const { guests, meal } = orderGuests(ev, qv('ord-head'), qv('ord-svc'));
   const s = counterSuggestion(guests, qv('ord-takeup'), qv('ord-min'));
   const plates = Number(qv('ord-plates')) || 0, min = Math.floor(Number(qv('ord-min')) || 0);
@@ -2518,6 +2546,7 @@ function orderMessage(ev, o, ven) {
   // Never the client's or event's name, the guest count or the client's approval (owner, 4.31.24)
   return `Namaste ${ven.name}! New order:\n`
     + (ev.outsourced ? `Order: Full event catering\nMenu: ${items || '-'}\nQuantity: ${o.plates || '-'} guests\n`
+       : o.head === OUT_HEAD ? `Order: Catering (part of the event)\nMenu: ${items || '-'}\nQuantity: ${o.plates || '-'} guests\n`
                      : `Counter: ${short(o.head)}\nItems: ${items || '-'}\nQuantity: ${o.plates || '-'} plates\n`)
     + `Date: ${fmtDate(o.date)}${meal ? ' (' + meal + ')' : ''}\nReady by: ${fmtTime(o.time) || '-'}\nVenue: ${placeOf(ev, true) || '-'}\n`
     + (venue ? `At the venue: ${venue}\n` : '')
@@ -2527,7 +2556,7 @@ function orderMessage(ev, o, ven) {
 // Plates ordered below the vendor's minimum: a note why is then required
 function orderBelowMinimum(ev) {
   const minimum = Math.floor(Number(qv('ord-min')) || 0);
-  return !!ev && !ev.outsourced && minimum > 0 && (Number(qv('ord-plates')) || 0) < minimum;
+  return !!ev && !noPlan(ev, qv('ord-head')) && minimum > 0 && (Number(qv('ord-plates')) || 0) < minimum;
 }
 /* Save order keeps it as prepared (nothing sent). Send on WhatsApp saves it first, then offers Send, which opens
    WhatsApp from that tap (a phone blocks a window opened after an await; full-event test #7). Only you mark it sent. */
@@ -2537,7 +2566,7 @@ async function sendOrder(mode = 'send') {
   if (!venId) { showFieldErrors({ 'ord-ven': 'Choose a vendor – विक्रेता निवडा' }); return; }
   const ven = D.vendors.find(v => v.id === venId);
   const takeUp = Number(qv('ord-takeup')) || 0, minimum = Math.floor(Number(qv('ord-min')) || 0);
-  if (!ev.outsourced && qv('ord-takeup') && !(takeUp > 0 && takeUp <= 100)) { showFieldErrors({ 'ord-takeup': 'Between 1 and 100 – १ ते १००' }); return; }
+  if (!noPlan(ev, qv('ord-head')) && qv('ord-takeup') && !(takeUp > 0 && takeUp <= 100)) { showFieldErrors({ 'ord-takeup': 'Between 1 and 100 – १ ते १००' }); return; }
   // Plates: a whole number, 1 or more (the box's min is not checked when a script saves); a real delivery date
   const platesTxt = String(qv('ord-plates')).trim(), plates = Number(platesTxt), dd = qv('ord-date');
   if (!platesTxt || !Number.isInteger(plates) || plates < 1) { showFieldErrors({ 'ord-plates': 'Plates: a whole number, 1 or more – ताटांची संख्या' }); return; }
@@ -2570,11 +2599,11 @@ async function sendOrder(mode = 'send') {
   if ((versioned.changed || unproven) && old && ['sent', 'confirmed', 'opened'].includes(old.status)) o.status = 'prepared';
   if (below) o.belowMinimum = minimum; else delete o.belowMinimum;
   if (price > 0 && !ev.outsourced) o.price = money(price); else delete o.price;
-  const sugg = ev.outsourced ? null : counterSuggestion(orderGuests(ev, o.head, o.svc).guests, takeUp, minimum);
+  const sugg = noPlan(ev, o.head) ? null : counterSuggestion(orderGuests(ev, o.head, o.svc).guests, takeUp, minimum);
   if (sugg) o.suggested = sugg.proposed; else delete o.suggested;   // what the plan proposed; the order (plates) is yours
   const orders = old ? ev.orders.map(x => x.id === id ? o : x) : [...(ev.orders || []), o];
   const patch = { orders };
-  if (!ev.outsourced && (takeUp || minimum)) patch.counterPlan = { ...(ev.counterPlan || {}), [o.head]: { ...(takeUp ? { takeUp } : {}), ...(minimum ? { minimum } : {}) } };
+  if (!noPlan(ev, o.head) && (takeUp || minimum)) patch.counterPlan = { ...(ev.counterPlan || {}), [o.head]: { ...(takeUp ? { takeUp } : {}), ...(minimum ? { minimum } : {}) } };
   // A failed save opens nothing: the sheet stays open with what was typed, so trying again saves this same order
   let costNote = '';
   try { costNote = await commitOrder(ev, patch, o); } catch (e) { showToast(e.message || 'Could not save the order. Nothing was changed and nothing was sent.', 'error'); return; }
@@ -2619,7 +2648,7 @@ async function orderAction(orderId) {
   const ven = D.vendors.find(v => v.id === o.venId);
   const all = eventServices(ev).services, s = o.svc ? all.find(x => x.id === o.svc) : null;
   const next = await askSheet({
-    title: `${short(o.head)}${s ? ` · ${svcLabel(ev, s, all)}` : ''} · ${ven?.name || ''} – ${ORDER_STATUS[o.status].en}`,
+    title: `${headName(o.head)}${s ? ` · ${svcLabel(ev, s, all)}` : ''} · ${ven?.name || ''} – ${ORDER_STATUS[o.status].en}`,
     message: orderSteps(o),
     actions: [
       // Not sent yet: open the saved message in WhatsApp inside this tap (a phone blocks it after an await)
@@ -2642,7 +2671,7 @@ async function orderAction(orderId) {
   if (next === 'bill') { orderBill(ev, o); return; }
   if (next === 'history') {
     const MSG = { prepared: 'Not sent yet', opened: 'WhatsApp opened (not confirmed sent)', sent: 'Sent (you confirmed)', confirmed: 'Vendor confirmed' };
-    await askSheet({ title: `${short(o.head)} · messages – संदेश`,
+    await askSheet({ title: `${headName(o.head)} · messages – संदेश`,
       message: [...o.messages].reverse().map(m => `Version ${m.v} · ${fmtDate(localDay(m.at))} ${localTime(m.at)} · ${MSG[m.status]}\n${m.text}`).join('\n\n— — —\n\n'), actions: [] });
     return;
   }
@@ -2703,7 +2732,7 @@ async function orderBill(ev, o) {
   const ven = D.vendors.find(v => v.id === o.venId);
   const open = linkableBills(ev, o).slice(0, 4);
   const usePrice = () => { openExpModal(priced); showToast('This is the order\'s price. Change it to the bill amount if it differs; saving it records it as the vendor\'s bill – बिल म्हणून जतन'); };
-  if (!open.length) { if (priced) usePrice(); else openExpModal({ prefill: { evId: ev.id, cat: ev.outsourced ? 'Operations' : 'Live Counter', head: o.head, venId: o.venId, order: o.id } }); return; }
+  if (!open.length) { if (priced) usePrice(); else openExpModal({ prefill: { evId: ev.id, cat: ev.outsourced || o.head === OUT_HEAD ? 'Operations' : 'Live Counter', head: o.head, venId: o.venId, order: o.id } }); return; }
   const orderName = id => short((ev.orders || []).find(x => x.id === id)?.head) || 'another order';
   const pick = await askSheet({ title: 'Which bill is it? – कोणते बिल?',
     message: `${ven?.name || 'This vendor'} already has ${open.length === 1 ? 'a bill' : 'bills'} on this event. If this delivery's bill is one of these (one bill can cover several orders), link it so it is not counted twice.`
@@ -2712,7 +2741,7 @@ async function orderBill(ev, o) {
       priced ? { label: 'Use the order\'s price as the bill – किंमत हेच बिल', value: 'price', style: 'btn-secondary' } : { label: 'No, record a new bill – नवीन बिल', value: 'new', style: 'btn-secondary' }] });
   if (!pick) return;
   if (pick === 'price') { usePrice(); return; }
-  if (pick === 'new') { openExpModal({ prefill: { evId: ev.id, cat: ev.outsourced ? 'Operations' : 'Live Counter', head: o.head, venId: o.venId, order: o.id } }); return; }
+  if (pick === 'new') { openExpModal({ prefill: { evId: ev.id, cat: ev.outsourced || o.head === OUT_HEAD ? 'Operations' : 'Live Counter', head: o.head, venId: o.venId, order: o.id } }); return; }
   const x = D.expenses.find(e => e.id === pick); if (!x) return;
   const { _rev, ...rec } = x;
   const record = rec.order ? { ...rec, alsoOrders: [...(rec.alsoOrders || []), o.id] } : { ...rec, order: o.id };
@@ -2749,7 +2778,7 @@ function deliveriesCard() {
       return `<div class="row" role="button" tabindex="0" data-action="evdetail" data-id="${esc(ev.id)}">
         <div class="row-ic">${icon('truck', 18)}</div>
         <div class="row-body"><div class="title-sm trunc">${when(o.date)}${o.time ? ' ' + esc(o.time) : ''} · <span data-nl>${esc(ven?.name || '')}</span></div>
-          <div class="meta trunc">${esc(short(o.head))} · ${o.plates || ''} ${tr('plates', 'ताट')} · <span data-nl>${esc(ev.name)}</span></div></div>
+          <div class="meta trunc">${esc(headName(o.head))} · ${o.plates || ''} ${tr('plates', 'ताट')} · <span data-nl>${esc(ev.name)}</span></div></div>
         <span class="chip ${st.tone}">${tr(st.en, st.mr)}</span>
       </div>${pending ? `<div class="dl-acts" data-order="${esc(o.id)}">
         ${o.status === 'prepared' || o.menuChanged
@@ -2767,6 +2796,7 @@ function reminderMessage(ev, o, ven) {
   // The same fixed lines as the order itself (owner's rule, 4.31.23): what, items, quantity, date, ready-by time, venue
   return `Namaste ${ven.name}! A reminder for this order:\n`
     + (ev.outsourced ? `Order: Full event catering\nMenu: ${items || '-'}\nQuantity: ${o.plates || '-'} guests\n`
+       : o.head === OUT_HEAD ? `Order: Catering (part of the event)\nMenu: ${items || '-'}\nQuantity: ${o.plates || '-'} guests\n`
                      : `Counter: ${short(o.head)}\nItems: ${items || '-'}\nQuantity: ${o.plates || '-'} plates\n`)
     + `Date: ${fmtDate(o.date)}${meal ? ' (' + meal + ')' : ''}\nReady by: ${fmtTime(o.time) || '-'}\nVenue: ${placeOf(ev, true) || '-'}\n`
     + `\nPlease confirm everything is on track. Thank you!`;
@@ -3209,7 +3239,7 @@ function kitchenRow(ev, s, kitchen) {
   const counts = order.map(k => `${esc(k ? CAT_NAME[k] || k : 'Other')} ${per.get(k)}`).join(' · ');
   const key = `${ev.id}|${s.id}`, open = kitchenOpen.has(key) ? kitchenOpen.get(key) : false;   // 6.2.0 phone test: the same in every meal, folded until opened
   return `<div class="row mo-row" data-kitchen><div class="row-body"><details class="mo-fold" data-fold="${esc(key)}"${open ? ' open' : ''}><summary><span class="title-sm mo-ft">${tr(`Our kitchen · ${kitchen.length} dish${kitchen.length === 1 ? '' : 'es'}`, `आपले किचन · ${kitchen.length} पदार्थ`)}</span><span class="meta mo-sum" data-courses>${counts}</span></summary>
-      <div class="meta mo-dishes">${moCourses(ev, kitchen)}</div></details>${need}</div></div>`;
+      <div class="meta mo-dishes">${moCourses(ev, kitchen)}</div>${ev.outsourced || !kitchen.some(d => !d.part) ? '' : `<button type="button" class="btn-sm mo-out" data-action="kitchen-out" data-id="${esc(s.id)}">${tr(`Outside caterer makes these ${kitchen.filter(d => !d.part).length}`, `बाहेरचा केटरर हे ${kitchen.filter(d => !d.part).length} बनवेल`)}</button>`}</details>${need}</div></div>`;
 }
 const sepJoin = parts => parts.join('<span class="mo-sep">, </span>');
 // One dish as a tap target (where it comes from), with its food-type mark and diet marks
@@ -3246,7 +3276,7 @@ function moCounterRow(ev, r, rows) {
   const o = rowOrder(ev, r, rows), moved = guestsMoved(ev, o);
   const ven = D.vendors.find(v => v.id === (o?.venId || (ev.outsourced ? ev.outVenId : counterVendor(r.head))));
   return `<div class="row mo-row" data-counter="${esc(r.key)}">
-      <div class="row-body"><div class="mo-top"><div class="title-sm trunc">${ev.outsourced ? tr('Whole event', 'संपूर्ण कार्यक्रम') : esc(short(r.head))}${ven ? ` · <span data-nl>${esc(ven.name)}</span>` : ''}</div>
+      <div class="row-body"><div class="mo-top"><div class="title-sm trunc">${ev.outsourced ? tr('Whole event', 'संपूर्ण कार्यक्रम') : esc(headName(r.head))}${ven ? ` · <span data-nl>${esc(ven.name)}</span>` : ''}</div>
         ${o ? orderChip(ev, o) : `<button type="button" class="btn-sm" data-action="order-new" data-id="${esc(r.head)}" data-svc="${esc(r.svcId)}">${icon('message', 16)}${tr('Order', 'ऑर्डर')}</button>`}</div>
         <div class="meta mo-dishes">${ev.outsourced ? `<span data-nl>${esc(r.names.join(', '))}</span>` : sepJoin(r.dishes.map(d => moDish(ev, d)))}</div>${counterPlanLine(ev, r.head, o, r.svcId)}${offDate(ev, o) ? `<div class="meta due" data-off-date>${offDateText(o.date)}</div>` : '' }${earlyGuess(ev, o) ? `<div class="meta" data-early-guess>${earlyGuessText(ev, o)}</div>` : ''}${moved ? `<div class="meta due" data-guests-moved>${tr(`Ordered for ${o.basis.guests} guests, now ${moved}: check the plates`, `${o.basis.guests} पाहुण्यांसाठी ऑर्डर, आता ${moved}: प्लेट तपासा`)}</div>` : ''}</div>
     </div>`;
@@ -3318,7 +3348,7 @@ function menuSection(ev) {
     const cs = ev.outsourced ? [] : rows.filter(r => r.svc?.id === s.id);
     const bs = buys.filter(r => r.svc === s.id || (!many && r.svc === ''));
     const stages = mealStages(ev, cs, bs, rows), total = cs.length + bs.length;
-    todo[s.id] = !ev.outsourced && mealToDo(s, stages);
+    todo[s.id] = !ev.outsourced && !eventOver(ev) && mealToDo(s, stages);
     const facts = [s.date ? fmtDate(s.date) : '', s.time || '', s.guests ? `${s.guests} guests` : '', own.length ? `${own.length} dish${own.length > 1 ? 'es' : ''}` : ''].filter(Boolean).join(' · ');
     // the label read out for the Edit button is plain text: tr() gives markup, which cannot go inside an attribute
     const title = noMeals ? tr('Menu', 'मेनू') : esc(svcTitle(s, services)), plainTitle = noMeals ? 'Menu' : esc(svcTitle(s, services));
@@ -3331,7 +3361,7 @@ function menuSection(ev) {
       <div class="mo-h"><div class="title-sm">${title}</div>
         <button type="button" class="btn-sm mo-edit" ${noMeals ? 'data-action="menu-edit"' : `data-action="svc-edit" data-id="${esc(s.id)}"`} aria-label="Edit ${plainTitle} menu">${icon('pencil', 14)}${tr('Edit', 'बदला')}</button></div>
       ${facts ? `<div class="meta" data-nl>${esc(facts)}</div>` : ''}
-      ${s.fromTemplate ? `<div class="mo-prog"><span class="chip due" data-preview>${tr('Preview · not saved', 'फक्त पाहणी')}</span></div>` : total ? `<div class="mo-prog">${stagesLine(stages)}</div>` : own.length && !ev.outsourced ? `<div class="mo-prog"><span class="chip" data-progress>${tr('Nothing to order: all from our kitchen', 'ऑर्डर नाही: सर्व आपल्या किचनमध्ये')}</span></div>` : ''}
+      ${s.fromTemplate ? `<div class="mo-prog"><span class="chip due" data-preview>${tr('Preview · not saved', 'फक्त पाहणी')}</span></div>` : total && eventOver(ev) && stages.order ? `<div class="mo-prog"><span class="chip" data-progress data-over>${tr(`Event over · ${stages.order} order${stages.order > 1 ? 's' : ''} not recorded`, `कार्यक्रम झाला · ${stages.order} ऑर्डर नोंदल्या नाहीत`)}</span></div>` : total ? `<div class="mo-prog">${stagesLine(stages)}</div>` : own.length && !ev.outsourced ? `<div class="mo-prog"><span class="chip" data-progress>${tr('Nothing to order: all from our kitchen', 'ऑर्डर नाही: सर्व आपल्या किचनमध्ये')}</span></div>` : ''}
       ${s.fromTemplate ? `<div class="list mo-list"><div class="row mo-row" data-preview-row><div class="row-body">
         <div class="mo-top"><div class="title-sm">${tr('Package dishes', 'पॅकेजचे पदार्थ')}</div><button type="button" class="btn-sm" data-action="svc-use" data-id="${esc(s.id)}">${icon('check', 16)}${tr('Use these dishes', 'हे पदार्थ घ्या')}</button></div>
         <div class="meta mo-dishes">${moCourses(ev, s.dishes.filter(d => d.preview))}</div>${tplLine}</div></div></div>` : ''}
@@ -3387,6 +3417,7 @@ function menuDiffHtml(ev, diff, newer, older) {
   </div>`).join('');
 }
 function approvalBar(ev) {
+  if (eventOver(ev)) return '';   // 6.3.1: a past event is not asked for menu approval any more
   const st = menuSinceApproved(ev), last = st.last;
   if (!last && !st.now.services.some(s => s.dishes.length) && !st.now.shared.length) return '';
   // Escape only what was typed (who approved); the line itself is tr()'s English/Marathi markup and must stay HTML
@@ -3674,7 +3705,7 @@ function renderServiceSheet() {
     return `<div class="svc-dish field" data-sd="${i}">
       <div class="svc-dish-h"><input type="text" data-k="name" value="${esc(x.name)}" maxlength="200" aria-label="Dish name"><button type="button" class="icon-btn" data-sd-del="${i}" aria-label="Remove ${esc(x.name)}">${icon('x', 16)}</button></div>
       <div class="svc-dish-who">
-        ${outsourced ? '' : `<select data-k="head" aria-label="${esc(x.name)}: prepared by"><option value="">Our kitchen – आपले किचन</option>${opt([['@venue', 'We cook it at the venue – साइटवर']], whoValue(x))}${opt(SRC_OPTS, whoValue(x))}${opt(LIVE_HEADS().map(h => [h, h]), whoValue(x))}${x.head && !LIVE_HEADS().includes(x.head) ? opt([[x.head, x.head]], x.head) : ''}</select>`}
+        ${outsourced ? '' : `<select data-k="head" aria-label="${esc(x.name)}: prepared by"><option value="">Our kitchen – आपले किचन</option>${opt([['@venue', 'We cook it at the venue – साइटवर'], OUT_PICK], whoValue(x))}${opt(SRC_OPTS, whoValue(x))}${opt(LIVE_HEADS().map(h => [h, h]), whoValue(x))}${x.head && !LIVE_HEADS().includes(x.head) ? opt([[x.head, x.head]], x.head) : ''}</select>`}
         <button type="button" class="f-chip svc-diet-btn" data-diet-toggle="${i}" aria-expanded="${!!open}">${esc(marks.length ? marks.join(', ') : 'Diet')}</button>
       </div>
       ${open ? `<div class="chips-row svc-diet" role="group" aria-label="${esc(x.name)}: diet marks">${DIET_TAGS.map(([k, label]) => {
@@ -4759,10 +4790,11 @@ function fsModel(ev, extra = ev.functionSheet || {}, { who = 'all', meal = '' } 
           items.push({ t: 'kitchen', count: kit.length, courses: order.map(k => [k ? CAT_NAME[k] || k : '', per.get(k)]) });
         }
         if (atVenue.length) items.push({ t: 'venue', dishes: atVenue });
+        if (!V) for (const r of cr.filter(r => r.head === OUT_HEAD)) items.push({ ...counterItem(r, 'Outside caterer'), ven: '', plates: 0, status: '' });
         for (const r of ck) items.push(cookItem(r));
         for (const x of ex) items.push(extraItem(x));
       }
-      if (V) { for (const r of br) items.push(buyItem(r)); for (const r of cr) items.push(counterItem(r, short(r.head))); }
+      if (V) { for (const r of br) items.push(buyItem(r)); for (const r of cr) items.push(counterItem(r, headName(r.head))); }
       if (!items.length) continue;
       sections.push({ title: sv.meal ? [svcLabel(ev, sv, all).toUpperCase(), sv.time ? fmtTime(sv.time) : '', `${sv.guests || ev.guests || '—'} guests`].filter(Boolean).join(' · ') : 'MENU', items });
     }
@@ -5484,7 +5516,7 @@ function priceCreepReport() {
     ${list.map(r => {
       const ven = D.vendors.find(v => v.id === r.venId);
       return `<div class="row" role="button" tabindex="0" data-action="vendetail" data-id="${esc(r.venId)}" style="min-height:48px">
-        <div class="row-body"><div class="title-sm trunc"><span data-nl>${esc(ven?.name || '')}</span> · ${esc(short(r.head))}</div>
+        <div class="row-body"><div class="title-sm trunc"><span data-nl>${esc(ven?.name || '')}</span> · ${esc(headName(r.head))}</div>
           <div class="meta">${fmtCurrency(r.latest)}/plate · ${tr('before', 'आधी')} ${fmtCurrency(r.avg)}</div></div>
         <div class="meta" style="font-variant-numeric:tabular-nums">↑ +${r.pct}%</div>
       </div>`;
@@ -7838,6 +7870,7 @@ function bindAllEvents() {
       case 'menu-versions': openVersionsSheet(); break;
       case 'menu-send':    openMenuDocSheet(); break;
       case 'svc-use':      useServiceTemplate(id); break;
+      case 'kitchen-out':  kitchenToCaterer(id); break;
       case 'lab-edit':     openLabModal(); break;
       case 'lab-add':      openLabModal(); setTimeout(addLabWorker, 320); break;   // 6.2.1: straight to a new worker line
       case 'dish-assign':  assignDish(Number(id)); break;

@@ -883,6 +883,7 @@ span.mo-dish { cursor: default; text-decoration: none; }
 .mo-top > .title-sm { flex: 1 1 8rem; }   /* 6.3.0: a long action moves under the title instead of squeezing it */
 .mo-top > .chip, .mo-top > .btn-sm { flex: none; }
 .mo-btns { flex-wrap: nowrap; flex: none; }
+.mo-out { margin-top: var(--s2); }   /* 6.3.1: Our kitchen → outside caterer, inside the opened kitchen list */
 .mo-card > .svc-tpl { padding: var(--s1) 0 var(--s2); }
 .mo-row .svc-from { display: block; border: 0; padding: 0; margin-top: 2px; }   /* 6.3.0: a package's note sits in its row like any meal's details */
 /* 6.1.0 review: the folded kitchen line keeps its course counts in view; the arrow sits on the title */
