@@ -248,13 +248,17 @@ html.dark .btn-danger { background: #DC2626; }
 .del-btn:active { background: var(--neg-soft); color: var(--neg); }
 
 .btn-ghost.danger { color: var(--neg); }
-.btn-wa { background: #0E7A3F; color: #fff; }
+.btn-wa { background: #0E7A3F; color: #fff; }   /* WhatsApp green, deep enough for white text (5:1) */
+.btn-wa:active { background: #0B6233; }
 /* 6.4.0 labour order: one worker line = name, then people / shift / reporting time side by side */
 .lo-line { padding: var(--s3); border-bottom: 1px solid var(--line); }
 .lo-line:last-child { border-bottom: 0; }
-.lo-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0,1fr); gap: var(--s2); margin-top: var(--s2); align-items: end; }   /* boxes line up even when a label wraps at larger text */
-.lo-grid > .field > * { min-width: 0; }   /* WhatsApp green, deep enough for white text (5:1) */
-.btn-wa:active { background: #0B6233; }
+.lo-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0,1fr); gap: 0 var(--s2); margin-top: var(--s2); }
+/* like paired fields (6.3.2): one label row, one box row, one message row (subgrid), so the boxes line up when a label
+   wraps at larger text and a message under one box never pushes its neighbours down */
+.lo-grid > .field { display: grid; grid-row: span 3; grid-template-rows: subgrid; align-content: start; }
+.lo-grid > .field > label { align-self: end; }
+.lo-grid > .field > * { min-width: 0; }
 
 /* ── TOOLBAR: search + filter chips ── */
 .toolbar { margin: var(--s2) 0 var(--s3); }

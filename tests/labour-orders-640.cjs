@@ -64,7 +64,7 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [{ id: 'vp1', venI
   await test('a missing number blocks Copy and WhatsApp and points at the box', async () => {
     await p.locator('#lo-wa').click(); await p.waitForTimeout(200);
     assert.equal((await sent()).length, 0, 'nothing opened');
-    assert.match(await p.locator('#lo-q-p1-error').innerText(), /How many people/); assert.match(await p.locator('#lo-err').innerText(), /Fix the marked boxes/);
+    assert.match(await p.locator('#lo-q-p1-error').innerText(), /^How many\?$/, 'plain words, never markup'); assert.match(await p.locator('#lo-err').innerText(), /Fix the marked boxes/);
     assert.equal(await p.evaluate(() => document.activeElement.id), 'lo-q-p1');
     await p.locator('[data-action="lo-copy"]').click(); await p.waitForTimeout(200);
     assert.equal((await p.evaluate(() => window.__copied)).length, 0);
@@ -183,8 +183,9 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [{ id: 'vp1', venI
     for (const bad of ['2.5', '10001', '0', '-3']) {
       await p.fill('#lo-q-n1', bad); await p.locator('[data-action="lo-copy"]').click(); await p.waitForTimeout(150);
       assert.equal((await p.evaluate(() => window.__copied)).length, 0, bad + ' copies nothing');
-      assert.match(await p.locator('#lo-q-n1-error').innerText(), /whole number from 1 to 10,000/, bad);
+      assert.match(await p.locator('#lo-q-n1-error').innerText(), /^Whole number 1–10,000$/, bad);
       assert.equal(await p.locator('#lo-q-n1').inputValue(), bad, 'kept as typed');
+      assert.equal(new Set(await p.locator('[data-lo-line="n1"] .lo-grid').locator('input, select').evaluateAll(els => els.map(e => Math.round(e.getBoundingClientRect().bottom)))).size, 1, 'the message under People does not push Shift and Time down');
     }
     await p.fill('#lo-q-n1', '10000'); await p.locator('[data-action="lo-copy"]').click(); await p.waitForTimeout(200);
     assert.match((await p.evaluate(() => window.__copied)).at(-1), /• Boys – 10000/);
@@ -197,7 +198,7 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [{ id: 'vp1', venI
     assert.match(await text(), /Date: \?/);
     await p.locator('[data-action="lo-copy"]').click(); await p.waitForTimeout(150);
     assert.equal((await p.evaluate(() => window.__copied)).length, 0);
-    assert.match(await p.locator('#lo-date-error').innerText(), /Choose the date/);
+    assert.match(await p.locator('#lo-date-error').innerText(), /^Choose the date$/);
     await close();
   });
 

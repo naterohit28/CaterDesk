@@ -1647,12 +1647,12 @@ function openLabourOrder(venId) {
 // Each wrong or missing box, by its own id, with what to fix
 function loErrors(ev) {
   const err = {};
-  if (!loDateOk(loDraft.date)) err['lo-date'] = loDraft.date ? tr('Not a real date', 'तारीख चुकीची') : tr('Choose the date', 'तारीख निवडा');
+  if (!loDateOk(loDraft.date)) err['lo-date'] = loDraft.date ? 'Not a real date – तारीख चुकीची' : 'Choose the date – तारीख निवडा';   // plain text: field messages are written as text
   for (const r of loRows(ev, loState.venId).filter(r => !isJob(r))) {
     const o = loDraft.rows[r.id] || {}, v = String(o.qty ?? '').trim();
-    if (!loQtyOk(v)) err[`lo-q-${r.id}`] = !v ? tr('How many people?', 'किती जण?') : tr(`A whole number from 1 to ${LO_MAX.toLocaleString('en-IN')}`, `1 ते ${LO_MAX} पूर्ण संख्या`);
-    if (o.shift && !SHIFTS[o.shift]) err[`lo-s-${r.id}`] = tr('Choose a shift', 'शिफ्ट निवडा');
-    if (!loTimeOk(o.time)) err[`lo-t-${r.id}`] = tr('Not a real time', 'वेळ चुकीची');
+    if (!loQtyOk(v)) err[`lo-q-${r.id}`] = !v ? 'How many? – किती?' : `Whole number 1–${LO_MAX.toLocaleString('en-IN')} – पूर्ण संख्या`;
+    if (o.shift && !SHIFTS[o.shift]) err[`lo-s-${r.id}`] = 'Choose a shift – शिफ्ट निवडा';
+    if (!loTimeOk(o.time)) err[`lo-t-${r.id}`] = 'Not a real time – वेळ चुकीची';
   }
   return err;
 }
