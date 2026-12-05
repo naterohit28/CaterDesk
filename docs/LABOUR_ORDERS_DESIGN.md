@@ -1,246 +1,325 @@
-# CaterDesk v6.5.0 – Saved labour orders: architecture (revision 2)
+# CaterDesk v6.5.0 – Persistent labour order management: architecture (revision 3)
 
-- **Status:** proposal for the owner's approval. **No storage code is written until it is approved.**
-- **Builds on:** 6.4.0, live since 5 Dec 2026 (merge `46ea193`). In 6.4.0 the order sheet only reads the labour sheet and saves nothing.
-- **Revision 2** applies the CTO review of 5 Dec 2026:
-  - the five decisions taken;
-  - the business-data separation;
-  - structured order lines;
-  - several contractors per requirement;
-  - revisions and cancellations;
-  - full rollback evidence.
-- **Out of scope:** Kitchen Intelligence, analytics, automatic recommendations, broad stress testing.
+- **Status:** for the owner's approval. **No storage code is written until it is approved.**
+- **Production baseline:** 6.4.0 (live 5 Dec 2026, merge `46ea193`). It stays live until the complete v6.5.0 is approved.
+- **History of this document:**
+  - Revision 2 applied the CTO review of 5 Dec 2026.
+  - **Revision 3** applies the independent review of revision 2 (commit `f733c09`):
+    - **CD-650-01** requirements exist before any order;
+    - **CD-650-02** safe transfer of a shortfall;
+    - **CD-650-03** attendance limits stated honestly;
+    - **CD-650-04** structured, append-only history;
+    - **CD-650-05** cancellation in steps;
+    - **CD-650-06** wider change detection;
+    - the additional engineering requirements.
+- **Version:** v6.5.0 is *Persistent Labour Order Management*. CaterDesk Smart moves to a later release; its number is not fixed yet.
+- **Out of scope:**
+  - Kitchen Intelligence, analytics, automatic suggestions, broad stress testing, unrelated refactoring;
+  - new database stores, a `DB_VERSION` increase, any change to money calculations;
+  - any change to how attendance is recorded.
 
-## 1. Decisions taken (CTO recommendation, for the owner to approve)
+## 1. Decisions (accepted in both reviews; for the owner's approval)
 
 | # | Question | Decision |
 |---|---|---|
-| 1 | Where orders are stored | On the event record, as `ev.labourOrders`. No new store, `DB_VERSION` stays 4. |
-| 2 | How confirmation is recorded | **Per line**: "12 of 16 Boys confirmed". The order's own confirmed / partly confirmed state is worked out from its lines. |
-| 3 | When shortages show | **Pending** shows from the moment an order is prepared.<br>**Shortage warning** shows within 48 h of the line's reporting time.<br>**Urgent** shows within 24 h.<br>After the reporting time, **Attendance pending** shows instead. |
-| 4 | Cancellation | A cancellation message is shown as a preview and sent by hand through WhatsApp, as orders are. History is kept. |
-| 5 | Language | English or Marathi, chosen per order. English is the default. |
+| 1 | Storage | On the event record (`ev.labourPlan`, `ev.labourOrders`). No new store; `DB_VERSION` stays 4. |
+| 2 | Confirmation | Per order line, tied to the exact terms that were confirmed. |
+| 3 | Alerts | **Pending** from the moment an order is prepared.<br>**Warning** within 48 h of the reporting time; **urgent** within 24 h.<br>After the reporting time, attendance status, within the limits in §8. |
+| 4 | Cancellation | Previewed and sent by hand. Internal cancel, cancellation sent and contractor acknowledged stay distinct (§7). |
+| 5 | Language | English or Marathi per order; English by default. |
+| 6 | Delivery | Four stages on one feature branch, one commit series per stage, one release. |
 
-## 2. Business data: who owns what
+## 2. Who owns each figure
 
-Each figure has exactly one owner. **An order never creates or changes:**
-- an expense;
-- attendance;
-- a due;
-- a payment;
-- a rate.
+**An order never creates or changes** an expense, attendance, a due, a payment or a rate.
 
-| Figure | Owner (where it is stored) | Changed by | Read by orders? |
-|---|---|---|---|
-| **Required** (people needed) | Labour sheet row: `asked` (6.4.0 field) | The owner on the labour sheet | Yes |
-| **Ordered** | Order line: `qty` | The owner in the order sheet | – |
-| **Confirmed** | Order line: `conf` | The owner, when the contractor replies ("Mark confirmed") | – |
-| **Attended** | Labour sheet row: `counts` | The owner on the labour sheet | Only to show "Attendance pending" |
-| **Agreed rate** | Labour sheet row: `rate` (cooks: agreed `rate`) | The labour sheet | Only when "Show agreed rates" is on, as in 6.4.0 |
-| **Final bill** | Labour sheet: `final` / bill total, which make the expenses | The labour sheet | No |
-| **Payments / dues** | `vPays`, and expenses with `pay: credit` | The payment screens | No |
+| Figure | Owner (where it is stored) | Entered |
+|---|---|---|
+| **Required** (people needed per day and shift) | `ev.labourPlan.needs` (new, §3.1). The labour row's `asked` is kept as a mirror for 6.4.0. | Once, on the labour sheet's "Needed" box for each row (§10) |
+| **Ordered** | Order line `qty` | In the order sheet |
+| **Communicated** (what the contractor was told) | The order's message versions (`terms`) | Automatically, when WhatsApp opens or Copy is tapped |
+| **Confirmed** | Append-only confirmation records in the order log | "Mark confirmed" |
+| **Attended** | Labour row `counts` (unchanged from 6.4.0) | Labour sheet |
+| **Agreed rate / final bill** | Labour row `rate`, `final`, bill total (unchanged) | Labour sheet |
+| **Payments / dues** | `vPays`, and expenses with `pay: credit` (unchanged) | Payment screens |
 
-**One more rule:** labour rows get **no new fields**.
-
-6.4.0's labour sheet save rebuilds every row from a fixed list of fields (`saveLabour`, app.js line 1914). Any new field on a row would therefore be lost the first time the sheet was saved on 6.4.0. Everything new lives in `ev.labourOrders`.
-
-Rows keep their `id`, so order lines refer to rows by id. That reference survives a rollback; the round-trip tests below prove it.
+**Rules for rollback compatibility:**
+- **Labour rows get no new fields.** 6.4.0's `saveLabour` rebuilds each row from a fixed field list (app.js line 1914), so any new row field would be lost on a 6.4.0 save.
+- **Both new lists are event fields.** 6.4.0's event and sheet saves keep unknown event fields (§9).
+- **References use row ids.** Rows keep their ids on every save.
 
 ## 3. Schema
 
-```js
-ev.labourOrders = [ LabourOrder ]          // absent or [] = no orders (every older event)
+### 3.1 Requirements: `ev.labourPlan` (CD-650-01)
 
+```js
+ev.labourPlan = {
+  needs: [{
+    id:   'LN…',                  // stable; order lines point here
+    row:  'labour row id',        // which worker type / sheet line this is for
+    date: 'YYYY-MM-DD',           // reporting date (may be the day before the event)
+    shift:'m'|'e'|'n'|'f'|'l'|'t',// the labour sheet's own shift keys
+    time: 'HH:MM' | '',           // usual reporting time for this slot (a line may differ)
+    req:  1–10000,                // people needed in this slot
+    at: ISO, upd: ISO
+  }],
+  mirror: { [rowId]: n }          // the `asked` value 6.5.0 last wrote on each row (detects edits made on 6.4.0)
+}
+```
+
+- **A need is a slot.** One need = one row on one date and shift. It exists **before** any order, so a slot with nothing ordered still shows as short.
+- **Slots are never added together.** Fri Evening 10 and Sat Evening 20 are two needs.
+- **Cooks have no needs.** A specialist cook row already describes its job (meal, service, date, time, dishes) in 6.4.0 fields. Its requirement is "this job is covered", not a head count (§6.3).
+
+**The `asked` mirror (one place to type, 6.4.0 still sensible):**
+- 6.5.0 writes `row.asked` in the same save as the needs, set to the earliest need's `req`. 6.4.0's order preview fills its box from `asked`.
+- `mirror[row]` records the value written.
+- On opening, if `row.asked ≠ mirror[row]`, `asked` was changed on 6.4.0:
+  - **Row with one need:** the need takes the new value (the owner's latest entry).
+  - **Row with several needs:** the app shows "Needed was changed on an older version: check the days" and changes nothing.
+
+**Events from before 6.5.0:**
+- A row with `asked` and no need is an **unplaced requirement**: "Needed 20 – day and shift not set".
+- If every order line for that row is on one date and shift, it counts against that slot.
+- Otherwise the readiness table shows "set the day and shift" instead of a number. **No shortage is guessed.**
+- The need is written the first time the owner confirms the day and shift. It is never invented silently.
+
+### 3.2 Orders: `ev.labourOrders`
+
+```js
 LabourOrder = {
-  id:      'LO…',                          // uid, ≤ 40 chars, never reused
-  venId:   'contractor id',                // the vendor this order goes to (≤ 40)
-  lang:    'en' | 'mr',                    // message language, default 'en'
-  state:   'prepared' | 'opened' | 'sent' | 'cancelled',   // stored send state (see §5 for what is shown)
-  rev:     1,                              // order revision; +1 on every material change after the first send
-  forDate: 'YYYY-MM-DD',                   // the event (or meal service) date when made: a moved event is flagged
-  note:    '',                             // instructions, ≤ 500, sent to this contractor only
-  rates:   false,                          // show agreed rates in the message (off by default, as 6.4.0)
-  ingr:    false,                          // "Ingredients: provided by us" (cook lines only)
-  lines:   [ OrderLine ],                  // 1–60
-  messages:[ Message ],                    // immutable versions, newest last, ≤ 40 kept
-  cancel?: { at: ISO, reason: '' },        // only when cancelled; reason ≤ 200, optional
-  at:      ISO, upd: ISO                   // created, last changed
+  id: 'LO…', venId: 'contractor id',
+  lang: 'en' | 'mr',
+  draft: {                               // the editable part; never sent as such
+    note: '', rates: false, ingr: false,
+    lines: [ Line ]
+  },
+  messages: [ Message ],                 // versions; frozen once exposed (below)
+  log: [ LogEntry ],                     // append-only structured history (§3.3)
+  cancel: null | { at, reason, comm: 'none' | 'prepared' | 'sent', ack: null | ISO },
+  forDate: 'YYYY-MM-DD',                 // event / service date when made (moved-event check)
+  seq: n,                                // last log sequence number
+  at: ISO, upd: ISO
 }
 
-OrderLine = {
-  id:    'LL…',                            // stable for the life of the order
-  row:   'labour row id',                  // the requirement this line helps fill (may be another contractor's row: §6.1)
-  kind:  'shift' | 'cook',
-  snap:  { role, meal?, dishes?, venId },  // the row as it was when this line was last sent: detects sheet changes (§7)
-  date:  'YYYY-MM-DD',                     // reporting date (may be before the event)
-  time:  'HH:MM' | '',                     // reporting time, 24 h
-  shift: 'm'|'e'|'n'|'f'|'l'|'t',          // shift lines only: the labour sheet's own shift keys
-  meal?: 'breakfast'|'lunch'|'hightea'|'dinner'|'latenight',   // cook lines: the meal / service they cook for
-  qty:   1–10000 | null,                   // people ordered; null only for a cook line = team size unknown (never 0)
-  conf:  null | { n: 0–10000, rev: 2, at: ISO },    // confirmed people, for line revision `rev`
-  rev:   1,                                // line revision; +1 when this line changes materially
-  gone?: { at: ISO, rev: n }               // line taken out of the order (kept for history, never counted)
+Line = {
+  id: 'LL…',                             // stable for the life of the order
+  kind: 'shift' | 'cook',
+  need: 'LN…',                           // shift lines: the slot this fills
+  row:  'labour row id',                 // cook lines: the cook job; shift lines: copy of need.row
+  qty:  1–10000 | null,                  // shift lines: people (required); cook lines: team size if asked for, else null
+  time: 'HH:MM' | '',                    // reporting time if different from the need's
+  gone: null | ISO                       // taken out of the order (kept, never counted)
 }
 
 Message = {
-  v:       1, 2, …,                        // version number, never reused
-  kind:    'order' | 'revision' | 'cancel',
-  lang:    'en' | 'mr',
-  text:    '…',                            // exactly what was put in WhatsApp, ≤ 4000; never edited afterwards
-  rev:     n,                              // the order revision this text describes
-  changes?:[ { line, k, from, to } ],      // revision messages: what changed (k = qty|date|time|shift|meal|dishes|role|gone|added)
-  status:  'prepared' | 'opened' | 'sent',
-  at: ISO, openedAt?: ISO, sentAt?: ISO
+  v: 1, 2, …,                            // never reused
+  kind: 'order' | 'revision' | 'reduction' | 'cancel',
+  lang, text,                            // the exact text, ≤ 4000
+  terms: {                               // structured copy of what this text promises (§7)
+    venue, note, ingr, rates,
+    lines: [{ id, need, row, role, date, shift, time, qty, svc, meal, guests, dishes, items, people }]
+  },
+  status: 'prepared' | 'opened' | 'copied' | 'sent',
+  at, openedAt?, copiedAt?, sentAt?
 }
 ```
 
-**Why `conf` sits on the line and records `rev`:**
-- A confirmation counts only while `conf.rev === line.rev`.
-- When a line changes, only that line needs confirming again. Lines that did not change keep their confirmation (see §7).
+**Draft vs history (CD-650-04):**
+- **A `prepared` message has not been shown outside the app.** The newest prepared message can be replaced by a newer draft.
+- **Opening WhatsApp or tapping Copy freezes it** (`opened` / `copied`). From then on it may have reached the contractor, so it is never edited or replaced, even if never marked sent.
+- **A later change** always adds a new version.
 
-**Cook confirmation in step with 6.4.0:**
-- 6.4.0 shows the cook stage from the row's own `confirmed` flag.
-- When 6.5.0 marks a cook line confirmed, the same save sets that row's `confirmed`. A cook-line revision clears it.
-- This keeps a rolled-back 6.4.0 showing the true state. It is the only labour-sheet field an order touches, and it is an existing, non-financial field.
-- `people` on a cook row (team size) is set **only** by the owner, never from an order.
+### 3.3 The order log (append-only)
 
-## 4. Validation (db.js, in the same transaction as the event)
+```js
+LogEntry = { n: seq, at: ISO, k: kind, line?: 'LL…', v?: msgVersion, from?, to?, by?: 'owner', note? }
+```
 
-An event with invalid `labourOrders` is refused as a whole, with a plain message. Nothing is half-saved.
+| `k` | Records |
+|---|---|
+| `created` | The order was made (`to` = the first lines and quantities) |
+| `qty` / `time` / `added` / `gone` | A draft change to a line (from → to) |
+| `exposed` | Message `v` was opened in WhatsApp or copied |
+| `sent` | Message `v` was marked sent |
+| `confirmed` | The contractor confirmed `to` people (or accepted the cook job) **for message `v`** |
+| `declined` | The contractor said no for message `v` |
+| `transfer-out` / `transfer-in` | Part of a slot moved between contractors (`note` = transfer id, §6.2) |
+| `cancel-prepared` / `cancel-sent` / `cancel-ack` | Cancellation steps (§7.2) |
+| `reopened` | A cancellation was withdrawn before it was sent |
 
-**Order**
-- `id` and `venId` are non-empty strings of at most 40 characters.
-- `lang` is `en` or `mr`.
-- `state` is one of the four stored states.
-- `rev` is an integer of at least 1.
-- `forDate` is a real date (strict ISO round-trip).
-- `note` is at most 500 characters.
-- `rates` and `ingr` are booleans.
-- `lines` has 1–60 entries; `messages` has at most 40.
-- Order `id`s are unique within the event.
+- **Nothing is overwritten.** The current confirmation of a line is worked out from the log: its latest `confirmed`/`declined` entry. Earlier ones stay, so "confirmed 16 on Tue, then 20 on Thu" remains visible.
+- **No silent deletion (CD-650-04).** There is no cap that drops old entries.
+- **Size limits:** an order may hold up to 200 messages and 2,000 log entries. At the limit, the app refuses further changes with "This order has a very long history: cancel it and make a new order". Nothing is trimmed.
+- **Size check:** a typical event has fewer than 10 orders, each with fewer than 50 entries, which is small next to the bill photos.
 
-**Line**
-- `id` is unique within the order. `row` is a string of at most 40 characters.
-- `kind` is `shift` or `cook`.
-- `date` is a real date; `time` is empty or a valid HH:MM.
-- `shift` is a labour-sheet shift key, required for shift lines.
-- `qty` is a whole number from 1 to 10,000. `null` is allowed **only** for cook lines. 0, 2.5 and negative numbers are refused.
-- `conf.n` is a whole number from 0 to 10,000, and `conf.rev` is at most `line.rev`.
-  - With `qty` set, `conf.n` may not exceed `qty`.
-  - With `qty` null, `conf.n` is the team size the contractor gave, and `conf.n > 0` is required.
-- `rev` is at least 1.
+## 4. Validation (db.js; normal saves **and** backup imports)
 
-**Message**
-- `v` values are unique and rising. `text` is 1–4000 characters.
-- `status` is `prepared`, `opened` or `sent`. `kind` and `lang` are from their lists.
-- Dates are ISO.
+An event with an invalid `labourPlan` or `labourOrders` is refused as a whole with a plain message. Nothing is half-saved.
 
-**Cross-checks**
-- A cancelled order needs `cancel.at`.
-- Once a message is `sent`, its `text` never changes. The app only ever appends a new version.
+**Needs**
+- `id` is unique in the event (≤ 40 characters); `row` is a string (≤ 40).
+- `date` is a real date; `shift` is a sheet key; `time` is empty or HH:MM.
+- `req` is a whole number from 1 to 10,000.
+- At most one need per row + date + shift.
 
-**Not checked by the database:**
-- whether `row` still exists on the sheet;
-- whether `venId` still exists.
+**Orders**
+- `id` is unique in the event; `venId` is ≤ 40; `lang` is `en` or `mr`; `forDate` is a real date.
+- Draft: `note` ≤ 500; `rates` and `ingr` are booleans; 1–60 lines.
+- Line `id`s are unique in the order.
+- Shift lines: `need` is set and `qty` is a whole number 1–10,000.
+- Cook lines: `row` is set and `qty` is null or 1–10,000. **0, 2.5 and negative numbers are refused.**
+- Messages:
+  - `v` is unique and rising;
+  - `text` is 1–4000 characters;
+  - `kind`, `lang` and `status` come from their lists;
+  - each line in `terms` refers to a line of the order.
+- Log:
+  - `n` is unique and rising, and `seq` equals the last `n`;
+  - `k` comes from the table above;
+  - `confirmed` / `declined` name an existing message `v` whose status is `opened`, `copied` or `sent`. **You cannot confirm what was never shown to the contractor.**
+  - A confirmed number is a whole number from 0 to 10,000.
 
-Both are shown in the app (§8). A rolled-back 6.4.0 can remove a row or contractor, and the restored data must still load.
+**History (checked against the stored record on every save):**
+- A message that is `opened`, `copied` or `sent` keeps the same `text`, `terms` and `v`, and its status can only move forward: prepared → opened/copied → sent.
+- Existing log entries are unchanged; new entries are only appended.
+- `cancel.comm` only moves forward (none → prepared → sent), and `ack` is set only after `sent`.
+- An import compares nothing with the device (there is no "before"). It checks the same shapes and orderings within the file.
 
-## 5. States and transitions
+**Not checked by the database (shown in the app instead, §11):**
+- whether a `need`'s row, a cook line's row or an order's contractor still exists.
 
-Stored `state` covers sending. What the owner sees is worked out from `state`, the lines and the revision:
+A rolled-back 6.4.0 can delete those, and the data must still load.
+
+## 5. State: worked out, never stored twice
+
+Every status is calculated by **pure functions** from the stored data. They are kept in `public/labour-orders.js`, with no screen code, so they can be unit-tested and give the same answer every time.
+
+**Per order (in this order of priority):**
 
 | Shown | Rule |
 |---|---|
-| **Prepared** | `state = prepared` (saved, WhatsApp not opened yet) |
-| **WhatsApp opened** | `state = opened` (never counted as sent; "press send there") |
-| **Sent** | `state = sent` and no active line confirmed for its current revision |
-| **Partly confirmed** | `state = sent`, some active lines confirmed for their current revision, and either some lines not confirmed or confirmed fewer than ordered ("12 of 16") |
-| **Confirmed** | `state = sent`, every active line confirmed for its current revision, with `conf.n ≥ qty` (a cook line with `qty` null: `conf.n > 0`) |
-| **Revised – send again** | `rev > 1` and the newest message for `rev` is not yet `sent` |
-| **Cancelled** | `state = cancelled` |
+| **Cancelled** | `cancel` is set (the sub-state from §7.2 is shown beside it) |
+| **Draft** | No message has been exposed yet |
+| **Change not yet told** | The draft differs from the newest exposed message in a way that needs telling (§7.1) |
+| **Opened / Copied** | The newest message is exposed but not marked sent ("press send there") |
+| **Sent – awaiting reply** | Sent, and no line has a valid confirmation |
+| **Partly confirmed** | At least one line has a valid confirmation and at least one active line is short of its ordered number or not yet accepted |
+| **Confirmed** | Every active shift line is validly confirmed for at least its `qty`, and every active cook line is validly accepted |
 
-**Transitions:**
+**A confirmation is valid** only while every confirmation-relevant term of that line (§7.1) is the same in the current draft as in the message `v` it was given for.
 
-```
-            Save                Open WhatsApp            Mark sent
-  (none) ──────────▶ prepared ───────────────▶ opened ───────────▶ sent ──▶ (Mark confirmed per line: partly / confirmed)
-                        ▲                         │                  │
-                        │   material change       │ material change  │ material change (rev+1, new message version)
-                        └─────────────────────────┴──────────────────┘
-  any state except cancelled ── Cancel order (preview, send by hand) ──▶ cancelled   (final: a new order is made instead)
-```
+**Cook lines (fixes the earlier inconsistency):**
+- A cook line is a job: it is either **accepted** or not.
+- The team size is extra information. It is never a head count in shortages, and never 0.
+- "Confirmed" for an order requires each cook line to be accepted. Its team size may still be unknown.
 
-- **A material change before the first send:** it simply updates the prepared text (still v1). No revision is counted.
-- **A material change after a send:** `rev + 1`, a new `revision` message (prepared), and `state = prepared`. Changed lines get `rev + 1`, so their confirmation no longer counts. Unchanged lines keep theirs.
-- **Not a change:**
-  - Greeting-only differences (as 6.4.0).
-  - Switching the message language.
-  - Turning rates on or off. This makes a new message version without resetting any confirmation.
-- **Instructions edited after sending:** a new message version, with no reset of confirmations. It is shown as "Instructions changed – send again".
-- **Marking:**
-  - "Mark sent" and "Mark confirmed" are explicit taps. The app never guesses them.
-  - Marking confirmed asks "how many" for each line. It defaults to the ordered number and can be lowered.
+## 6. Calculations
 
-## 6. Calculation rules
+### 6.1 Readiness per slot (shift workers)
 
-### 6.1 Slots
+For each need **N** (row, date, shift):
 
-A **slot** is one labour-sheet row on one reporting date and shift. For a cook line, the slot is the row on its date and meal.
-
-Within a slot:
-- **Required** = `row.asked`. If it is missing, Required is *not set* and no shortage is ever shown for that row.
-- **Ordered** = the sum of `qty` over active lines (order not cancelled, line not `gone`) with that `row`, `date` and shift. The lines may be in **different contractors' orders**; that is how one requirement is shared.
-- **Confirmed** = the sum of `min(conf.n, qty)` over those lines where `conf.rev = line.rev`.
-- **Not ordered yet** = max(0, Required − Ordered).
-- **Waiting for reply** = max(0, min(Ordered, Required) − Confirmed).
-- **Short** (pending) = max(0, Required − Confirmed) = Not ordered yet + Waiting for reply.
-- **Over-ordered** = max(0, Ordered − Required). It is shown as information, never as an error.
-
-**No double counting:**
-- **Slots are never added together.** The same 20 Boys on Evening and Night are two slots, each needing 20; the summary never shows 40.
-- Totals appear only where each worker type has one slot, as in 6.4.0.
-- A requirement shared between contractors is still **one** row and one Required.
-
-**Cook lines:**
-- With `qty = null`, Ordered and Confirmed are *unknown*. The line is never counted as short, and never as 0.
-- Instead it shows "Team size not told", until the owner records the number the contractor gives.
-
-### 6.2 When it shows (reporting time)
-
-- **Reporting moment** = the line's `date` + `time`, in the phone's local time (IST).
-- With no time, the start of that date is used. This is earlier, so warnings are never late.
-- For a row with Required set but no line yet, the moment is the start of the event date (or of the meal service's own date).
-
-| Time to the reporting moment | What shows |
+| Figure | Formula |
 |---|---|
-| More than 48 h | The event's **Labour readiness** table only: Required / Ordered / Confirmed / Short |
-| 48 h or less, Short > 0 | **Shortage warning** in Pending work and on Home: "Labour short for <venue, date>: 4 Boys (evening)" |
-| 24 h or less, Short > 0 | The same, marked **Urgent** |
-| Reporting moment passed | No shortage alert. **Attendance pending** shows until the labour sheet has a count for that row and shift (attendance always comes from the sheet) |
+| **Required** | `N.req` |
+| **Ordered** | Σ `qty` over active lines (order not cancelled, line not `gone`) with `need = N` |
+| **Confirmed** | Σ over those lines of `min(confirmed, qty)`, valid confirmations only |
+| **Offered above order** | Σ `max(0, confirmed − qty)` over valid confirmations (CD-650-02: a contractor offering more than now ordered) |
+| **Short** | `max(0, Required − Confirmed)` |
+| **Not ordered yet** | `max(0, Required − Ordered)` |
+| **Over-ordered** | `max(0, Ordered − Required)`: shown as "tell someone to send fewer" |
+| **Over-committed** | `max(0, Confirmed + Offered above order − Required)`: shown as a warning, never fixed silently |
+| **Still expected by a contractor** | For cancelled orders and reductions: the number they were last told and have not been told otherwise (§7.2). Shown, **never counted as Confirmed** |
 
-Cancelled orders and `gone` lines count nowhere, and none of this creates any financial record.
+- **No double counting:** each slot stands alone. The event summary never adds slots together, and a worker type's total is shown only when it has a single slot.
+- **Unplaced requirements** from older events follow §3.1.
 
-## 7. Revisions and messages
+### 6.2 Moving a shortfall to another contractor (CD-650-02)
 
-**Material change to a line:**
-- `qty`, `date`, `time`, `shift`, `meal`;
-- for cooks, `dishes`;
-- the row's role (compared with `snap.role`);
-- the line being added or taken out.
+**"Give the rest to another contractor"** is one atomic operation:
 
-**Material change to the whole order** (every line gets `rev + 1`):
-- the event venue;
-- the contractor (`venId`). In practice this is a new order: the old one is cancelled.
+1. Compute **Unfilled** = `Required − (Σ valid confirmations + Σ qty of lines still awaiting a reply)` for the slot. If it is 0 or less, nothing happens ("Nothing left to give").
+2. In **one** checked event save (`commitChanges` with the expected event revision, as every event save does):
+   - **The first contractor's line:** if A was ordered 20 and validly confirmed 16, A's draft quantity becomes 16. The log gets `qty 20 → 16` and `transfer-out` with a new transfer id.
+     - A's confirmation of 16 **stays valid**: quantity is the only term that changed, and confirmations are counted up to `qty` (§7.1).
+     - A's order now shows **"Reduced – tell A: send 16, not 20"** until a reduction message is exposed (internal → communicated). Once A replies to it, the owner marks it (acknowledged).
+   - **The second contractor:** a new order to B, or a new line on B's existing draft, for the same need, `qty` = Unfilled. The log gets `transfer-in` with the same transfer id.
+3. **Repeated taps, retries and two open screens:**
+   - The save is checked against the event revision it was computed from. A second tap or another screen finds the event changed, recomputes Unfilled (now 0) and does nothing.
+   - The transfer id is unique; a transfer id already in the log is never applied twice.
+4. **If A later says all 20 can come:**
+   - The owner records "confirmed 20" against the newest message A was shown.
+   - If A was never told about the reduction, that message still says 20. The confirmation is accepted, so the slot shows Confirmed 16 (A, counted up to `qty`) + 4 (B) = 20, and **Offered above order 4 – Over-committed by 4: tell A to send 16, or tell B not to come**.
+   - Nothing is dropped or changed automatically.
 
-**Detecting changes on the sheet:**
-- On opening, each line's `snap` is compared with the current row. A difference shows "The labour sheet changed since this was sent: revise".
-- The order is never edited silently.
+### 6.3 Cooks
 
-**Messages are immutable:**
-- A sent version is kept exactly as it was put in WhatsApp.
-- A revision adds a short message that lists **only the changes**, plus a one-line reminder of what is unchanged.
+- Per cook row (job): **Covered** (an active line is validly accepted), **Awaiting reply**, **Not ordered**, or **Declined**.
+- Team size is shown if known: "3 people (told)" or "Team size not told".
+- Cooks never appear in the people Short column.
 
-**Example of a revision (English):**
+**The 6.4.0 `confirmed` flag on the cook row:**
+- In every save that changes a cook line's confirmation, cancellation or terms, 6.5.0 sets `row.confirmed` = **true if at least one active, not-cancelled line for that row has a valid acceptance**, otherwise false.
+- This is recalculated from all contractors' orders, never copied from one.
+- 6.4.0 uses this flag only for the cook's stage label and for keeping the row. It never makes an expense, a due or attendance.
+
+### 6.4 Timing
+
+**Reporting moment:**
+- the line's `time` if set, otherwise its need's `time`, on the need's date, in the phone's local time (IST);
+- with no time, the start of that date, so a warning is never late;
+- for cook rows, the row's own date and time.
+
+| Before the reporting moment | Shown |
+|---|---|
+| more than 48 h | Readiness table only (Pending starts once an order is prepared) |
+| 48 h or less, Short > 0, or a cook job not covered | **Warning** in Pending work and Home |
+| 24 h or less | **Urgent** |
+| Afterwards | Attendance status, within the limits in §8 |
+
+Tests use an injected clock, never the real one.
+
+## 7. Changes, messages and cancellation
+
+### 7.1 Which changes do what (CD-650-06)
+
+The draft is compared with the `terms` of the newest exposed message, line by line, using a pure function.
+
+| Change | Confirmation | Contractor must be told |
+|---|---|---|
+| People **increased** | Counts only up to the old confirmed number; the extra needs confirming | Yes (revision) |
+| People **reduced** | Stays valid (counted up to the new `qty`) | Yes (reduction) |
+| Reporting **date**, **shift** or **time** | Invalid | Yes |
+| **Venue** (event) | Invalid for every line | Yes |
+| Meal **service** identity (`svc`) or **meal** (cook) | Invalid | Yes |
+| **Guest count** of the cook's service | Invalid (more or less food) | Yes |
+| Cook **dishes**, **work items** or requested team size | Invalid | Yes |
+| **Ingredient responsibility** (`ingr`) | Invalid for cook lines | Yes |
+| **Instructions** (`note`) | Stays valid | Yes; "Instructions changed – not yet told" |
+| Line **added** | New line, needs confirming | Yes |
+| Line **removed** (`gone`) | Not counted | Yes, if it was ever exposed |
+| Worker type renamed on the sheet (role) | Invalid | Yes |
+| Contractor (`venId`) | Not editable: cancel this order and make a new one | – |
+| Rates shown or not; language; greeting | Unchanged | No (shown in the next message only) |
+| **Required** (`need.req`) changed | Orders untouched; readiness recalculated (may show Over-ordered or Short) | No (owner decides) |
+
+**What is compared:** the line's **current** terms come from the draft and the live sheet and event: role, need date, shift and time; the cook row's meal, service, dishes, items and people; the service's guest count; venue; note; ingr. Changes made on a rolled-back 6.4.0 are therefore caught too.
+
+### 7.2 Cancellation (CD-650-05)
+
+| Step | Stored | Readiness |
+|---|---|---|
+| **Cancelled in the app** | `cancel = { at, comm: 'prepared' }` (or `'none'` if nothing was ever exposed to the contractor) and a `cancel-prepared` log entry | No longer counts as Ordered or Confirmed. If the contractor was ever told, the slot shows **"A still expects to send 16 – send the cancellation"** |
+| **Cancellation sent** | The cancel message is exposed, then marked sent: `comm: 'sent'` | "Cancellation sent – waiting for A to acknowledge" |
+| **Acknowledged** | `ack` set when the owner marks "A acknowledged" | Nothing outstanding |
+| **Withdrawn** | Allowed only while `comm` is `none` or `prepared` (log `reopened`) | Counts again, with confirmations re-checked |
+
+Cancelling a single line works the same way, through `gone` plus a revision message.
+
+### 7.3 Message texts (exactly what is shown, then frozen)
+
+**Revision**, listing only the changes:
 
 ```
 Namaste! Revised labour order (replaces the earlier one)
@@ -252,7 +331,21 @@ Unchanged: Rojiya 6 (Evening, 3:00 pm)
 Please confirm the changes. Thank you!
 ```
 
-**The same in Marathi** (`lang: 'mr'`; role names use the Marathi half of the sheet's bilingual name):
+**Reduction:**
+
+```
+Namaste! Change to your labour order for Sat 12 Dec:
+• Boys: please send 16 (not 20), Evening, report 3:00 pm
+Everything else is unchanged. Thank you!
+```
+
+**Cancellation:**
+
+```
+Namaste! The labour order for Sat 12 Dec at Sample Hall is cancelled. Sorry for the trouble. Thank you!
+```
+
+**Marathi revision (`lang: 'mr'`):**
 
 ```
 नमस्कार! सुधारित कामगार ऑर्डर (आधीची ऑर्डर रद्द)
@@ -264,163 +357,198 @@ Please confirm the changes. Thank you!
 कृपया बदल कळवा. धन्यवाद!
 ```
 
-**Cancellation (preview, sent by hand):**
-
-```
-Namaste! The labour order for Sat 12 Dec at Sample Hall is cancelled. Sorry for the trouble. Thank you!
-```
-
-**Privacy** is unchanged from 6.4.0:
+**Privacy, unchanged from 6.4.0:**
 - no name after the greeting (`nameFreeGreeting` is extended to "नमस्कार");
 - no client or event name, client phone, private notes, bill, profit, or other contractors;
 - rates only when switched on.
 
-## 8. Other paths inspected (6.4.0 code, `46ea193`)
+### 7.4 Saving and opening WhatsApp (engineering requirement)
 
-| Path | What 6.4.0 does | What v6.5.0 does |
+The existing safe pattern is used: `offerWhatsApp` / `openWa`.
+
+1. **Save first:** the order is saved, with the new message `prepared`.
+2. **Then a sheet offers "Send on WhatsApp".** WhatsApp opens **inside that new tap**, because a phone blocks a window opened after an `await`.
+3. **Then the app records what happened:**
+   - WhatsApp opened: `opened`, plus a log `exposed` entry.
+   - Copy: `copied`, plus a log `exposed` entry.
+   - A blocked window: an error, and the message stays `prepared`.
+4. **"Sent" is only ever an explicit tap.**
+
+## 8. Attendance: what 6.5.0 can and cannot say (CD-650-03)
+
+The labour sheet is **not changed** in this release. Attendance is one count per row per shift (`counts.e`, `counts.n` …), with no date, and `saveLabour` drops counts of 0. So:
+
+| Situation | Shown after the reporting moment |
+|---|---|
+| Row has one need for that shift and a count > 0 | "Attendance recorded: 15" (from the sheet) |
+| Row has one need for that shift and no count | "Attendance not entered yet (if nobody came, nothing needs entering)". It is neutral, not a warning, because 0 cannot be told apart from not yet entered |
+| Row has needs on **several dates for the same shift** | "Attendance for Fri and Sat is one count on the labour sheet", with the total shown as entered. **No per-day attendance is claimed** |
+
+The labour sheet's attendance and the money worked out from it are exactly as in 6.4.0. Per-day attendance would be a later, separately approved change.
+
+## 9. Other paths inspected (6.4.0 code, `46ea193`)
+
+| Path | 6.4.0 today | v6.5.0 |
 |---|---|---|
-| **Event delete** | Refused while the event has expenses or payments. Otherwise the whole record goes, so its orders go with it, and **Undo brings them back** (tested). | Unchanged. The delete prompt also says "and N labour orders". |
-| **Contractor delete** | Refused only when the contractor has expenses or payments. A contractor used only on labour rows or in orders **can** be deleted. | Deleting a contractor with an order that is not cancelled is refused ("cancel their order first"). An order whose contractor is already gone (deleted on 6.4.0) shows "Contractor removed" and cannot be sent. |
-| **Labour row deleted** (sheet) | The row goes; row ids are otherwise kept on every save. | Its lines show "Line removed from the labour sheet: revise or cancel". They still count as ordered until revised, so nothing disappears silently. |
-| **Row given to another contractor** | Only the row's `venId` changes. | Existing orders stay valid; they still fill that row. The sheet shows "Sample A has an order for 16 of these" so the owner can revise or cancel. |
-| **Event or service moved** | `keepForDates` stamps vendor orders and purchases only. `labourOrders` is left unchanged (tested). | `forDate` against the new date shows "Event moved: revise the reporting dates". |
-| **Reconciliation** | Reads expenses and payments only. | Unchanged. Orders never block or change reconciliation. |
-| **Backup checks** | Unknown event fields are accepted. The backup checksum covers them. A merge where the same event differs is **refused as a conflict** ("Current data was kept"), so a 6.4.0 backup can never silently remove orders (tested). | 6.5.0's db.js validates `labourOrders` (§4). The backup format and `MANIFEST_VERSION` are unchanged. |
+| **Event delete** | Refused while the event has expenses or payments. Otherwise the whole record goes, with its plan and orders, and **Undo restores them** (tested). | Unchanged. The prompt also says "and N labour orders". |
+| **Contractor delete** | Refused only when the contractor has expenses or payments. A contractor used only on labour rows or in orders **can** be deleted. | Refused while the contractor has an order that is not cancelled, or a cancellation not yet sent. An order whose contractor is already gone (deleted on 6.4.0) shows "Contractor removed" and cannot be sent. |
+| **Labour row deleted** | The row goes; other rows keep their ids. | Its needs show "Line removed from the labour sheet". Lines on it show "revise or cancel" and still count until changed, so nothing disappears silently. |
+| **Row reassigned** | Only the row's `venId` changes. | Orders stay; they fill the need. The sheet shows "A has an order for 16 of these". |
+| **Event or service moved** | `keepForDates` stamps vendor orders and purchases only. Labour plan and orders are unchanged (tested). | `forDate` against the new date shows "Event moved: check the days". Needs keep their own dates until the owner moves them. Each moved need is a material change for its lines (§7.1). |
+| **Reconciliation** | Reads expenses and payments only. | Unchanged. Orders never block or change it. |
+| **Backup checks** | Unknown event fields are accepted and covered by the backup checksum. A merge where the same event differs is **refused as a conflict**, so a 6.4.0 backup never silently removes orders (tested). | db.js checks both lists (§4). The backup format and `MANIFEST_VERSION` are unchanged. |
+| **Atomic saves** | Every event change goes through `commitChanges` / `putChecked` against the stored revision. | All order actions use `patchEvent` / `commitChanges` with the revision check. A stale screen is refused with "This event changed: check again", never merged blindly. |
 
-## 9. Rollback evidence (run 5 Dec 2026 against 6.4.0, `46ea193`)
+## 10. Rollback evidence (6.4.0, `46ea193`, synthetic data, Edge)
 
-**Method:**
-- The tests used synthetic data and Edge, against a local server.
-- Events carried a v6.5.0-shaped `labourOrders` list containing:
-  - two orders, one sent and one cancelled;
-  - a Boys line confirmed 12 for revision 2;
-  - a cook line with team size unknown (`qty: null`);
-  - a Marathi note and message;
-  - a change list and a history.
-- After every step, the event's `labourOrders` was compared **byte for byte** with the original.
-- The tests are temporary and are not committed. They become part of the v6.5.0 test suite.
-
-**Results:**
+**What was tested:**
+- An event carried both new lists:
+  - a `labourPlan` with Fri 10 / Sat 20 needs and a mirror;
+  - `labourOrders` with two orders (sent and cancelled), a Boys line confirmed for revision 2, a cook line with team size unknown, Marathi text, a change list and a history.
+- After every step, both lists were compared **byte for byte** with the originals.
+- First run 5 Dec 2026 with orders only; re-run 6 Dec 2026 with both lists.
 
 | 6.4.0 operation | Result |
 |---|---|
-| Edit and save the event (venue changed) | kept |
-| Reschedule (event date moved) | kept |
-| Labour sheet: attendance and rates saved (two labour expenses created) | kept; expenses correct (₹8,400 and ₹2,400) |
-| A separate expense recorded for the event | kept |
-| Labour sheet saved again (attendance edited) | kept |
-| Readable backup (.json) downloaded | kept in the file |
-| That backup restored (Replace) on a new device, then the event saved there | kept |
-| The same backup merged into the device that already had it | kept |
-| An older backup (event without orders) merged on top | refused as a conflict; orders kept |
+| Edit and save the event (venue) | kept |
+| Reschedule (event date) | kept |
+| Labour sheet: attendance and rates saved (expenses ₹8,400 and ₹2,400 created) | kept |
+| A separate expense for the event | kept |
+| Labour sheet saved again | kept |
+| Readable backup (.json) | kept in the file |
+| Restored (Replace) on a new device, then saved there | kept |
+| The same backup merged into the same device | kept |
+| An older backup without the lists merged on top | refused as a conflict; kept |
 | Event with accounting: delete refused; event without: deleted, then Undo | kept / restored |
-| Encrypted backup (.cdbk): create, then restore on a new device with the recovery key (with 300 bill photos, ~120 MB) | identical (all 13 encrypted-backup checks pass) |
-| Google Drive backup (mocked Google): back up, restore on a new device, Replace onto a device with data | identical (all 18 Drive checks pass) |
-| Upgrading again to 6.5.0 | 6.5.0 gets back exactly the list it wrote (compared byte for byte at the end) |
+| Encrypted backup (.cdbk), 300 photos, restored on a new device with the recovery key | identical (13/13 checks; orders run) |
+| Google Drive backup and restore, mocked Google | identical (18/18 checks; orders run) |
+| Upgrade again | 6.5.0 gets back exactly what it wrote |
 | Page errors | none |
 
-**What a rollback can and cannot do:**
-- 6.4.0 does not show saved orders. It keeps them untouched.
-- Changes made on 6.4.0 while rolled back (a row deleted, a contractor reassigned or deleted, the event moved) are detected by 6.5.0 on upgrade through the line snapshots, `forDate` and the missing-reference checks (§7, §8).
+**Committed tests (engineering requirement):**
+- In Stage 1, these runs become committed, reproducible tests: `tests/labour-orders-rollback.cjs` and labour-plan cases in the encrypted and Drive tests.
+- They run the **6.4.0 build** (from the `v6.4.0` tag) against data written by 6.5.0, then the 6.5.0 build against the result.
+- They run in CI on every v6.5.0 commit.
 
-## 10. Screens (no new tab, no second place to type numbers)
+## 11. Screens (no new tab; the Labour card stays the way in)
 
-**Event → Labour card (the entry point, as in 6.4.0):**
-- Each contractor shows their order state, for example "Sent · 12 of 16 confirmed" or "Revised – send again".
-- The **Order** button opens the saved order. If the contractor has none yet, it opens a new one, as in 6.4.0.
+**Labour sheet** (the only place for Needed, attendance, rates and bills):
+- **Needed** (was "Asked for"): one number per row on the event day by default, with a shift box.
+- **+ another day or shift** adds a slot.
+- A row from an older event shows "Needed 20 – choose the day and shift".
+
+**Event → Labour card:**
+- A compact line per contractor: worker types and numbers, and a status from §5. For example:
+
+| Contractor | Order | Status |
+|---|---|---|
+| Contractor A | 16 Boys | 🟢 Confirmed |
+| Contractor B | 4 Boys | 🟠 Awaiting reply |
+| Contractor C | 8 Ghati, 10 Rojiya | 🟢 Confirmed |
+| Chinese specialist | Dinner, 3 dishes | 🟢 Accepted (3 people) |
+
+- Below it, **Labour readiness**, one line per slot:
+
+| Labour | Required | Confirmed | Short |
+|---|---:|---:|---:|
+| Boys · Sat evening | 20 | 16 | 4 |
+| Ghati · Sat evening | 8 | 8 | 0 |
+| Rojiya · Sat evening | 10 | 10 | 0 |
+
+> ⚠️ 4 Boys not yet confirmed. Reporting within 24 hours.
+
+- Status always has words, not only colour: Confirmed, Awaiting reply, Short, Over-committed, "A still expects to send 16".
 
 **Order sheet** (the 6.4.0 preview, now saved):
-- Lines, numbers, shift, time, date, instructions, rates and ingredients, plus a **Language: English / मराठी** switch.
-- **Save & send:** saves first; WhatsApp opens only after a successful save. **Copy** also saves.
-- **Mark sent**, and **Mark confirmed** (how many, per line).
-- **Give the rest to another contractor** (§11, example 1).
-- **Cancel order** (preview → WhatsApp by hand).
-- **History:** v1, v2 … with what changed. Opening an old version shows its exact text.
+- Lines, numbers, time, instructions, rates and ingredients; **Language: English / मराठी**.
+- **Save & send** (save, then the Send on WhatsApp tap), **Copy**, **Mark sent**, **Mark confirmed** (how many per line, or accepted for a cook), **Declined**.
+- **Give the rest to another contractor** and **Cancel order**.
+- **History** (collapsed): versions with exact texts, and the log as plain sentences ("Tue 10:05 – A confirmed 16 for v2").
 
-**Event → Labour readiness:**
-- A small table per slot: Labour | Required | Ordered | Confirmed | Short.
-- It sits on the event page, under the Labour card.
+**Pending work / Home:** warnings and urgent items (§6.4). Attendance notes follow §8 and are neutral, not warnings.
 
-**Pending work / Home:**
-- Shortage warnings and urgent alerts (§6.2) and "Attendance pending".
+**Phone and language:** Android first, English and Marathi, 150% text, 360 px wide, no sideways scroll, and 48 px buttons as in the design system.
 
-**Labour sheet:**
-- It stays the only place for Required (`asked`), attendance, rates and bills. Nothing is typed twice.
+## 12. Worked examples
 
-## 11. Worked examples
+**1. A shortfall moved, then the first contractor changes their mind (CD-650-02)**
+- Need: Boys Sat evening, 20. A is ordered 20 and confirms 16.
+  - Readiness: Confirmed 16, Short 4.
+- **Give the rest:** A's draft becomes 16 (its confirmation of 16 stays valid), and B gets an order for 4. This is one save.
+  - A shows "Reduced – tell A: send 16, not 20". Required is still 20.
+- B confirms 4: Confirmed 20, Short 0.
+- **Before the reduction was sent, A says all 20 can come.** The owner marks confirmed 20 against v1 ("20 Boys").
+  - Readiness: Confirmed 20, **Over-committed by 4 – tell A to send 16, or tell B not to come.** Nothing changes by itself.
+- The owner sends A the reduction (16). A acknowledges, and the owner marks confirmed 16 for v2. The over-commitment clears.
 
-**1. Two contractors fill one requirement**
-- **Sheet:** Boys, contractor A, Asked for 20 (row R1).
-- **Order to A:** a line on R1, 20 Boys, Evening, report 3 pm. A replies that only 16 can come: Mark confirmed, 16.
-  - Slot: Required 20, Ordered 20, Confirmed 16, Short 4.
-- **Give the rest to another contractor:**
-  - A's line is revised from 20 to 16. A's 16 stays confirmed, because confirmed 16 ≥ ordered 16; no re-confirmation is needed.
-  - A new order goes to B: a line on **R1**, 4 Boys.
-  - Required stays **20**, never 24. Ordered is 16 + 4 = 20. Confirmed is 16 + B's reply.
-- **On the day:** B's 4 are recorded on B's own labour row, as today. Their attendance and expense come from that row.
-  - If the owner also types Asked for on that row, the sheet warns: "4 Boys from B are already ordered for line 1; Asked for here adds 4 more".
+**2. Two days with different numbers (CD-650-01)**
+- Needs: Boys Fri evening 10, Sat evening 20. Both exist before any order.
+  - Readiness: Fri Short 10, Sat Short 20.
+- A's order: Fri 10, Sat 20 (two lines). A confirms Fri only.
+  - Readiness: Fri 0 short, Sat 20 short. **The two days are never added together.**
 
-**2. Partial confirmation**
-- A's order: Boys 16 and Ghati 3. A confirms 12 Boys and 3 Ghati.
-- The order shows **Partly confirmed**: Boys 12 of 16, Ghati 3 of 3.
-- The Boys slot is Short 4. At 48 h before 3 pm it becomes a warning; at 24 h, urgent.
+**3. A shift change after confirmation**
+- Sat Boys move from evening to night: the need's shift changes.
+- A's line confirmation becomes invalid ("changed – confirm again"). Ghati on the same order is unchanged and stays confirmed.
+- The revision message lists "Boys: Evening 3:00 pm → Night 7:00 pm".
 
-**3. Shift changed after confirmation**
-- Boys move from Evening (report 3 pm) to Night (report 7 pm).
-- The Boys line goes to revision 2 and its confirmation no longer counts. Ghati is unchanged and stays confirmed.
-- Message v2 lists "Boys: Evening 3:00 pm → Night 7:00 pm" and "Unchanged: Ghati 3".
+**4. A specialist cook**
+- Chinese cook row: dinner, Veg Manchurian and Hakka Noodles, 300 guests. The order line has team size not given.
+  - The message asks "team size: please tell us how many".
+- The contractor accepts with 3 people. The job shows Covered (3 people), and the row's 6.4.0 `confirmed` is set from that valid acceptance.
+- **Guests rise to 400:** the acceptance becomes invalid ("guests changed – tell them"), and `confirmed` is cleared in the same save. No expense moves.
 
-**4. Specialist cook with unknown team size**
-- A Chinese cook line: dinner, dishes Veg Manchurian and Hakka Noodles, people not given.
-- `qty = null`, and the message says "team size: please tell us how many".
-- The readiness table shows "Team size not told", never 0 and never a shortage.
-- When the contractor says 3, Mark confirmed records 3. The same save sets the row's 6.4.0 `confirmed`.
-
-**5. Cancellation**
-- The event is called off. Cancel order shows the cancellation text, and WhatsApp opens on request; the owner presses send there.
-- `state` becomes cancelled, with `cancel.at`. All versions are kept.
-- The order counts nowhere. No expense, due or payment is touched.
+**5. Cancellation in steps (CD-650-05)**
+- The event is called off. **Cancel order** → A no longer counts, and the slot shows "A still expects to send 16 – send the cancellation".
+- Send it (WhatsApp, then mark sent) → "Cancellation sent – waiting for A".
+- A replies OK → **Acknowledged**. Every version and log entry is kept.
 
 **6. Revised numbers**
-- The client adds guests, so Boys go from 15 to 20 and Rojiya from 6 to 8.
-- Order revision 2 has a message with only the changes:
-  - "Boys: 15 → 20"
-  - "Rojiya: 6 → 8"
-- It is marked Revised – send again until Mark sent.
+- Boys 15 → 20 and Rojiya 6 → 8. One revision message lists just those two changes.
+- The Boys confirmation now counts up to the old 15 until A confirms 20. Rojiya's counts up to 6 until A confirms 8.
 
-**7. Two days, no double counting**
-- Haldi on Friday and the wedding on Saturday. The same 20 Boys work both evenings: one row, Asked for 20.
-- A's order has two lines on that row: Fri Evening 20 and Sat Evening 20. These are two slots, each Required 20.
-- If A confirms Friday only, Friday shows Short 0 and Saturday Short 20.
-- The event never shows "40 Boys": slots are never added together.
-- **Different numbers per day** (Fri 10, Sat 20): use two rows on the sheet (Asked for 10 and 20).
+**7. An instruction change**
+- Instructions change from "use the back gate" to "use the side gate". Confirmations stay valid.
+- The order shows "Instructions changed – not yet told" until the next message is exposed.
 
-## 12. Acceptance tests (targeted tests during work; full CI suite before merge)
+**8. Ingredient responsibility**
+- A cook line goes from "Ingredients: provided by us" to "Ingredients: bring your own". This is material: the acceptance becomes invalid.
 
-1. **Save first:** WhatsApp opens only after a successful save. A failed save opens nothing and keeps the form.
-2. **Lifecycle:** prepared → opened → sent → partly confirmed → confirmed. Opening WhatsApp is never counted as sent.
-3. **Per-line confirmation** with a lowered number. Confirmed can never exceed ordered.
-4. **Revision:**
-   - Each material change makes a new version that lists only the changes.
-   - Unchanged lines keep their confirmation.
-   - Greeting, language or rate switches reset nothing.
-5. **Immutability:** sent message texts never change. Versions only grow.
-6. **Two contractors, one requirement:** Required stays 20 (example 1).
-7. **Slots:** two shifts and two dates are never added together (examples 3 and 7).
-8. **Cook team size unknown:** never 0 and never short (example 4). Cook confirmation is kept in step with the row's `confirmed`.
-9. **Shortage timing** with a fixed clock: more than 48 h, 48 h, 24 h, and after the reporting moment (attendance pending until a count exists). No time given uses the start of the day.
-10. **Cancellation:** preview, manual send, history kept, nothing counted.
-11. **Marathi and English messages:** no name after the greeting in either.
-12. **Validation:** 0, 2.5, 10,001, `conf.n > qty`, bad dates and times, an unknown state, a duplicate id. The event is refused whole.
-13. **Missing row or contractor** (as after a 6.4.0 rollback) shows the right notice and still loads.
-14. **Contractor with an open order** cannot be deleted. Event delete and Undo bring orders back.
-15. **Money untouched:** expenses, attendance, `asked`, rates, dues and payments are compared before and after every order action.
-16. **Rollback suite (§9) as a permanent test:** a 6.5.0 record through every 6.4.0 path, plus JSON, encrypted and Drive round-trips.
-17. **Older backups** restore unchanged. A merge conflict is refused, not resolved silently.
-18. **Phone check** (Chrome, sample data): English, both languages, 150% text, 360 px, no sideways scroll.
+## 13. Acceptance tests
 
-## 13. Size and release
+Targeted tests run during the work; the full CI suite runs before the PR is ready.
 
-- **One release (6.5.0) with its own PR**, about 1.5 times the size of 6.4.0.
-- **No `DB_VERSION` change, no new store, no migration, and no change to money calculations.**
-- **To be approved by the owner:** sections 1–3 and 6. Implementation starts only after that approval.
+1. **Pure functions** (`labour-orders.js`): readiness, shortage, over-commitment, change comparison and state derivation, with table-driven cases for every row of §5, §6.1 and §7.1.
+2. **Needs before orders:** a slot with no order shows Short. Several dates and shifts are never added together.
+3. **`asked` mirror:** one place to type. A 6.4.0 edit of `asked` is taken up for a row with one need and flagged for a row with several.
+4. **Save first, then a fresh tap opens WhatsApp:** a failed save opens nothing; a blocked window leaves the message `prepared`.
+5. **Freezing:** an opened or copied message can never be edited or replaced, by the app or by an imported file. History is append-only (validator tests).
+6. **Confirmation tied to message `v`:** a message never exposed cannot be confirmed, and earlier confirmations stay in the log.
+7. **Transfer:** atomic; a double tap, a retry or a second screen does nothing extra; Required stays 20 (example 1).
+8. **Over-commitment** is shown, never fixed silently (example 1).
+9. **Change matrix:** every row of §7.1, including guests, service, ingredients and instructions (examples 3, 4, 6, 7, 8).
+10. **Cook acceptance** with unknown team size: never 0, never a head-count shortage. `row.confirmed` comes from all valid acceptances across contractors and cancellations.
+11. **Cancellation steps:** internal, sent, acknowledged, withdrawn before sending; "still expects" is shown (example 5).
+12. **Timing** with an injected clock: more than 48 h, 48 h, 24 h, after the reporting moment; no time given uses the start of the day.
+13. **Attendance messages** exactly as in §8: count present, none entered, several dates on one shift.
+14. **Validation:** every rule in §4, on normal saves and on imports.
+15. **Missing row, need or contractor** (as after a rollback) shows a notice and still loads. A contractor with an open order cannot be deleted.
+16. **Money untouched:** expenses, attendance, rates, dues and payments are compared before and after every order action.
+17. **Rollback suite (§10), committed:** 6.4.0 build ↔ 6.5.0 data through every path, JSON, encrypted and Drive.
+18. **English and Marathi messages:** no name after the greeting.
+19. **Phone check** (Chrome, sample data): English and both languages, 150% text, 360 px, no sideways scroll, readable at a glance.
+
+## 14. Delivery
+
+**One feature branch, `feat/6.5.0-labour-orders`, one PR, one release.** v6.4.0 stays live until the whole release is approved.
+
+| Stage | Contents | Ends with |
+|---|---|---|
+| **1. Storage and communication** | `labourPlan` (Needed per day and shift, `asked` mirror), `labourOrders` with drafts, frozen messages and the log, db.js validation, Save & send / Copy / Mark sent, committed rollback suite | Targeted tests + rollback suite |
+| **2. Confirmations and changes** | Per-line confirmation and decline, the change matrix, revisions and reductions, transfer, cancellation steps, Marathi, cook acceptance with the `confirmed` sync | Targeted tests |
+| **3. Readiness and alerts** | Readiness table, 48 h and 24 h alerts, attendance notes, contractor-delete guard, missing-reference notices | Targeted tests |
+| **4. Release verification** | Version bump, What's new (English and Marathi), full CI, a phone check run by Claude on Chrome with sample data, owner approval, merge at the tested commit, live check | **Owner approval** before merge, tag or deploy |
+
+- Each stage is a reviewable set of commits. The CTO may review after any stage.
+- **Size:** about twice 6.4.0.
+- **No `DB_VERSION` change, no new store, no migration, no change to money calculations or to attendance.**
