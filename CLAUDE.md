@@ -8,6 +8,17 @@ Follow [AGENTS.md](AGENTS.md) (shared rules), [docs/PRODUCT_ROADMAP.md](docs/PRO
 - Don't run the full suite locally unless asked. GitHub runs it (about 25 min). Run the tests related to your change locally.
 - Stacked PRs: after the lower one merges, retarget the next to `main` and merge `main` into it (a new commit starts its CI).
 
+## Environments (CTO, Stage 3 review)
+| Environment | Purpose | Writes allowed |
+|---|---|---|
+| Production (the owner's installed app, Brave) | Real business data | Never touched by development or tests |
+| Local preview on port 8793 | Demonstration and owner evaluation | Only loading the demo dataset when the owner asks |
+| Local preview on port 8792 | Development preview | Synthetic data only |
+| Automated tests | Disposable browser profiles, synthetic data, a server on a random `127.0.0.1` port | Their own profile only |
+
+- Tests never point at 8792, 8793 or the live site (`TEST_BASE_URL` must be a `127.0.0.1` address the runner started).
+- In the browser pane, every script that writes data names its tab (`tabId`) and checks the page's origin first. A tab used for the owner's demonstration is only read.
+
 ## Version bump (app releases only)
 Update every pinned version:
 - `public/app.js` (`APP_BUILD`), `public/db.js` (`APP_VERSION`);

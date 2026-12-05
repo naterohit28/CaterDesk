@@ -277,6 +277,21 @@ const COUNTS = { GE: { e: 6, m: 8 }, GN: { n: 8 }, RJ: { n: 9 }, B1: { m: 18 }, 
     const items = await p.evaluate(async ev => (await import('./labour-orders.js')).labourCostCheck(ev, [], new Date(2026, 11, 20)).items.map(i => i.key), await stored());
     assert.deepEqual(items.filter(k => /^(rate|pkgrate|pkgincl|pkgover):/.test(k)), [], 'no missing rate for the package workers, no double charge');
   });
+  await test('item 9: changing the package (one shift less, then removed, then made again) never moves or changes a cost', async () => {
+    const d0 = await dump(), ids0 = d0.expenses.map(x => [x.id, x.evId, x.venId, x.amt]).sort();
+    const i = (await stored()).labour.rows.findIndex(r => r.id === 'PJ');
+    const pkgDo = async (fn, label) => { if (!(await p.locator(`[data-lab-pkg="${i}"]`).isVisible())) await p.locator(`[data-lab-open="${i}"]`).click();
+      await p.locator(`[data-lab-pkg="${i}"]`).click(); await p.waitForSelector('#ask-modal.active'); await fn(); await ask(label); await settle(); };
+    await pkgDo(() => p.locator('#lab-pkg-list [data-pk]').first().uncheck(), 'Save package');
+    assert.equal((await stored()).labourPlan.pkgs[0].covers.length, 1);
+    await pkgDo(async () => {}, 'Not a package');
+    assert.equal((await stored()).labourPlan.pkgs.length, 0);
+    await pkgDo(async () => { for (const b of await p.locator('#lab-pkg-list [data-pk]').all()) await b.check(); await p.check('#lab-pkg-travel'); }, 'Save package');
+    assert.equal((await stored()).labourPlan.pkgs[0].covers.length, 2);
+    const d1 = await dump();
+    assert.deepEqual(d1.expenses.map(x => [x.id, x.evId, x.venId, x.amt]).sort(), ids0, 'same expenses, same event, same contractor, same amount');
+    assert.deepEqual((await byKey()).m, EXP);
+  });
   await test('scenario 16: repeated saves keep the same expense ids and amounts', async () => {
     const first = await byKey(); const xs = first.d.expenses.map(x => x.id).sort();
     for (let k = 0; k < 2; k++) { await openSheet(); await p.locator('#btn-save-lab').click(); await p.waitForFunction(() => !document.querySelector('#lab-modal.active')); await p.waitForTimeout(200); }
@@ -356,26 +371,53 @@ const COUNTS = { GE: { e: 6, m: 8 }, GN: { n: 8 }, RJ: { n: 9 }, B1: { m: 18 }, 
     await openSheet(); await view('orders');
     assert.match(await p.locator('#lab-v-orders').innerText(), /Sample Contractor ka/);
     await p.locator('#lab-v-orders [data-action="lab-send"][data-id="ka"]').click(); await p.waitForSelector('#lo-modal.active'); await p.waitForTimeout(250);
-    await p.selectOption('#lo-s-GE', 'e'); await p.fill('#lo-d-GE', '2026-12-12'); await p.fill('#lo-q-GE', '6');
+    await p.selectOption('#lo-s-GE', 'e'); await p.fill('#lo-d-GE', '2026-12-12'); await p.fill('#lo-q-GE', '6'); await p.fill('#lo-t-GE', '16:00');
     await p.locator('[data-action="lo-add-day"][data-id="GE"]').click(); await p.waitForTimeout(150);
     const k2 = await p.evaluate(() => [...document.querySelectorAll('[id^="lo-q-GE#"]')].map(x => x.id.slice(5))[0]);
-    await p.fill(`[id="lo-d-${k2}"]`, EV_DATE); await p.selectOption(`[id="lo-s-${k2}"]`, 'm'); await p.fill(`[id="lo-q-${k2}"]`, '8');
-    // The contractor's other lines, each on its own day and shift
-    await p.fill('#lo-d-GN', '2026-12-12'); await p.selectOption('#lo-s-GN', 'n'); await p.fill('#lo-q-GN', '8');
-    await p.fill('#lo-d-B1', EV_DATE); await p.selectOption('#lo-s-B1', 'm'); await p.fill('#lo-q-B1', '18');
+    await p.fill(`[id="lo-d-${k2}"]`, EV_DATE); await p.selectOption(`[id="lo-s-${k2}"]`, 'm'); await p.fill(`[id="lo-q-${k2}"]`, '8'); await p.fill(`[id="lo-t-${k2}"]`, '05:00');
+    // Next-day work: the same Ghati line on a third day, loading after midnight
+    await p.locator(`[data-action="lo-add-day"][data-id="${k2}"]`).click(); await p.waitForTimeout(150);
+    const k3 = await p.evaluate(k2 => [...document.querySelectorAll('[id^="lo-q-GE#"]')].map(x => x.id.slice(5)).find(k => k !== k2), k2);
+    assert.equal(await p.inputValue(`[id="lo-d-${k3}"]`), '2026-12-14', '+ Another day starts on the next day');
+    await p.selectOption(`[id="lo-s-${k3}"]`, 'l'); await p.fill(`[id="lo-q-${k3}"]`, '4'); await p.fill(`[id="lo-t-${k3}"]`, '00:30');
+    // The contractor's other lines, each on its own day and shift; the night is the planned overnight shift
+    await p.fill('#lo-d-GN', '2026-12-12'); await p.selectOption('#lo-s-GN', 'n'); await p.fill('#lo-q-GN', '8'); await p.fill('#lo-t-GN', '22:00');
+    await p.fill('#lo-d-B1', EV_DATE); await p.selectOption('#lo-s-B1', 'm'); await p.fill('#lo-q-B1', '18'); await p.fill('#lo-t-B1', '08:00');
     await p.waitForTimeout(150);
-    assert.match(await p.locator('#lo-text').textContent(), /12 Dec[\s\S]*13 Dec/, 'the message lists each day');
+    // Item 8 (CTO Stage 3 review): each working date heads its own lines; each line says worker type, how many, shift and reporting time
+    const msg = await p.locator('#lo-text').textContent();
+    const block = day => { const i = msg.indexOf(day); assert.ok(i >= 0, day + ' heads its lines'); const rest = msg.slice(i + day.length); const j = rest.search(/\n(\w{3}, \d{2} \w{3}:|\n)/); return rest.slice(0, j < 0 ? undefined : j); };
+    const d12 = block('Sat, 12 Dec:'), d13 = block('Sun, 13 Dec:'), d14 = block('Mon, 14 Dec:');
+    assert.match(d12, /Ghati – 6 \(Evening, report 4:00 PM\)/i); assert.match(d12, /Ghati – 8 \(Night, report 10:00 PM, ends after midnight\)/i);
+    assert.match(d13, /Ghati – 8 \(Morning, report 5:00 AM\)/i); assert.match(d13, /Boys – 18 \(Morning, report 8:00 AM\)/i);
+    assert.match(d14, /Ghati – 4 \(Loading, report 12:30 AM\)/i);
+    assert.doesNotMatch(d12 + d14, /Boys/); assert.doesNotMatch(msg, /\nDate:/, 'no single date line when there are several days');
     await p.locator('#lo-wa').click(); await p.waitForTimeout(500);
     assert.equal((await p.evaluate(() => [...document.querySelectorAll('#lo-modal [aria-invalid="true"], #lo-modal .field-error:not([hidden])')].map(e => e.id + ':' + (e.textContent || e.value)))).join(), '');
     assert.equal(await p.locator('#lo-err').isVisible() ? await p.locator('#lo-err').innerText() : '', '', 'saved without an error');
     await p.waitForSelector('#ask-modal.active'); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
     const evO = await stored(), o = evO.labourOrders.find(x => x.venId === 'ka'), nd = id => evO.labourPlan.needs.find(n => n.id === id);
     const ge = o.draft.lines.filter(l => l.src === 'GE').map(l => ({ ...l, date: nd(l.need).date, shift: nd(l.need).shift }));
-    assert.equal(ge.length, 2, 'two lines for the same sheet line'); assert.notEqual(ge[0].need, ge[1].need);
-    assert.deepEqual(ge.map(l => [l.date, l.shift, l.qty]).sort(), [['2026-12-12', 'e', 6], [EV_DATE, 'm', 8]]);
-    assert.ok(ge.every(l => (Object.values(ids).includes(l.need))), 'the order lines use the planned needs, not new ones');
+    assert.equal(ge.length, 3, 'three lines for the same sheet line'); assert.equal(new Set(ge.map(l => l.need)).size, 3);
+    assert.deepEqual(ge.map(l => [l.date, l.shift, l.qty, l.time]).sort(), [['2026-12-12', 'e', 6, '16:00'], [EV_DATE, 'm', 8, '05:00'], ['2026-12-14', 'l', 4, '00:30']]);
+    assert.ok(ge.filter(l => l.date !== '2026-12-14').every(l => Object.values(ids).includes(l.need)), 'the order lines use the planned needs, not new ones');
     await p.keyboard.press('Escape'); await p.waitForTimeout(300);
     assert.ok(await p.locator('#lab-modal.active').isVisible(), 'back on the workspace');
+  });
+  await test('scenario 17, item 9: cancelling the contractor\'s order after the work keeps every cost on its event and contractor', async () => {
+    const d0 = await dump(), x0 = d0.expenses.map(x => [x.id, x.evId, x.venId, x.amt]).sort();
+    await p.evaluate(async () => { const db = await import('./db.js'), LO = await import('./labour-orders.js'); const ev = (await db.getAll('events')).find(e => e.id === 'E');
+      // The order was saved and its message prepared on screen; it is copied and marked sent, then cancelled after the work
+      const now = () => new Date().toISOString(), o = ev.labourOrders.find(x => x.venId === 'ka'), v = o.messages.at(-1).v;
+      let e = { ...ev, labourOrders: LO.exposeMessage(ev, o.id, v, 'copied', now()).labourOrders };
+      e = { ...e, labourOrders: LO.markSent(e, o.id, v, now()).labourOrders };
+      e = { ...e, labourOrders: LO.cancelOrder(e, o.id, 'event changed', now()).labourOrders };
+      const { _rev, ...r } = e; await db.putChecked('events', r, ev); });
+    assert.ok((await stored()).labourOrders.find(x => x.venId === 'ka').cancel, 'the order is cancelled');
+    await openSheet(); await p.locator('#btn-save-lab').click(); await p.waitForFunction(() => !document.querySelector('#lab-modal.active')); await p.waitForTimeout(200);
+    const d1 = await dump();
+    assert.deepEqual(d1.expenses.map(x => [x.id, x.evId, x.venId, x.amt]).sort(), x0);
+    assert.deepEqual((await stored()).labourPlan.att, d0.events.find(e => e.id === 'E').labourPlan.att, 'attendance kept');
   });
   await test('scenario 18: a backup and restore keeps the plan, attendance, packages and every amount', async () => {
     const d = await dump(), m = (await byKey()).m;
