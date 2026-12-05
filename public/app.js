@@ -16,7 +16,7 @@ import {
   validate, EVENT_RULES, EXPENSE_RULES, PAYMENT_RULES, VENDOR_RULES, VPAY_RULES,
   calcEventReceived, calcEventPL, toPaise, EXTRA_CHARGES, extraAmountP, extrasTotalP, billParts, repeatServices, repeatTotalP, BILL_FROM, checkExtra, usualExtras, billSet, billingSplit, calcVendorBalance, normGstin, gstinValid, isOnCredit, isPerson, unpaidCredit, unpaidBills, billKeyOf, daysUntil, addDays,
   sliceByPeriod, eventsMissingCosts, costByCategory, costVsUsual, priceCreep, sumRupees,
-  RECON_CHECKS, ACTIVE_ORDER, COUNT_MEALS, COUNT_METHODS, countPolicyAgreed, countKey, contractedFor, guestCountStatus, addOrderMessage, markOrderMessage, labourCovers, billOrderIds, deliveredWithoutBill, labourDuplicates, splitParts, checkSplit, equalSplit, pastSuggestions, eventGuests, gstPaise, clientDue, clientDueP, quoteOption, quoteOptions, QUOTE_STATUS, quoteTotal, checkQuote, nextQuoteDraft, quoteSuperseded, settlementStatus, SETTLE_KINDS, booksCheck, STOCK, duplicateBill, repeatBill, repeatBills, billCandidates, findHeads, closureReport, pendingWork, paymentSchedule, keepPaidMilestones, PAY_WHEN, counterGuests, counterSuggestion, lastCounterPlan, priceForMargin, priceForMarkup, marginPct, mealPlanTotal, MEAL_ORDER, menuChangeImpact, eventStage, reconStatus, reconciledIds, reconBlockers, reconcileFields, reopenFields, parseMenu, menuText, dishCounter, dishSource, learnedDishes, kitchenDishes, dishesTaken, JOB_STAGES, jobStage, jobGuests, jobScope, usualLabourRate, syncServices, isUnassigned, eventServices, applyServices, dishProblem, DISH_CATS, FOOD_TYPES, DIET_TAGS, menuSinceApproved, menuDiff, approvedMenus, approvedVersion, menuSnapshot,
+  RECON_CHECKS, ACTIVE_ORDER, COUNT_MEALS, COUNT_METHODS, countPolicyAgreed, countKey, contractedFor, guestCountStatus, addOrderMessage, nameFreeGreeting, markOrderMessage, labourCovers, billOrderIds, deliveredWithoutBill, labourDuplicates, splitParts, checkSplit, equalSplit, pastSuggestions, eventGuests, gstPaise, clientDue, clientDueP, quoteOption, quoteOptions, QUOTE_STATUS, quoteTotal, checkQuote, nextQuoteDraft, quoteSuperseded, settlementStatus, SETTLE_KINDS, booksCheck, STOCK, duplicateBill, repeatBill, repeatBills, billCandidates, findHeads, closureReport, pendingWork, paymentSchedule, keepPaidMilestones, PAY_WHEN, counterGuests, counterSuggestion, lastCounterPlan, priceForMargin, priceForMarkup, marginPct, mealPlanTotal, MEAL_ORDER, menuChangeImpact, eventStage, reconStatus, reconciledIds, reconBlockers, reconcileFields, reopenFields, parseMenu, menuText, dishCounter, dishSource, learnedDishes, kitchenDishes, dishesTaken, JOB_STAGES, jobStage, jobGuests, jobScope, usualLabourRate, syncServices, isUnassigned, eventServices, applyServices, dishProblem, DISH_CATS, FOOD_TYPES, DIET_TAGS, menuSinceApproved, menuDiff, approvedMenus, approvedVersion, menuSnapshot,
   generateInsights, isOverdue, hashPin, verifyPin, isLegacyPinHash
 } from './utils.js';
 
@@ -28,7 +28,7 @@ import * as drive from './drive-backup.js';
 import { DRIVE_CLIENT_ID, DRIVE_ORIGINS } from './drive-config.js';
 
 // Shown in Settings; bump with each release so the phone can confirm which code it runs
-const APP_BUILD = '6.3.2';
+const APP_BUILD = '6.4.0';
 
 /* ── STATE ───────────────────────────────────────── */
 // drafts: bills snapped but not filled in yet. Stored in the expenses store with
@@ -362,6 +362,7 @@ function saveExpSnapshot() {
    the app so it works offline. Each release adds one entry (version, release date, English and Marathi). No popup after
    updates: only an entry marked `intro` (a notable change) shows a small card on Home once, which can be dismissed. */
 const WHATS_NEW = [
+  { v: '6.4.0', date: '2026-12-05', intro: true, en: 'Labour orders: on an event\'s labour card, tap Order beside a contractor to see their order before it goes. One message per contractor with only their workers, the number of people needed (not who came), shift, reporting time, cooking work and your instructions. Rates stay out unless you switch them on. Messages to vendors and contractors now start with just Namaste, without their saved name.', mr: 'मजूर ऑर्डर: कार्यक्रमाच्या मजूर कार्डवर ठेकेदारासमोर ऑर्डर दाबा; पाठवण्याआधी ऑर्डर दिसते. प्रत्येक ठेकेदाराला त्याच्याच मजुरांची एक ऑर्डर: किती जण हवे (किती आले नाही), शिफ्ट, हजर वेळ, स्वयंपाकाचे काम आणि तुमच्या सूचना. दर तुम्ही चालू केल्याशिवाय जात नाहीत. विक्रेते व ठेकेदारांना संदेश आता फक्त नमस्कारने सुरू होतो, जतन केलेल्या नावाशिवाय.' },
   { v: '6.3.2', date: '2026-12-04', intro: true, en: 'Two extras with the same name (say a counter at lunch and one at dinner) now keep their own notes when a quote is accepted; if an older quote could mean either one, the app asks you which. An event with no costs entered yet no longer shows a 100% margin on the event, Home, Reports or the closing report: it says the margin is not known yet. Forms line up better and nothing hides under the Add button.', mr: 'एकाच नावाच्या दोन अतिरिक्त सेवा (उदा. दुपारचा आणि रात्रीचा काउंटर) कोटेशन मान्य झाल्यावर आपापल्या नोंदी ठेवतात; जुन्या कोटेशनमध्ये कोणती ते स्पष्ट नसेल तर ॲप तुम्हाला विचारते. खर्च नोंदवला नसलेल्या कार्यक्रमाला आता 100% मार्जिन दिसत नाही: मार्जिन अजून माहीत नाही असे दिसते. फॉर्म अधिक नीट जुळतात आणि Add बटणाखाली काही लपत नाही.' },
   { v: '6.3.1', date: '2026-12-04', intro: true, en: 'Events where an outside caterer makes the main food while your own counters run beside it: choose "Outside caterer" for a dish, or tap "Outside caterer makes these" under Our kitchen to move them all. The caterer gets one row and one order with only their dishes. After an event is over, the menu no longer asks you to order or approve.', mr: 'बाहेरचा केटरर मुख्य जेवण बनवतो आणि आपले काउंटर सोबत चालतात अशा कार्यक्रमांसाठी: पदार्थासाठी "बाहेरचा केटरर" निवडा, किंवा आपले किचनमध्ये "बाहेरचा केटरर हे बनवेल" दाबा. केटररला एकच ओळ व फक्त त्यांच्या पदार्थांची ऑर्डर. कार्यक्रम झाल्यावर मेनू ऑर्डर किंवा मान्यता विचारत नाही.' },
   { v: '6.3.0', date: '2026-12-03', en: 'One look across the whole app: text is a little larger and the same size for the same kind of label everywhere, Marathi is no longer smaller than English, and buttons and boxes are easier to tap. Amounts are never cut short. The Add button now has its own bar above the menu, so it no longer covers the meal tabs.', mr: 'संपूर्ण अ‍ॅप एकसारखे: अक्षरे थोडी मोठी व सगळीकडे सारखी, मराठी इंग्रजीपेक्षा लहान नाही, बटणे दाबायला सोपी. रक्कम कधीच अर्धवट दिसत नाही. जोडा बटण आता मेनूच्या वर स्वतःच्या पट्टीत, त्यामुळे जेवणाचे टॅब झाकत नाही.' },
@@ -1258,7 +1259,7 @@ function priceCheckCard(vn) {
   return `<div class="sec"><span class="sec-title">Price check – दर तपासणी</span></div>
     <div class="card list" id="price-check">${rises.map(r => {
       const item = short(r.head);
-      const msg = `Namaste ${vn.name}! For ${item}, my recent bill (${evWhere(r.ev)}) came to ${fmtCurrency(r.latest)} per plate, against about ${fmtCurrency(r.avg)} per plate before. Has your rate changed? Thank you!`;
+      const msg = `Namaste! For ${item}, my recent bill (${evWhere(r.ev)}) came to ${fmtCurrency(r.latest)} per plate, against about ${fmtCurrency(r.avg)} per plate before. Has your rate changed? Thank you!`;
       return `<div class="row" style="min-height:52px">
         <div class="row-body"><div class="title-sm trunc">${esc(item)}</div>
           <div class="meta">${tr(`Spend ${fmtCurrency(r.latest)}/plate now · ${fmtCurrency(r.avg)} before (${r.n} event${r.n > 1 ? 's' : ''})`, `खर्च आता ${fmtCurrency(r.latest)}/ताट · आधी ${fmtCurrency(r.avg)}`)}</div></div>
@@ -1275,7 +1276,7 @@ function vendorDuesLink(vn, bal) {
     const ev = D.events.find(e => e.id === x.evId);
     return `• ${(x.head || x.cat || '').split(' – ')[0]}${ev ? ' – ' + evWhere(ev) : ` (${fmtDate(x.date)})`}: ${fmtCurrency(left)}`;
   });
-  const msg = `Namaste ${vn.name}! As per my records:\n`
+  const msg = `Namaste! As per my records:\n`
     + `${isPerson(vn) ? 'Lent / paid for me' : 'Supplied'}: ${fmtCurrency(bal.supplied)}\nPaid: ${fmtCurrency(bal.paid)}\n` + (bal.credits ? `Credit notes: ${fmtCurrency(bal.credits)}\n` : '')
     + `Balance due to you: ${fmtCurrency(bal.balance)}\n`
     + (items.length ? `\nPending:\n${items.join('\n')}\n` : '')
@@ -1564,12 +1565,14 @@ function labourCard(ev) {
         <div class="amt-sm">${adj > 0 ? '+' : '−'}${fmtCurrency(Math.abs(adj))}</div>
       </div>` : ''}
       <div class="row" style="min-height:48px"><div class="row-body title-sm">${tr(`Total · ${shifts} shift${shifts === 1 ? '' : 's'}`, `एकूण · ${shifts} शिफ्ट`)}</div><div class="amt-md">${fmtCurrency(bill || lines)}</div></div>
+      ${loVens(ev).length ? `<div class="row" style="min-height:44px" data-lab-orders><div class="row-body"><div class="title-sm">${tr('Labour orders', 'मजूर ऑर्डर')}</div>
+        <div class="meta">${tr('One WhatsApp order per contractor, with only their workers. Asks for people needed, not who came.', 'प्रत्येक ठेकेदाराला त्याचीच ऑर्डर. किती जण हवे ते विचारते.')}</div></div></div>` : ''}
       ${labVens.length ? `<div id="lab-send">${labVens.map(id => { const d = labDue(ev, id);
         return `<div class="row" style="flex-wrap:wrap;gap:var(--s2);min-height:52px" data-lab-contractor="${esc(id)}">
           <div class="row-body" style="flex-basis:100%"><div class="title-sm" data-nl style="overflow-wrap:anywhere">${esc(venName(id))}</div>
             <div class="meta" data-lab-due>${d.left > 0 ? `<span class="due">${tr(`${fmtCurrency(d.left)} to pay`, `${fmtCurrency(d.left)} देणे`)}</span>` : d.billed ? tr('Paid', 'दिले') : tr('Rate not set yet', 'दर नाही')}</div></div>
           ${d.left > 0 ? `<button type="button" class="btn-sm" data-action="open-vpay" data-id="${esc(id)}" data-bill="${esc(d.bills.length === 1 ? d.bills[0].key : '')}" data-amt="${d.left}" data-ev="${esc(ev.id)}">${tr('Pay', 'द्या')}</button>` : ''}
-          <button type="button" class="btn-sm" data-action="lab-send" data-id="${esc(id)}" aria-label="${esc(`Send list to ${venName(id)}`)}">${icon('message', 16)}${tr('Send list', 'यादी पाठवा')}</button>
+          ${loVens(ev).includes(id) ? `<button type="button" class="btn-sm" data-action="lab-send" data-id="${esc(id)}" aria-label="${esc(`Labour order for ${venName(id)}`)}">${icon('message', 16)}${tr('Order', 'ऑर्डर')}</button>` : ''}
         </div>`; }).join('')}</div>` : ''}
     </div>` : `<div class="card pad"><div class="meta">${tr('Add workers by type with how many came for each shift — the app remembers your rates and saves the total as Labour expenses.', 'प्रकारानुसार प्रत्येक शिफ्टचे मजूर जोडा — दर लक्षात राहतात व एकूण खर्च म्हणून नोंदवला जातो.')}</div></div>`}`;
 }
@@ -1581,20 +1584,125 @@ function labVenBox(r, i) {
   return `<div class="field" style="margin:0 0 var(--s2)"><label for="lab-ven-${i}">Contractor – ठेकेदार</label><select id="lab-ven-${i}" data-k="venId" data-prev="${esc(r.venId || '')}">
     <option value="">${r.venId ? 'No contractor' : 'Choose contractor (optional)'}</option>${[...mine, ...inCat, ...others].map(opt).join('')}${NEW_VENDOR_OPTS.map(o => `<option value="${o.v}">${esc(o.l)}</option>`).join('')}</select></div>`;
 }
-/* Send a contractor their own list on WhatsApp (5.1.0): their lines only — worker type and how many per shift — with
-   the date and venue. No client or event name, and a rate only if you have entered one. WhatsApp opens; you send it. */
-function labourListText(ev, venId) {
-  const rows = (ev.labour?.rows || []).map(labRow).filter(r => r.venId === venId);
-  const lines = rows.map(r => isJob(r) ? `${labName(r)}: ${[jobWhat(r), jobGuests(ev, r) ? `${jobGuests(ev, r)} guests` : '', heads(r) ? `${heads(r)} ${heads(r) === 1 ? 'person' : 'people'}` : ''].filter(Boolean).join(' · ') || 'for the menu'}`
-    : isExtra(r) ? `${labName(r)}: ${r.count}${r.rate > 0 ? ' × ' + fmtCurrency(r.rate) : ''}` : `${labName(r)}: ${shiftList(r)}${r.rate > 0 ? ' @ ' + fmtCurrency(r.rate) : ''}`);
-  return `Namaste ${venName(venId)}! Labour needed:\nDate: ${fmtDate(ev.date)}\n${lines.join('\n')}\nVenue: ${placeOf(ev, true) || '-'}\n\nPlease confirm. Thank you!`;
+/* 6.4.0 Labour orders (owner, 4 Dec 2026). One message per contractor with only their own workers: one contractor who
+   sends boys, PRO and helpers gets one order; two contractors for the same worker type get one each. Previewed first.
+   The order asks for the number of people requested ("Asked for" on the sheet, or typed here), never the number who
+   came: attendance and money stay on the labour sheet. Shift, reporting time, date, instructions, rates and ingredients
+   are for this message only and are not saved. Rates are left out unless switched on. No name after Namaste (owner:
+   a saved name is often a nickname), no client or event name, no guest totals for shift workers, no private notes.
+   Nothing here saves anything or touches expenses; WhatsApp opening is not proof the message was sent. */
+const loRows = (ev, venId) => (ev.labour?.rows || []).map(labRow).filter(r => r.venId === venId && !isExtra(r));
+const loVens = ev => [...new Set((ev.labour?.rows || []).filter(r => r.venId && !isExtra(r) && D.vendors.some(v => v.id === r.venId)).map(r => r.venId))];
+/* Temporary order drafts (review of #133): one per contractor, so one contractor's instructions, rates, ingredients or
+   date never carry over to another; each starts with rates off. All drafts are dropped when the sheet closes (any way:
+   ×, Back, Escape) and rebuilt from the saved labour sheet when it opens again. */
+let loState = null;   // { evId, venId, drafts: { [venId]: { date, note, rates, ingr, rows: { [lineId]: { qty, shift, time } } } } }
+let loDraft = null;   // the shown contractor's draft
+function loNewDraft(ev, venId) {
+  const rows = {};
+  for (const r of loRows(ev, venId)) if (!isJob(r)) rows[r.id] = { qty: Number(r.asked) > 0 ? String(r.asked) : '', shift: '', time: '' };
+  return { date: ev.date, note: '', rates: false, ingr: false, rows };
 }
-function sendLabourList(venId) {
-  const ev = D.events.find(e => e.id === curRef), ven = D.vendors.find(v => v.id === venId); if (!ev || !ven) return;
-  const phone = phoneDigits(ven.phone);
-  if (!phone) { showToast(`${ven.name} has no phone number – add it to send the list on WhatsApp.`, 'error'); return; }
-  if (openWa(phone, labourListText(ev, venId)) === 'blocked') showToast('WhatsApp did not open – try again', 'error');
+function loShow(ev, venId) {
+  loState.venId = venId;
+  loDraft = loState.drafts[venId] ||= loNewDraft(ev, venId);
+  q('lo-date').value = loDraft.date || ''; q('lo-note').value = loDraft.note; q('lo-rates').checked = loDraft.rates; q('lo-ingr').checked = loDraft.ingr;
+  clearFieldErrors(); renderLabourOrder(true);
 }
+// The typed values, checked exactly as typed (nothing rounded): a whole number of people 1–10,000, a real date,
+// a listed shift and a 24-hour time when given
+const LO_MAX = 10000;
+const loQtyOk = v => /^\d+$/.test(String(v ?? '').trim()) && Number(v) >= 1 && Number(v) <= LO_MAX;
+const loDateOk = v => /^\d{4}-\d{2}-\d{2}$/.test(v || '') && !isNaN(new Date(v + 'T00:00:00')) && new Date(v + 'T00:00:00').toLocaleDateString('en-CA') === v;
+const loTimeOk = v => !v || /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+// Added up only when each worker type is on one line; the same type on two lines may be the same people on two shifts
+const loTotal = rows => new Set(rows.map(r => r.role)).size === rows.length;
+function labourOrderText(ev, venId, d = loDraft) {
+  const rows = loRows(ev, venId), shiftRows = rows.filter(r => !isJob(r)), jobs = rows.filter(isJob);
+  const o = r => d.rows[r.id] || {}, qty = r => loQtyOk(o(r).qty) ? Number(String(o(r).qty).trim()) : 0;
+  const people = n => `${n} ${n === 1 ? 'person' : 'people'}`;
+  const lines = shiftRows.map(r => { const when = [SHIFTS[o(r).shift] ? SHIFTS[o(r).shift].split(' – ')[0] : '', o(r).time && loTimeOk(o(r).time) ? `report ${fmtTime(o(r).time)}` : ''].filter(Boolean).join(', ');
+    return `• ${labName(r)} – ${qty(r) || '?'}${when ? ` (${when})` : ''}${d.rates && r.rate > 0 ? ` @ ${fmtCurrency(r.rate)} per shift` : ''}`; });
+  const total = shiftRows.reduce((s, r) => s + qty(r), 0);
+  // A cook's team size: the number given, or left to the contractor; with rates on, the agreed charge only (never the final bill)
+  const cooks = jobs.map(r => `• ${labName(r)} – ${[heads(r) ? people(heads(r)) : 'team size: please tell us how many', jobWhat(r), jobGuests(ev, r) ? `${jobGuests(ev, r)} guests` : '',
+    d.rates && Number(r.rate) > 0 ? `agreed ${fmtCurrency(Number(r.rate))}${r.fareIn ? ' with transport' : ''}` : ''].filter(Boolean).join(' · ')}`);
+  const venue = venueNotes(ev), note = String(d.note || '').trim();
+  return `Namaste! ${shiftRows.length ? 'Labour order' : 'Cooking labour order'}:\n`
+    + `Date: ${loDateOk(d.date) ? fmtDate(d.date) : '?'}\nVenue: ${placeOf(ev, true) || '-'}\n` + (venue ? `At the venue: ${venue}\n` : '')
+    + (lines.length ? `\nLabour required:\n${lines.join('\n')}\n` + (loTotal(shiftRows) && shiftRows.length > 1 ? `Total: ${people(total)}\n` : '') : '')
+    + (cooks.length ? `\nCooking work:\n${cooks.join('\n')}\n` + (d.ingr ? 'Ingredients: provided by us\n' : '') : '')
+    + (note ? `\nInstructions: ${note}\n` : '') + `\nPlease confirm availability and numbers. Thank you!`;
+}
+function openLabourOrder(venId) {
+  const ev = D.events.find(e => e.id === curRef); if (!ev) return;
+  const vens = loVens(ev); if (!vens.length) return;
+  if (!vens.includes(venId)) venId = vens[0];
+  loState = { evId: ev.id, venId, drafts: {} };
+  q('lo-who').innerHTML = vens.map(id => `<option value="${esc(id)}"${id === venId ? ' selected' : ''}>${esc(venName(id))}</option>`).join('');
+  q('lo-who-f').hidden = vens.length < 2;
+  loShow(ev, venId);
+  openSheet('lo-modal', () => { loState = null; loDraft = null; clearFieldErrors(); loMsg(''); });   // no error state left behind
+}
+// Each wrong or missing box, by its own id, with what to fix
+function loErrors(ev) {
+  const err = {};
+  if (!loDateOk(loDraft.date)) err['lo-date'] = loDraft.date ? 'Not a real date – तारीख चुकीची' : 'Choose the date – तारीख निवडा';   // plain text: field messages are written as text
+  for (const r of loRows(ev, loState.venId).filter(r => !isJob(r))) {
+    const o = loDraft.rows[r.id] || {}, v = String(o.qty ?? '').trim();
+    if (!loQtyOk(v)) err[`lo-q-${r.id}`] = !v ? 'How many? – किती?' : `Whole number 1–${LO_MAX.toLocaleString('en-IN')} – पूर्ण संख्या`;
+    if (o.shift && !SHIFTS[o.shift]) err[`lo-s-${r.id}`] = 'Choose a shift – शिफ्ट निवडा';
+    if (!loTimeOk(o.time)) err[`lo-t-${r.id}`] = 'Not a real time – वेळ चुकीची';
+  }
+  return err;
+}
+function renderLabourOrder(rebuild) {
+  const ev = D.events.find(e => e.id === loState?.evId); if (!ev || !loDraft) return;
+  const ven = D.vendors.find(v => v.id === loState.venId), rows = loRows(ev, loState.venId), phone = phoneDigits(ven?.phone);
+  if (rebuild) {
+    q('lo-rows').innerHTML = rows.map(r => isJob(r) ? `
+      <div class="row" style="min-height:52px" data-lo-job="${esc(r.id)}"><div class="row-ic">${icon('users', 18)}</div>
+        <div class="row-body"><div class="title-sm" data-nl>${esc(labName(r))}</div>
+          <div class="meta">${stageChip(r)} ${esc([heads(r) ? `${heads(r)} ${heads(r) === 1 ? 'person' : 'people'}` : '', jobWhat(r)].filter(Boolean).join(' · '))}${heads(r) ? '' : ` <span data-lo-team>${tr('team size: contractor tells us', 'किती जण: ठेकेदार सांगेल')}</span>`}</div></div></div>` : `
+      <div class="lo-line" data-lo-line="${esc(r.id)}">
+        <div class="title-sm" data-nl>${esc(labName(r))}${Number(r.asked) > 0 ? '' : ` <span class="meta">${tr('· not asked yet on the sheet', '· यादीत मागितले नाही')}</span>`}</div>
+        <div class="lo-grid">
+          <div class="field" style="margin:0"><label for="lo-q-${esc(r.id)}">${tr('People', 'किती जण')}</label><input type="number" id="lo-q-${esc(r.id)}" data-lo-k="qty" min="1" max="${LO_MAX}" step="1" inputmode="numeric" value="${esc(loDraft.rows[r.id]?.qty || '')}"></div>
+          <div class="field" style="margin:0"><label for="lo-s-${esc(r.id)}">${tr('Shift', 'शिफ्ट')}</label><select id="lo-s-${esc(r.id)}" data-lo-k="shift"><option value="">–</option>${Object.entries(SHIFTS).map(([k, l]) => `<option value="${k}"${loDraft.rows[r.id]?.shift === k ? ' selected' : ''}>${esc(l.split(' – ')[0])}</option>`).join('')}</select></div>
+          <div class="field" style="margin:0"><label for="lo-t-${esc(r.id)}">${tr('Time', 'वेळ')}</label><input type="time" id="lo-t-${esc(r.id)}" data-lo-k="time" value="${esc(loDraft.rows[r.id]?.time || '')}"></div>
+        </div></div>`).join('');
+    const loose = (ev.labour?.rows || []).filter(r => !isExtra(r) && !r.venId).length;
+    q('lo-loose').innerHTML = loose ? tr(`${loose} worker line${loose === 1 ? ' has' : 's have'} no contractor: choose one on the labour sheet to order them.`, `${loose} ओळींना ठेकेदार नाही: मजूर यादीत निवडा.`) : '';
+    q('lo-ingr-f').hidden = !rows.some(isJob);
+    q('lo-rates-f').hidden = !rows.some(r => Number(r.rate) > 0);
+  }
+  q('lo-phone').innerHTML = phone ? `WhatsApp: ${esc(ven.phone)}`
+    : `<span class="due">${tr(`${esc(ven?.name || '')} has no phone number: add it in Vendors, or copy the order.`, `फोन नंबर नाही: Vendors मध्ये जोडा, किंवा कॉपी करा.`)}</span>`;
+  q('lo-wa').disabled = !phone;
+  q('lo-text').textContent = labourOrderText(ev, loState.venId);
+  loMsg('');
+}
+// Copy and WhatsApp go only with every box right; each wrong box says what to fix and the first one gets focus
+// The sheet's own message line: hidden whenever it has nothing to say, like every other error slot (an empty visible
+// error box counts as an error state for screen readers and the form checks)
+function loMsg(html) { const el = q('lo-err'); el.innerHTML = html; el.hidden = !html; }
+function loReady() {
+  const ev = D.events.find(e => e.id === loState?.evId); if (!ev || !loDraft) return null;
+  const err = loErrors(ev);
+  if (Object.keys(err).length) {
+    showFieldErrors(err);
+    loMsg(tr('Fix the marked boxes first', 'खूण केलेले बॉक्स दुरुस्त करा')); return null;
+  }
+  return labourOrderText(ev, loState.venId);
+}
+function sendLabourOrder() {
+  const text = loReady(); if (text == null) return;
+  const ven = D.vendors.find(v => v.id === loState.venId), phone = phoneDigits(ven?.phone);
+  if (!phone) { showToast('No phone number – copy the order instead', 'error'); return; }
+  if (openWa(phone, text) === 'blocked') { loMsg(esc('WhatsApp did not open. Try again, or copy the order. – WhatsApp उघडले नाही')); return; }
+  showToast('WhatsApp opened: press send there – WhatsApp उघडले, तिथे पाठवा');
+}
+function copyLabourOrder() { const text = loReady(); if (text != null) copyText(text); }
 /* 6.2.1 compact sheet (owner: a big event has 4-5 types of labour plus specialist cooks): the lines are grouped as
    workers by shift, cooks by order, and fare and fees. Each line is one summary row; tapping it opens its boxes, one
    line at a time. A new line opens ready to fill. Only the drawing changed: the same boxes, money and saved data. */
@@ -2171,7 +2279,7 @@ function buyMessage(ev, p, ven, group = [p]) {
   const what = group.length > 1 ? `Items:\n${group.map((x, i) => `${i + 1}. ${x.item} – ${qtyText(x)}`).join('\n')}\n` : `Item: ${p.item}\nQuantity: ${qtyText(p)}\n`;
   // One fact per line, in the order a supplier needs them; venue notes and your contact only when you have entered them
   const venue = venueNotes(ev), me = getProfile(), contact = [me.contact || me.name, me.phone].filter(Boolean).join(', ');
-  return `Namaste ${ven.name}! Purchase order:\n${what}`
+  return `Namaste! Purchase order:\n${what}`
     + `Date: ${fmtDate(p.date)}${meal ? ' (' + meal + ')' : ''}\nDeliver by: ${fmtTime(p.time) || '-'}\nVenue: ${placeOf(ev, true) || '-'}\n`
     + (venue ? `At the venue: ${venue}\n` : '') + (p.notes ? `Note: ${p.notes}\n` : '') + (contact ? `Contact: ${contact}\n` : '') + `\nPlease confirm. Thank you!`;
 }
@@ -2257,7 +2365,7 @@ async function buyAction(id) {
   if (next === 'remind') {
     const phone = phoneDigits(ven?.phone);
     if (!phone) { showToast(`${ven?.name || 'This supplier'} has no phone number – add it to send a reminder on WhatsApp.`, 'error'); return; }
-    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(`Namaste ${ven.name}! A reminder for this purchase:\nItem: ${p.item}\nQuantity: ${qtyText(p)}\nDate: ${fmtDate(p.date)}\nDeliver by: ${fmtTime(p.time) || '-'}\nVenue: ${placeOf(ev, true) || '-'}\n\nPlease confirm everything is on track. Thank you!`)}`, '_blank', 'noopener');
+    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(`Namaste! A reminder for this purchase:\nItem: ${p.item}\nQuantity: ${qtyText(p)}\nDate: ${fmtDate(p.date)}\nDeliver by: ${fmtTime(p.time) || '-'}\nVenue: ${placeOf(ev, true) || '-'}\n\nPlease confirm everything is on track. Thank you!`)}`, '_blank', 'noopener');
     await patchEvent(ev.id, { purchases: ev.purchases.map(x => x.id === id ? { ...x, reminded: [...(x.reminded || []), new Date().toISOString()].slice(-20) } : x) });
     refreshCurrent(); return;
   }
@@ -2554,7 +2662,7 @@ function orderMessage(ev, o, ven) {
   const venue = venueNotes(ev);
   // One fact per line, always in this order, never left out (owner's phone review): what, items, how many, date, ready-by time, venue.
   // Never the client's or event's name, the guest count or the client's approval (owner, 4.31.24)
-  return `Namaste ${ven.name}! New order:\n`
+  return `Namaste! New order:\n`
     + (ev.outsourced ? `Order: Full event catering\nMenu: ${items || '-'}\nQuantity: ${o.plates || '-'} guests\n`
        : o.head === OUT_HEAD ? `Order: Catering (part of the event)\nMenu: ${items || '-'}\nQuantity: ${o.plates || '-'} guests\n`
                      : `Counter: ${short(o.head)}\nItems: ${items || '-'}\nQuantity: ${o.plates || '-'} plates\n`)
@@ -2628,7 +2736,8 @@ async function sendOrder(mode = 'send') {
    (a phone blocks a window opened after an await), so a message can never go out for a record that failed to save.
    Opening WhatsApp moves 'prepared' to 'opened', never to 'sent'; a blocked window leaves it 'prepared'. */
 function openWa(phone, text) {
-  const w = window.open(`https://wa.me/${phone}?text=${encodeURIComponent(text)}`, '_blank');
+  // 6.4.0 (owner): never a saved name after Namaste. A message kept from before still has one in its history; it goes without it.
+  const w = window.open(`https://wa.me/${phone}?text=${encodeURIComponent(nameFreeGreeting(text))}`, '_blank');
   if (w) try { w.opener = null; } catch { /* another origin */ }
   return w ? 'wa' : 'blocked';
 }
@@ -2804,7 +2913,7 @@ function reminderMessage(ev, o, ven) {
   const all = eventServices(ev).services, s = o.svc ? all.find(x => x.id === o.svc) : null;
   const meal = s ? svcLabel(ev, s, all) : ev.meals?.length ? mealLabel(ev) : '', items = orderItems(ev, o).join(', ');
   // The same fixed lines as the order itself (owner's rule, 4.31.23): what, items, quantity, date, ready-by time, venue
-  return `Namaste ${ven.name}! A reminder for this order:\n`
+  return `Namaste! A reminder for this order:\n`
     + (ev.outsourced ? `Order: Full event catering\nMenu: ${items || '-'}\nQuantity: ${o.plates || '-'} guests\n`
        : o.head === OUT_HEAD ? `Order: Catering (part of the event)\nMenu: ${items || '-'}\nQuantity: ${o.plates || '-'} guests\n`
                      : `Counter: ${short(o.head)}\nItems: ${items || '-'}\nQuantity: ${o.plates || '-'} plates\n`)
@@ -7932,7 +8041,9 @@ function bindAllEvents() {
       case 'lab-edit':     openLabModal(); break;
       case 'lab-add':      openLabModal(); setTimeout(addLabWorker, 320); break;   // 6.2.1: straight to a new worker line
       case 'dish-assign':  assignDish(Number(id)); break;
-      case 'lab-send':     sendLabourList(id); break;
+      case 'lab-send':     openLabourOrder(id); break;
+      case 'lo-wa':        sendLabourOrder(); break;
+      case 'lo-copy':      copyLabourOrder(); break;
       case 'buy-new':      openBuyModal({ key: id }); break;
       case 'buy-status':   buyAction(id); break;
       case 'order-new':    openOrderModal({ head: id, svc: el.dataset.svc || '' }); break;
@@ -8052,6 +8163,13 @@ function bindAllEvents() {
   q('ven-sort').addEventListener('change', e => { F.venSort = VEN_SORTS[e.target.value] ? e.target.value : 'pay'; writePref('ffv2_ven_sort', F.venSort); venShown = VEN_STEP; rVen(); });
 
   ['fs-timings', 'fs-setup'].forEach(id => q(id).addEventListener('input', renderFunctionSheet));
+  // Labour order sheet: every box changes only this message (nothing is saved)
+  q('lo-modal').addEventListener('input', e => { if (!loDraft) return; const t = e.target, line = t.closest('[data-lo-line]');
+    if (line && t.dataset.loK) loDraft.rows[line.dataset.loLine] = { ...loDraft.rows[line.dataset.loLine], [t.dataset.loK]: t.value };
+    else if (t.id === 'lo-who') return; else if (t.id === 'lo-date') loDraft.date = t.value; else if (t.id === 'lo-note') loDraft.note = t.value;
+    else if (t.id === 'lo-rates') loDraft.rates = t.checked; else if (t.id === 'lo-ingr') loDraft.ingr = t.checked;
+    renderLabourOrder(false); });
+  q('lo-who').addEventListener('change', e => { const ev = D.events.find(x => x.id === loState?.evId); if (ev) loShow(ev, e.target.value); });
   // Photo / import inputs
   q('photo-input').addEventListener('change', function () { handlePhotoInput(this.files); });
   q('photo-cam').addEventListener('change', function () { handlePhotoInput(this.files).finally(() => { this.value = ''; }); });

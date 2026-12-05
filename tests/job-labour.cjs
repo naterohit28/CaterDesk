@@ -65,8 +65,9 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
   });
 
   await test('the WhatsApp list to the contractor asks for people, not shifts', async () => {
-    const msg = await p.evaluate(() => new Promise(res => { setTimeout(() => res('no WhatsApp opened'), 3000); window.open = u => { res(decodeURIComponent(u)); return {}; }; document.querySelector('[data-action="lab-send"][data-id="cc"]').click(); }));
-    assert.match(msg, /Chinese Cook: Dinner · Hakka Noodles, Manchurian · .* · 2 people/);
+    const msg = await p.evaluate(() => new Promise(res => { setTimeout(() => res('no WhatsApp opened'), 3000); window.open = u => { res(decodeURIComponent(u)); return {}; }; document.querySelector('[data-action="lab-send"][data-id="cc"]').click(); setTimeout(() => document.getElementById('lo-wa').click(), 400); }));
+    assert.match(msg, /• Chinese Cook – 2 people · Dinner · Hakka Noodles, Manchurian/);
+    await p.locator('#lo-modal [data-action="close-modal"]').click(); await p.waitForTimeout(400);
   });
 
   await test('reopening keeps it by order; switching to By shift and back works', async () => {

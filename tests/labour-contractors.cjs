@@ -84,11 +84,13 @@ DATA.photos = [{ id: 'ph1', evId: 'E0', expId: 'old1', mime: 'image/png', data: 
   await test('each contractor gets their own list on WhatsApp: their lines, date and venue; no client or event name', async () => {
     await openEvent('E1');
     assert.equal(await p.locator('#lab-send [data-action="lab-send"]').count(), 5);
-    await p.locator('#lab-send [data-action="lab-send"][data-id="ga"]').click(); await p.waitForTimeout(300);
+    await p.locator('#lab-send [data-action="lab-send"][data-id="ga"]').click(); await p.waitForSelector('#lo-modal.active');
+    await p.fill('#lo-q-' + await p.locator('#lo-rows [data-lo-line]').first().getAttribute('data-lo-line'), '3'); await p.locator('#lo-rates').check();
+    await p.locator('#lo-wa').click(); await p.waitForTimeout(300);
     const url = await p.evaluate(() => window.__opened.at(-1)), msg = decodeURIComponent(url.split('text=')[1]);
     assert.match(url, /^https:\/\/wa\.me\/(91)?9000000101\?text=/);
-    assert.match(msg, /^Namaste Sample Ghati Contractor! Labour needed:\nDate: .*\nGhati: Evening 3 @ ₹700\nVenue: Sample Hall, Sample Area\n\nPlease confirm\. Thank you!$/);
-    assert.doesNotMatch(msg, /Sample Gala Event|Extra Ghati|Boys|Rojiya/, 'only their own lines, no event name');
+    assert.match(msg, /^Namaste! Labour order:\nDate: .*\nVenue: Sample Hall, Sample Area\n\nLabour required:\n• Ghati – 3 @ ₹700 per shift\n\nPlease confirm availability and numbers\. Thank you!$/);
+    assert.doesNotMatch(msg, /Sample Gala Event|Sample Ghati Contractor|Extra Ghati|Boys|Rojiya/, 'only their own lines, no event or contractor name');
   });
 
   await test('a line without a contractor asks how it was paid directly; one bill total for several contractors is refused', async () => {

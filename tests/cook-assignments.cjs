@@ -55,8 +55,9 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
   });
 
   await test('the WhatsApp list names the dishes and the dinner\'s guests; WhatsApp only opens', async () => {
-    const msg = await p.evaluate(() => new Promise(res => { setTimeout(() => res('no WhatsApp opened'), 3000); window.open = u => { res(decodeURIComponent(u)); return {}; }; document.querySelector('[data-action="lab-send"][data-id="cc"]').click(); }));
-    assert.match(msg, /Chinese Cook: Dinner · Hakka Noodles, Manchurian · 150 guests · 2 people/);
+    const msg = await p.evaluate(() => new Promise(res => { setTimeout(() => res('no WhatsApp opened'), 3000); window.open = u => { res(decodeURIComponent(u)); return {}; }; document.querySelector('[data-action="lab-send"][data-id="cc"]').click(); setTimeout(() => document.getElementById('lo-wa').click(), 400); }));
+    assert.match(msg, /• Chinese Cook – 2 people · Dinner · Hakka Noodles, Manchurian · 150 guests/); assert.match(msg, /^https:\/\/wa\.me\/\d+\?text=Namaste! Cooking labour order:/);
+    await p.locator('#lo-modal [data-action="close-modal"]').click(); await p.waitForTimeout(400);
     assert.equal((await dump()).expenses.length, 0);
   });
 

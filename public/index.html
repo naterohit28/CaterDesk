@@ -938,6 +938,29 @@
   </div>
 </div>
 
+<!-- LABOUR ORDER (6.4.0): one contractor's order, previewed before WhatsApp; nothing here is saved -->
+<div class="modal-ov" id="lo-modal">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="lo-mtitle">
+    <div class="s-handle"></div>
+    <div class="s-head"><div class="s-title" id="lo-mtitle">Labour order – मजूर ऑर्डर</div><button type="button" class="icon-btn" data-action="close-modal" aria-label="Close"><i data-ic="x"></i></button></div>
+    <div class="field" id="lo-who-f"><label for="lo-who">Contractor – ठेकेदार</label><select id="lo-who"></select></div>
+    <div class="meta" id="lo-phone" style="margin-bottom:var(--s3)"></div>
+    <div class="card list" id="lo-rows" style="margin-bottom:var(--s2)"></div>
+    <div class="meta" id="lo-loose" style="margin-bottom:var(--s2)"></div>
+    <div class="field"><label for="lo-date">Date – दिनांक</label><input type="date" id="lo-date"></div>
+    <div class="field"><label for="lo-note">Instructions – सूचना</label><textarea id="lo-note" rows="2" maxlength="500" placeholder="optional, e.g. uniform, report at the back gate"></textarea></div>
+    <label class="check-row" id="lo-ingr-f"><input type="checkbox" id="lo-ingr"><span>Ingredients provided by us – सामान आमचे</span></label>
+    <label class="check-row" id="lo-rates-f"><input type="checkbox" id="lo-rates"><span>Show agreed rates – दर दाखवा</span></label>
+    <pre class="notes-text" id="lo-text" data-nl style="white-space:pre-wrap;font:inherit;margin:var(--s2) 0 var(--s2);padding:var(--s3);border:1px solid var(--line);border-radius:12px"></pre>
+    <div class="field-error" id="lo-err" role="alert" hidden></div>
+    <div class="btn-row">
+      <button type="button" class="btn btn-secondary" data-action="lo-copy">Copy – कॉपी</button>
+      <button type="button" class="btn btn-wa" id="lo-wa" data-action="lo-wa">WhatsApp – पाठवा</button>
+    </div>
+    <div class="meta" style="margin-top:var(--s2)">WhatsApp opens with the order filled in; it is sent only when you press send there. – तिथे पाठवा दाबल्यावरच जाते.</div>
+  </div>
+</div>
+
 <!-- SHARED BILL: one bill split across events, counted once (G-13) -->
 <div class="modal-ov" id="split-modal">
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="split-mtitle">
