@@ -10,6 +10,15 @@ const fs = require('node:fs'), path = require('node:path');
 const DATA = { version: 'ffv2', cPays: [{ id: 'p1', evId: 'e1', amt: 25000, date: '2026-11-01', mode: 'UPI' }], vPays: [], expenses: [{ id: 'x1', evId: 'e1', cat: 'Raw Material', head: 'Vegetables – भाजी', amt: 4200, date: '2026-11-02', pay: 'paid', mode: 'UPI', billIds: [] }],
   vendors: [{ id: 'v1', name: 'Sample Secret Vendor', cat: 'Live Counter', phone: '9000000001' }],
   events: [{ id: 'e1', name: 'Sample Confidential Wedding', date: '2026-12-10', venue: 'Sample Hall', type: 'Wedding – लग्न', billing: 300000, guests: 300, photoIds: [], meals: ['dinner'],
+    // v6.5.0: the labour plan (dated attendance, a cost decision) and a Marathi labour order must come back exactly
+    labourPlan: { needs: [{ id: 'LN1', role: 'Boys – बॉईज', date: '2026-12-09', shift: 'e', time: '15:00', ends: 'same', req: 20, at: '2026-11-03T10:00:00.000Z' }],
+      att: [{ id: 'LA1', need: 'LN1', row: 'lb1', n: 18 }], dated: { lb1: { counts: { e: 18 }, venId: 'v1', role: 'Boys – बॉईज', rate: 600, job: false } }, pkgs: [],
+      review: [{ key: 'meals', d: 'na', reason: 'Food from our kitchen', fp: 'x', at: '2026-11-03T10:00:00.000Z' }] },
+    labourOrders: [{ id: 'LO1', venId: 'v1', lang: 'mr', draft: { note: 'मागील गेटने या', rates: false, ingr: false, lines: [{ id: 'L1', kind: 'shift', need: 'LN1', qty: 20 }] },
+      messages: [{ v: 1, kind: 'order', lang: 'mr', text: 'नमस्कार! कामगार ऑर्डर: बॉईज 20', status: 'sent', at: '2026-11-03T10:00:00.000Z',
+        terms: { venue: 'Sample Hall', note: 'मागील गेटने या', ingr: false, rates: false, lines: [{ id: 'L1', kind: 'shift', need: 'LN1', qty: 20 }] } }],
+      log: [{ n: 1, at: '2026-11-03T10:00:00.000Z', k: 'created' }, { n: 2, at: '2026-11-03T10:00:00.000Z', k: 'exposed', v: 1 }, { n: 3, at: '2026-11-03T10:00:00.000Z', k: 'sent', v: 1 },
+        { n: 4, at: '2026-11-03T11:00:00.000Z', k: 'confirmed', line: 'L1', v: 1, to: 18 }], cancel: null, seq: 4, at: '2026-11-03T10:00:00.000Z' }],
     mealPlan: { dinner: { guests: 300, rate: 650 } }, dishes: [{ name: 'Sample Paneer Tikka', head: '', meal: 'dinner' }],
     quotes: [{ v: 1, status: 'draft', lines: [{ kind: 'meal', meal: 'dinner', guests: 300, rate: 650 }], showRates: true, terms: '' }],
     // Documents and orders the owner needs back on a new phone: approved menu, menu sent to the client, a vendor counter order, a purchase order

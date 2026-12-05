@@ -1,0 +1,557 @@
+/* labour-orders.js — v6.5.0 labour deployment: plan, order, attend, cost (design: docs/LABOUR_ORDERS_DESIGN.md, rev 5).
+   Pure functions only: no screen code, no storage, no clock of its own (every time-dependent function takes `now`).
+   Stored data lives on the event, as two fields every 6.4.0 save keeps:
+     ev.labourPlan   = { needs, att, dated, pkgs, review }
+     ev.labourOrders = [ LabourOrder ]
+   Money is never calculated here. Expenses are still made only by the labour sheet's existing save (saveLabour); this
+   module only works out the totals that save is given, and what is still unresolved. */
+import { eventServices, toPaise } from './utils.js';
+
+export const SHIFT_KEYS = ['m', 'e', 'n', 'f', 'l', 't'];
+export const EXTRA_KINDS = ['travel', 'fee', 'other'];
+export const REVIEW_D = ['final', 'na', 'nocharge', 'included', 'expected', 'paiddirect', 'extra'];
+const REASON_NEEDED = ['na', 'nocharge', 'expected', 'paiddirect'];
+export const LOG_KINDS = ['created', 'qty', 'time', 'added', 'gone', 'exposed', 'sent', 'confirmed', 'declined',
+  'transfer-out', 'transfer-in', 'cancel-prepared', 'cancel-sent', 'cancel-ack', 'reopened'];
+export const MSG_KINDS = ['order', 'revision', 'reduction', 'cancel'];
+export const MSG_STATUS = ['prepared', 'opened', 'copied', 'sent'];
+const EXPOSED = new Set(['opened', 'copied', 'sent']);
+const STATUS_RANK = { prepared: 0, opened: 1, copied: 1, sent: 2 };
+const COMM_RANK = { none: 0, prepared: 1, sent: 2 };
+export const LIMITS = { needs: 500, att: 5000, pkgs: 100, review: 5000, orders: 100, lines: 60, messages: 200, log: 2000, people: 10000 };
+
+/* ───────────── small helpers ───────────── */
+const isStr = (v, max, min = 0) => typeof v === 'string' && v.length >= min && v.length <= max;
+const optStr = (v, max) => v === undefined || isStr(v, max);
+const isIso = v => isStr(v, 40, 1) && !Number.isNaN(Date.parse(v));
+const optIso = v => v === undefined || v === null || isIso(v);
+const isDate = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v;
+const isTime = v => v === '' || (typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v));
+const isWhole = (v, lo, hi) => Number.isSafeInteger(v) && v >= lo && v <= hi;
+const isHalf = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi && Number.isInteger(v * 2);
+const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+const plain = v => isObj(v) ? Object.fromEntries(Object.keys(v).sort().map(k => [k, plain(v[k])])) : Array.isArray(v) ? v.map(plain) : v;
+export const stable = v => JSON.stringify(plain(v) ?? null);
+// A short, deterministic fingerprint (two FNV-1a 32-bit passes): records exactly what a decision was made on (S-F)
+export function fingerprint(v) {
+  const s = stable(v);
+  let a = 0x811c9dc5, b = 0x01000193 ^ s.length;
+  for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193) >>> 0; b = Math.imul(b ^ c ^ (i & 255), 0x5bd1e995) >>> 0; }
+  return a.toString(16).padStart(8, '0') + b.toString(16).padStart(8, '0');
+}
+const fail = msg => { throw new Error(msg + '. Nothing was saved.'); };
+
+/* ───────────── labour sheet lines (6.4.0 shapes, read only) ───────────── */
+export const isExtraRow = r => r?.kind === 'x';
+export const isJobRow = r => !isExtraRow(r) && r?.job === true;
+export const rowHeads = r => isJobRow(r) ? Number(r.people) || 0 : Object.values(r?.counts || {}).reduce((s, n) => s + (Number(n) || 0), 0);
+export const sheetRows = ev => Array.isArray(ev?.labour?.rows) ? ev.labour.rows : [];
+const rowById = (ev, id) => sheetRows(ev).find(r => r.id === id) || null;
+const money = n => Math.round(n * 100) / 100;
+/* The expense key 6.4.0's sheet save uses for a line (app.js labExpKey): worker type + contractor (+ the line itself for a
+   by-order cook). Extras are keyed by their own category; only the two shapes used here are needed. */
+const EXTRA_KEYS = { travel: 'Operations|Transport – वाहतूक', fee: 'Labour|Contractor Fee – मुकादमगिरी', other: 'Labour|Other Labour Work – इतर काम' };
+export const labBaseKey = r => isExtraRow(r) ? EXTRA_KEYS[r.extra] || '' : `Labour|${r.role}`;
+export const labExpKey = r => labBaseKey(r) + (r.venId ? '|' + r.venId : '') + (isJobRow(r) ? '|' + r.id : '');
+/* The expense keys a line feeds: a by-order cook line feeds its own labour expense and the contractor's transport */
+const rowExpKeys = r => isJobRow(r) ? [labExpKey(r), ...(!r.fareIn && Number(r.fare) > 0 ? [labExpKey({ kind: 'x', extra: 'travel', venId: r.venId })] : [])] : [labExpKey(r)];
+const expIdOf = (ev, key, r) => ev?.labour?.expIds?.[key] || (r?.venId && !isJobRow(r) ? ev?.labour?.expIds?.[labBaseKey(r)] : '') || '';
+
+/* ───────────── plan accessors ───────────── */
+export const planOf = ev => isObj(ev?.labourPlan) ? ev.labourPlan : null;
+export const hasPlan = ev => !!planOf(ev) && ((planOf(ev).needs || []).length > 0 || (planOf(ev).att || []).length > 0);
+const needsOf = ev => planOf(ev)?.needs || [];
+const attOf = ev => planOf(ev)?.att || [];
+const pkgsOf = ev => planOf(ev)?.pkgs || [];
+const reviewOf = ev => planOf(ev)?.review || [];
+export const ordersOf = ev => Array.isArray(ev?.labourOrders) ? ev.labourOrders : [];
+const needById = (ev, id) => needsOf(ev).find(n => n.id === id) || null;
+
+/* ═════════════ 1. Validation (db.js calls these on every event save and on backup imports) ═════════════
+   Shapes only. Whether a referenced line, need or contractor still exists is shown in the app, never refused here:
+   a rolled-back 6.4.0 may have removed them and the data must still load (design §4). */
+export function checkLabourPlan(p) {
+  if (p === undefined || p === null) return;
+  if (!isObj(p)) fail('Invalid labour plan');
+  for (const k of ['needs', 'att', 'pkgs', 'review']) if (p[k] !== undefined && !Array.isArray(p[k])) fail('Invalid labour plan');
+  const needs = p.needs || [], att = p.att || [], pkgs = p.pkgs || [], review = p.review || [];
+  if (needs.length > LIMITS.needs || att.length > LIMITS.att || pkgs.length > LIMITS.pkgs || review.length > LIMITS.review) fail('The labour plan is too large');
+  const ids = new Set(), slots = new Set();
+  for (const n of needs) {
+    if (!isObj(n) || !isStr(n.id, 40, 1) || ids.has(n.id)) fail('Invalid labour need: missing or repeated id');
+    ids.add(n.id);
+    if (!isStr(n.role, 80, 1) || !isDate(n.date) || !SHIFT_KEYS.includes(n.shift) || !(n.time === undefined || isTime(n.time))
+      || !(n.ends === undefined || ['same', 'next'].includes(n.ends)) || !optStr(n.purpose, 80) || !optStr(n.svc, 40)
+      || !(n.req === null || n.req === undefined || isWhole(n.req, 1, LIMITS.people))
+      || !(n.cancel === undefined || n.cancel === null || (isObj(n.cancel) && isIso(n.cancel.at) && optStr(n.cancel.reason, 200)))
+      || !(n.extra === undefined || typeof n.extra === 'boolean') || !optIso(n.at) || !optIso(n.upd)) fail('Invalid labour need');
+    if (!n.cancel) { const slot = `${n.role}|${n.date}|${n.shift}`; if (slots.has(slot)) fail('The same worker type, day and shift is planned twice'); slots.add(slot); }
+  }
+  const aIds = new Set(), pairs = new Set();
+  for (const a of att) {
+    if (!isObj(a) || !isStr(a.id, 40, 1) || aIds.has(a.id)) fail('Invalid attendance entry: missing or repeated id');
+    aIds.add(a.id);
+    if (!isStr(a.need, 40, 1) || !isStr(a.row, 40, 1) || !isHalf(a.n, 0, LIMITS.people) || !optStr(a.note, 120) || !optIso(a.at) || !optIso(a.upd)) fail('Invalid attendance entry');
+    const pair = a.need + '|' + a.row; if (pairs.has(pair)) fail('Attendance is entered twice for the same line and shift'); pairs.add(pair);
+  }
+  if (p.dated !== undefined) {
+    if (!isObj(p.dated)) fail('Invalid dated attendance');
+    for (const [k, d] of Object.entries(p.dated)) {
+      if (!isStr(k, 40, 1) || !isObj(d) || !isObj(d.counts) || Object.entries(d.counts).some(([s, v]) => !SHIFT_KEYS.includes(s) || !(typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100000))
+        || !optStr(d.venId, 40) || !optStr(d.role, 80) || !(d.rate === undefined || (typeof d.rate === 'number' && Number.isFinite(d.rate) && d.rate >= 0))
+        || !(d.job === undefined || typeof d.job === 'boolean')) fail('Invalid dated attendance');
+    }
+  }
+  const pIds = new Set();
+  for (const k of pkgs) {
+    if (!isObj(k) || !isStr(k.id, 40, 1) || pIds.has(k.id)) fail('Invalid package: missing or repeated id');
+    pIds.add(k.id);
+    if (!isStr(k.row, 40, 1) || !isStr(k.venId, 40) || !Array.isArray(k.covers) || k.covers.length > 500
+      || k.covers.some(c => !isObj(c) || !isStr(c.need, 40, 1) || !isStr(c.row, 40, 1))
+      || new Set(k.covers.map(c => c.need + '|' + c.row)).size !== k.covers.length
+      || !(k.incl === undefined || (Array.isArray(k.incl) && k.incl.every(x => EXTRA_KINDS.includes(x)) && new Set(k.incl).size === k.incl.length))
+      || !optStr(k.note, 200) || !optIso(k.at) || !optIso(k.upd)) fail('Invalid package');
+  }
+  for (const r of review) {
+    if (!isObj(r) || !isStr(r.key, 120, 1) || !REVIEW_D.includes(r.d) || !optStr(r.reason, 200) || !isStr(r.fp, 64) || !isIso(r.at)
+      || (REASON_NEEDED.includes(r.d) && !String(r.reason || '').trim())) fail('Invalid labour cost decision');
+  }
+}
+
+export function checkLabourOrders(list) {
+  if (list === undefined || list === null) return;
+  if (!Array.isArray(list) || list.length > LIMITS.orders) fail('Invalid labour orders');
+  const ids = new Set();
+  for (const o of list) {
+    if (!isObj(o) || !isStr(o.id, 40, 1) || ids.has(o.id)) fail('Invalid labour order: missing or repeated id');
+    ids.add(o.id);
+    if (!isStr(o.venId, 40, 1) || !['en', 'mr'].includes(o.lang) || !(o.forDate === undefined || isDate(o.forDate)) || !optIso(o.at) || !optIso(o.upd)) fail('Invalid labour order');
+    const dr = o.draft;
+    if (!isObj(dr) || !optStr(dr.note, 500) || !(dr.rates === undefined || typeof dr.rates === 'boolean') || !(dr.ingr === undefined || typeof dr.ingr === 'boolean')
+      || !Array.isArray(dr.lines) || dr.lines.length < 1 || dr.lines.length > LIMITS.lines) fail('Invalid labour order lines');
+    const lineIds = new Set();
+    for (const l of dr.lines) {
+      if (!isObj(l) || !isStr(l.id, 40, 1) || lineIds.has(l.id)) fail('Invalid labour order line: missing or repeated id');
+      lineIds.add(l.id);
+      const shapeOk = l.kind === 'shift' ? isStr(l.need, 40, 1) && isWhole(l.qty, 1, LIMITS.people)
+        : l.kind === 'cook' ? isStr(l.row, 40, 1) && (l.qty === null || l.qty === undefined || isWhole(l.qty, 1, LIMITS.people)) : false;
+      if (!shapeOk || !(l.time === undefined || isTime(l.time)) || !optIso(l.gone)) fail('Invalid labour order line');
+    }
+    const msgs = o.messages || [], log = o.log || [];
+    if (!Array.isArray(msgs) || !Array.isArray(log)) fail('Invalid labour order history');
+    if (msgs.length > LIMITS.messages || log.length > LIMITS.log) fail('This labour order has a very long history: cancel it and make a new order');
+    let lastV = 0;
+    for (const m of msgs) {
+      if (!isObj(m) || !Number.isSafeInteger(m.v) || m.v <= lastV || !MSG_KINDS.includes(m.kind) || !['en', 'mr'].includes(m.lang)
+        || !isStr(m.text, 4000, 1) || !MSG_STATUS.includes(m.status) || !isObj(m.terms) || !Array.isArray(m.terms.lines)
+        || m.terms.lines.some(t => !isObj(t) || !lineIds.has(t.id)) || !optIso(m.at)) fail('Invalid labour order message');
+      lastV = m.v;
+    }
+    const exposedV = new Set(msgs.filter(m => EXPOSED.has(m.status)).map(m => m.v));
+    let lastN = 0;
+    for (const e of log) {
+      if (!isObj(e) || !Number.isSafeInteger(e.n) || e.n <= lastN || !LOG_KINDS.includes(e.k) || !isIso(e.at)
+        || !(e.line === undefined || lineIds.has(e.line)) || !optStr(e.note, 200)) fail('Invalid labour order log');
+      if (['confirmed', 'declined'].includes(e.k)) {
+        // You cannot confirm what was never shown to the contractor
+        if (!exposedV.has(e.v) || !e.line) fail('A confirmation must answer a message the contractor was shown');
+        const line = dr.lines.find(l => l.id === e.line);
+        if (e.k === 'confirmed' && !(line.kind === 'cook' ? e.to === null || e.to === undefined || isWhole(e.to, 1, LIMITS.people) : isWhole(e.to, 0, LIMITS.people))) fail('Invalid confirmed number');
+      }
+      lastN = e.n;
+    }
+    if (!Number.isSafeInteger(o.seq) || o.seq !== lastN) fail('Invalid labour order log');
+    const c = o.cancel;
+    if (!(c === undefined || c === null || (isObj(c) && isIso(c.at) && optStr(c.reason, 200) && c.comm in COMM_RANK
+      && (c.ack === undefined || c.ack === null || (isIso(c.ack) && c.comm === 'sent'))))) fail('Invalid labour order cancellation');
+  }
+}
+
+/* What a save may not change in what was already stored (checked inside the save's own transaction, against the record
+   as it is on the device): exposed messages are frozen, history is append-only, cancellation moves forward only. */
+export function labourHistoryProblem(before, after) {
+  const prev = ordersOf(before), next = new Map(ordersOf(after).map(o => [o.id, o]));
+  for (const o of prev) {
+    const n = next.get(o.id), wasExposed = (o.messages || []).some(m => EXPOSED.has(m.status));
+    if (!n) { if (wasExposed) return 'A labour order the contractor was told about cannot be removed: cancel it instead'; continue; }
+    if (n.venId !== o.venId) return 'The contractor of a labour order cannot be changed: cancel it and make a new order';
+    const nm = n.messages || [];
+    for (const m of o.messages || []) {
+      const m2 = nm.find(x => x.v === m.v);
+      if (EXPOSED.has(m.status)) {
+        if (!m2 || m2.text !== m.text || m2.kind !== m.kind || m2.lang !== m.lang || stable(m2.terms) !== stable(m.terms)) return 'A message already shown to the contractor cannot be changed';
+        if (STATUS_RANK[m2.status] < STATUS_RANK[m.status]) return 'A message cannot go back to an earlier status';
+      } else if (m2 && STATUS_RANK[m2.status] < STATUS_RANK[m.status]) return 'A message cannot go back to an earlier status';
+    }
+    const ol = o.log || [], nl = n.log || [];
+    if (nl.length < ol.length || ol.some((e, i) => stable(e) !== stable(nl[i]))) return 'The labour order history can only be added to';
+    if (o.cancel && n.cancel && COMM_RANK[n.cancel.comm] < COMM_RANK[o.cancel.comm]) return 'A cancellation cannot go back a step';
+    if (o.cancel?.comm === 'sent' && !n.cancel) return 'A cancellation already sent cannot be withdrawn';
+    if (o.cancel?.ack && !n.cancel?.ack) return 'An acknowledged cancellation cannot be undone';
+  }
+  const rb = reviewOf(before), ra = planOf(after)?.review || [];
+  if (ra.length < rb.length || rb.some((r, i) => stable(r) !== stable(ra[i]))) return 'Labour cost decisions can only be added to';
+  return '';
+}
+
+/* ═════════════ 2. Dated attendance (design §3.3, S-A, S-B) ═════════════ */
+const attOfRow = (ev, rowId) => attOf(ev).filter(a => a.row === rowId);
+/* A dated line's shift totals: Σ n of ALL its entries per shift, cancelled needs included (S-A: a cancellation stops
+   future readiness, never actual cost). An entry whose need is gone cannot be placed on a shift and is listed apart. */
+export function datedTotals(ev, rowId) {
+  const counts = {}, unplaced = [];
+  for (const a of attOfRow(ev, rowId)) {
+    const need = needById(ev, a.need);
+    if (!need) { unplaced.push(a.id); continue; }
+    counts[need.shift] = money((counts[need.shift] || 0) + a.n);
+  }
+  return { counts: Object.fromEntries(Object.entries(counts).filter(([, v]) => v > 0)), unplaced };
+}
+const rowFp = r => ({ counts: Object.fromEntries(Object.entries(r.counts || {}).filter(([, v]) => Number(v) > 0).map(([k, v]) => [k, money(Number(v))])),
+  venId: r.venId || '', role: r.role || '', rate: Number(r.rate) || 0, job: r.job === true });
+/* Lines that 6.4.0 changed after 6.5.0 last wrote them (counts, contractor, worker type, rate or by-order setting), and
+   dated lines it deleted. Such a line is treated as undated until the owner reviews it: its current counts and expense
+   stay the truth, and nothing is overwritten (design §3.3). */
+export function datedDrift(ev) {
+  const out = [], dated = planOf(ev)?.dated || {};
+  for (const [rowId, was] of Object.entries(dated)) {
+    const r = rowById(ev, rowId);
+    if (!r) { out.push({ row: rowId, gone: true, fields: [] }); continue; }
+    const now = rowFp(r), fields = ['counts', 'venId', 'role', 'rate', 'job'].filter(k => stable(now[k]) !== stable(k === 'counts' ? was.counts : k === 'rate' ? Number(was.rate) || 0 : k === 'job' ? was.job === true : was[k] || ''));
+    if (fields.length) out.push({ row: rowId, gone: false, fields, from: { ...was }, to: now });
+  }
+  return out;
+}
+export const isDated = (ev, rowId) => !!planOf(ev)?.dated?.[rowId] && !datedDrift(ev).some(d => d.row === rowId);
+
+/* The sheet lines and plan to save, with every dated line's counts written from its entries (design §8). The caller
+   puts both into the SAME checked save as the expense changes from the existing sheet save (atomicity, §17).
+   `rowIds`: lines to date now (Split by day, or a first entry); lines already dated stay dated unless they drifted. */
+export function applyDatedAttendance(ev, rowIds = []) {
+  const plan = planOf(ev) || {}, dated = { ...(plan.dated || {}) }, drift = new Set(datedDrift(ev).map(d => d.row));
+  const want = new Set([...Object.keys(dated).filter(id => !drift.has(id)), ...rowIds]);
+  const rows = sheetRows(ev).map(r => {
+    if (!want.has(r.id) || isExtraRow(r) || isJobRow(r)) return r;
+    const { counts, unplaced } = datedTotals(ev, r.id);
+    if (unplaced.length) throw new Error('Some attendance for ' + (r.role || 'a line') + ' is on a day that no longer exists. Nothing was saved.');
+    const next = { ...r, counts };
+    dated[r.id] = rowFp(next);
+    return next;
+  });
+  for (const id of Object.keys(dated)) if (!rows.some(r => r.id === id) && !drift.has(id)) delete dated[id];
+  return { rows, labourPlan: { ...plan, dated } };
+}
+/* Split by day: dated entries for an undated line must add up exactly to its existing counts per shift. */
+export function splitAddsUp(ev, rowId) {
+  const r = rowById(ev, rowId);
+  if (!r) return false;
+  return stable(rowFp(r).counts) === stable(datedTotals(ev, rowId).counts);
+}
+
+/* ═════════════ 3. Order terms, the change matrix and confirmations (design §5, §7.1) ═════════════ */
+const svcGuests = (ev, svcId) => { if (!svcId) return Number(ev?.guests) || 0; const s = eventServices(ev).services.find(x => x.id === svcId); return s ? Number(s.guests) || 0 : Number(ev?.guests) || 0; };
+/* What a line promises right now, from the draft and the live sheet and event (so a change made on 6.4.0 is caught too) */
+export function lineTerms(ev, order, line) {
+  if (line.kind === 'shift') {
+    const n = needById(ev, line.need);
+    return { id: line.id, kind: 'shift', need: line.need, role: n?.role || '', date: n?.date || '', shift: n?.shift || '', time: line.time || n?.time || '', ends: n?.ends || 'same', qty: line.qty };
+  }
+  const r = rowById(ev, line.row);
+  return { id: line.id, kind: 'cook', row: line.row, role: r?.role || '', date: r?.date || '', time: line.time || r?.time || '', meal: r?.meal || '', svc: r?.svc || '',
+    guests: svcGuests(ev, r?.svc), dishes: [...(r?.dishes || [])].sort(), items: r?.items || '', qty: line.qty ?? null };
+}
+export function currentTerms(ev, order) {
+  return { venue: ev?.venue || '', note: order.draft?.note || '', ingr: !!order.draft?.ingr, rates: !!order.draft?.rates,
+    lines: (order.draft?.lines || []).filter(l => lineActive(ev, order, l, true)).map(l => lineTerms(ev, order, l)) };
+}
+const SHIFT_INVALID = ['need', 'role', 'date', 'shift', 'time', 'ends'];
+const COOK_INVALID = ['row', 'role', 'date', 'time', 'meal', 'svc', 'guests', 'dishes', 'items', 'qty'];
+/* One line, then vs now: does a confirmation stay valid, and must the contractor be told? (§7.1) */
+export function compareLine(was, now, wasOrder = {}, nowOrder = {}) {
+  if (!was) return { invalid: true, tell: true, changes: ['added'] };
+  if (!now) return { invalid: true, tell: true, changes: ['gone'] };
+  const fields = now.kind === 'cook' ? COOK_INVALID : SHIFT_INVALID;
+  const changes = fields.filter(k => stable(was[k] ?? '') !== stable(now[k] ?? ''));
+  let invalid = changes.length > 0;
+  if (now.kind === 'shift' && was.qty !== now.qty) changes.push(now.qty > was.qty ? 'more' : 'fewer');   // never invalidates: counted up to qty
+  if ((wasOrder.venue ?? '') !== (nowOrder.venue ?? '')) { changes.push('venue'); invalid = true; }
+  if (now.kind === 'cook' && !!wasOrder.ingr !== !!nowOrder.ingr) { changes.push('ingr'); invalid = true; }
+  return { invalid, tell: changes.length > 0, changes };
+}
+const exposedMsgs = order => (order.messages || []).filter(m => EXPOSED.has(m.status));
+const newestExposed = order => exposedMsgs(order).filter(m => m.kind !== 'cancel').slice(-1)[0] || null;
+/* A line counts while its order is not cancelled, the line is not gone and (shift lines) its need is not cancelled */
+export function lineActive(ev, order, line, ignoreOrderCancel = false) {
+  if (line.gone || (!ignoreOrderCancel && order.cancel)) return false;
+  if (line.kind === 'shift') { const n = needById(ev, line.need); return !n || !n.cancel; }
+  return true;
+}
+/* A line's current confirmation, from the log (latest confirmed / declined entry). It is valid only while every
+   confirmation-relevant term is unchanged since the message it answered. */
+export function lineConfirmation(ev, order, line) {
+  const last = (order.log || []).filter(e => e.line === line.id && (e.k === 'confirmed' || e.k === 'declined')).slice(-1)[0];
+  if (!last) return { state: 'none' };
+  if (last.k === 'declined') return { state: 'declined', v: last.v };
+  const msg = (order.messages || []).find(m => m.v === last.v && EXPOSED.has(m.status));
+  const was = msg?.terms?.lines?.find(t => t.id === line.id);
+  const cmp = compareLine(was, lineTerms(ev, order, line), msg?.terms || {}, currentTerms(ev, order));
+  return { state: cmp.invalid ? 'changed' : 'valid', v: last.v, to: last.to ?? null, changes: cmp.changes };
+}
+/* What has changed since the contractor was last told (any line, the instructions, lines added or removed) */
+export function untoldChanges(ev, order) {
+  const msg = newestExposed(order);
+  if (!msg) return [];
+  const now = currentTerms(ev, order), out = [];
+  if (now.note !== (msg.terms.note || '')) out.push({ line: null, changes: ['note'] });
+  if (now.venue !== (msg.terms.venue || '')) out.push({ line: null, changes: ['venue'] });
+  if (now.ingr !== !!msg.terms.ingr && now.lines.some(l => l.kind === 'cook')) out.push({ line: null, changes: ['ingr'] });
+  const ids = new Set([...msg.terms.lines.map(t => t.id), ...now.lines.map(t => t.id)]);
+  for (const id of ids) {
+    const was = msg.terms.lines.find(t => t.id === id), cur = now.lines.find(t => t.id === id);
+    const cmp = compareLine(was, cur, {}, {});
+    if (cmp.tell) out.push({ line: id, changes: cmp.changes });
+  }
+  return out;
+}
+/* Order state (§5), in priority order */
+export function orderState(ev, order) {
+  if (order.cancel) return { state: 'cancelled', comm: order.cancel.comm, ack: !!order.cancel.ack };
+  const msg = newestExposed(order);
+  if (!msg) return { state: 'draft' };
+  const untold = untoldChanges(ev, order);
+  if (untold.length) return { state: 'untold', untold };
+  if (msg.status !== 'sent') return { state: msg.status };   // opened / copied: press send there
+  const active = (order.draft.lines || []).filter(l => lineActive(ev, order, l));
+  const conf = active.map(l => ({ l, c: lineConfirmation(ev, order, l) }));
+  const ok = ({ l, c }) => c.state === 'valid' && (l.kind === 'cook' || (c.to ?? 0) >= l.qty);
+  if (!conf.some(({ c }) => c.state === 'valid')) return { state: 'sent' };
+  return conf.every(ok) ? { state: 'confirmed' } : { state: 'partly' };
+}
+
+/* ═════════════ 4. Readiness per need (§6.1) and cook jobs (§6.3) ═════════════ */
+export function needReadiness(ev, need) {
+  const out = { need: need.id, required: need.req ?? null, cancelled: !!need.cancel, ordered: 0, confirmed: 0, offeredAbove: 0, short: null, overCommitted: 0, stillExpected: [], actual: 0, recorded: false, byContractor: {} };
+  for (const order of ordersOf(ev)) for (const line of order.draft?.lines || []) {
+    if (line.kind !== 'shift' || line.need !== need.id) continue;
+    const told = toldQty(order, line);
+    if (lineActive(ev, order, line)) {
+      out.ordered += line.qty;
+      const c = lineConfirmation(ev, order, line);
+      const by = out.byContractor[order.venId] ||= { ordered: 0, confirmed: 0, actual: 0 };
+      by.ordered += line.qty;
+      if (c.state === 'valid') { const to = c.to ?? 0; out.confirmed += Math.min(to, line.qty); out.offeredAbove += Math.max(0, to - line.qty); by.confirmed += Math.min(to, line.qty); }
+      if (told > line.qty) out.stillExpected.push({ order: order.id, venId: order.venId, line: line.id, told, now: line.qty });
+    } else if (told > 0 && !(order.cancel?.comm === 'sent') && !toldGone(order, line)) {
+      out.stillExpected.push({ order: order.id, venId: order.venId, line: line.id, told, now: 0 });
+    }
+  }
+  for (const a of attOf(ev).filter(a => a.need === need.id)) {
+    out.actual = money(out.actual + a.n); out.recorded = true;
+    const venId = rowById(ev, a.row)?.venId || '';
+    (out.byContractor[venId] ||= { ordered: 0, confirmed: 0, actual: 0 }).actual = money(out.byContractor[venId].actual + a.n);
+  }
+  if (out.required !== null && !out.cancelled) {
+    out.short = Math.max(0, out.required - out.confirmed);
+    out.overCommitted = Math.max(0, out.confirmed + out.offeredAbove - out.required);
+  }
+  return out;
+}
+// The number the contractor was last told for a line (newest exposed order / revision / reduction that names it)
+function toldQty(order, line) {
+  const m = exposedMsgs(order).filter(m => m.kind !== 'cancel').slice(-1)[0];
+  const t = m?.terms?.lines?.find(x => x.id === line.id);
+  return t ? Number(t.qty) || 0 : 0;
+}
+// Told that a line is no longer needed: a later exposed message leaves it out, or a cancellation was sent
+function toldGone(order, line) {
+  const m = exposedMsgs(order).slice(-1)[0];
+  return !!m && (m.kind === 'cancel' || !m.terms?.lines?.some(x => x.id === line.id));
+}
+export function cookJob(ev, rowId) {
+  let state = 'not-ordered', team = null, anyDeclined = false, anyAwaiting = false;
+  for (const order of ordersOf(ev)) for (const line of order.draft?.lines || []) {
+    if (line.kind !== 'cook' || line.row !== rowId || !lineActive(ev, order, line)) continue;
+    const c = lineConfirmation(ev, order, line);
+    if (c.state === 'valid') { state = 'covered'; team = c.to ?? team; }
+    else if (c.state === 'declined') anyDeclined = true; else anyAwaiting = true;
+  }
+  if (state !== 'covered') state = anyAwaiting ? 'awaiting' : anyDeclined ? 'declined' : 'not-ordered';
+  return { state, team };
+}
+/* 6.4.0's `confirmed` flag on a cook line: true while at least one active order line for it has a valid acceptance.
+   Recalculated from all orders in the same save; it never makes an expense. */
+export const cookConfirmedFlag = (ev, rowId) => cookJob(ev, rowId).state === 'covered';
+
+/* ═════════════ 5. Timing (§6.4): injected clock ═════════════ */
+export function reportingMoment(date, time) {
+  if (!isDate(date)) return null;
+  const [y, m, d] = date.split('-').map(Number), [h, mi] = isTime(time) && time ? time.split(':').map(Number) : [0, 0];
+  return new Date(y, m - 1, d, h, mi);
+}
+export function needTiming(ev, need, now) {
+  const at = reportingMoment(need.date, need.time || '');
+  if (!at) return 'later';
+  const hours = (at - now) / 3600000;
+  if (hours < 0) return 'after';
+  const r = needReadiness(ev, need), gap = !r.cancelled && (r.short === null || r.short > 0);
+  return hours <= 24 && gap ? 'urgent' : hours <= 48 && gap ? 'warning' : 'later';
+}
+
+/* ═════════════ 6. Labour cost check (§9, S-A to S-F) ═════════════
+   Lists every labour cost item; each is resolved by data or by the owner's decision in labourPlan.review. A decision
+   resolves its item only while the item's fingerprint is unchanged (S-F). Nothing here creates an expense. */
+const ALLOWED = { need: [], ord: [], rate: ['nocharge'], cook: ['nocharge'], bill: ['final', 'paiddirect', 'expected'], extras: ['included', 'na'],
+  pkgrate: ['extra'], pkgincl: ['extra'], pkgover: ['extra', 'included'], cxl: ['nocharge', 'final'], meals: ['na', 'final'], drift: ['final'] };
+const latestDecision = (ev, key) => reviewOf(ev).filter(r => r.key === key).slice(-1)[0] || null;
+const labourExpensesOf = (ev, expenses) => {
+  const ids = new Set(Object.values(ev?.labour?.expIds || {}));
+  return expenses.filter(x => x.evId === ev.id && !x.draft && (ids.has(x.id) || x.cat === 'Labour'));
+};
+export function contractorFp(ev, expenses, venId) {
+  const rows = sheetRows(ev).filter(r => (r.venId || '') === venId);
+  const ids = new Set(rows.map(r => r.id));
+  return fingerprint({
+    rows: rows.map(r => ({ ...r })), att: attOf(ev).filter(a => ids.has(a.row)).map(a => [a.need, a.row, a.n]),
+    pkgs: pkgsOf(ev).filter(p => p.venId === venId).map(p => [p.row, p.covers, p.incl || []]), bill: ev?.labour?.billTotal || 0,
+    exp: labourExpensesOf(ev, expenses).filter(x => (x.venId || '') === venId).map(x => [x.id, toPaise(x.amt), x.split?.total ?? null]).sort()
+  });
+}
+export function labourCostCheck(ev, expenses = [], now = new Date()) {
+  const items = [];
+  if (!hasPlan(ev)) return { applies: false, items, open: [], pending: [], stale: [] };
+  const rows = sheetRows(ev), att = attOf(ev), pkgs = pkgsOf(ev);
+  const add = (key, kind, data, en, extra = {}) => items.push({ key, kind, data, en, fp: extra.fp ?? fingerprint([key, extra.basis ?? null]), ...extra });
+  const covered = new Set(pkgs.flatMap(p => p.covers.map(c => c.need + '|' + c.row)));
+  const pastNeed = n => { const at = reportingMoment(n.date, n.time || ''); return at && at <= now; };
+  // 1. A need whose reporting moment has passed with no attendance entry at all, order or not (S-E)
+  for (const n of needsOf(ev)) {
+    const entries = att.filter(a => a.need === n.id);
+    if (n.cancel && !entries.length) continue;   // called off before any work: nothing to record
+    if (!pastNeed(n)) continue;
+    add('need:' + n.id, 'need', entries.length > 0, 'Attendance not recorded', { need: n.id, basis: entries.map(a => [a.row, a.n]) });
+    // 2. A contractor with an order or confirmation on this need, but no entry on any of their lines
+    const vens = new Set();
+    for (const o of ordersOf(ev)) if ((o.draft?.lines || []).some(l => l.kind === 'shift' && l.need === n.id && !l.gone) && !o.cancel) vens.add(o.venId);
+    for (const v of vens) {
+      const has = entries.some(a => (rowById(ev, a.row)?.venId || '') === v);
+      add(`ord:${n.id}:${v}`, 'ord', has, 'Ordered from this contractor, attendance not recorded', { need: n.id, venId: v, basis: has });
+    }
+  }
+  // 3. Attended worker-shifts on a line with no rate, no package and no bill total
+  for (const r of rows.filter(r => !isExtraRow(r) && !isJobRow(r))) {
+    const worked = att.filter(a => a.row === r.id && a.n > 0);
+    const heads = worked.length ? worked.reduce((s, a) => s + a.n, 0) : rowHeads(r);
+    if (!heads || Number(r.rate) > 0 || ev.labour?.billTotal) continue;
+    if (worked.length && worked.every(a => covered.has(a.need + '|' + r.id))) continue;
+    if (!worked.length && pkgs.some(p => p.covers.some(c => c.row === r.id))) continue;
+    add('rate:' + r.id, 'rate', false, 'Workers recorded with no rate', { row: r.id, venId: r.venId || '', basis: [r.role, r.venId || '', heads] });
+  }
+  // 4. A cook job done with no agreed or final charge
+  for (const r of rows.filter(isJobRow)) {
+    const due = r.date ? (reportingMoment(r.date, r.time || '') || now) <= now : (reportingMoment(ev.date, '') || now) <= now;
+    if (!due || Number(r.rate) > 0 || Number(r.final) > 0 || !(Number(r.people) > 0 || r.confirmed || (r.dishes || []).length || r.items)) continue;
+    add('cook:' + r.id, 'cook', false, 'Cook job with no charge', { row: r.id, venId: r.venId || '', basis: [r.role, r.venId || '', r.people || 0] });
+  }
+  // 5 & 6. Per contractor with labour on the event: the final amount (never assumed from a bill photo or a rate, S-E), and extras
+  const vens = new Set();
+  for (const r of rows) if (isExtraRow(r) ? Number(r.count) > 0 : rowHeads(r) > 0 || (isJobRow(r) && (Number(r.rate) > 0 || Number(r.final) > 0))) vens.add(r.venId || '');
+  for (const a of att) if (a.n > 0) vens.add(rowById(ev, a.row)?.venId || '');
+  for (const v of vens) {
+    const fp = contractorFp(ev, expenses, v);
+    add('bill:' + (v || '-'), 'bill', false, v ? 'Final amount from this contractor' : 'Final amount for workers paid directly', { venId: v, fp });
+    const hasExtra = rows.some(r => isExtraRow(r) && (r.venId || '') === v && Number(r.count) > 0);
+    add('extras:' + (v || '-'), 'extras', hasExtra, 'Transport, mukadam fee, overtime, loading', { venId: v, fp });
+  }
+  // 7. Package double-charge guards (S-C)
+  for (const p of pkgs) {
+    const price = rowById(ev, p.row);
+    for (const c of p.covers) {
+      const r = rowById(ev, c.row);
+      if (r && Number(r.rate) > 0 && att.some(a => a.need === c.need && a.row === c.row && a.n > 0))
+        add(`pkgrate:${p.id}:${c.need}:${c.row}`, 'pkgrate', false, 'Covered by the package but also charged a rate', { venId: p.venId, basis: [r.rate, att.filter(a => a.need === c.need && a.row === c.row).map(a => a.n)] });
+      if (r && (r.venId || '') !== p.venId) add(`pkgrate:${p.id}:${c.need}:${c.row}`, 'pkgrate', false, 'A package covers another contractor\'s line', { venId: p.venId, basis: [r.venId || ''] });
+    }
+    for (const k of p.incl || []) {
+      const dup = rows.filter(r => isExtraRow(r) && r.extra === k && (r.venId || '') === p.venId && Number(r.count) > 0);
+      if (dup.length) add(`pkgincl:${p.id}:${k}`, 'pkgincl', false, 'Included in the package but also entered', { venId: p.venId, basis: dup.map(r => [r.id, r.count, r.rate]) });
+    }
+    const agreed = Number(price?.people) || 0;
+    if (agreed) for (const needId of new Set(p.covers.map(c => c.need))) {
+      const n = att.filter(a => a.need === needId && p.covers.some(c => c.need === needId && c.row === a.row)).reduce((s, a) => s + a.n, 0);
+      if (n > agreed) add(`pkgover:${p.id}:${needId}`, 'pkgover', false, `More than the package (${agreed}): extra charge?`, { venId: p.venId, need: needId, agreed, actual: n, basis: [agreed, n] });
+    }
+  }
+  // 8. Work cancelled after the contractor was told: any charge? (S-A: cancelling never deletes cost)
+  for (const o of ordersOf(ev)) {
+    const told = exposedMsgs(o).some(m => m.kind !== 'cancel');
+    if (o.cancel && told) add('cxl:' + o.id, 'cxl', false, 'Cancelled after the contractor was told: any charge?', { venId: o.venId, basis: [o.cancel.at] });
+    else if (!o.cancel && told) for (const l of o.draft?.lines || []) {
+      const n = l.kind === 'shift' ? needById(ev, l.need) : null;
+      if (n?.cancel && toldQty(o, l) > 0) add(`cxl:${o.id}:${l.id}`, 'cxl', false, 'Shift cancelled after the contractor was told: any charge?', { venId: o.venId, need: n.id, basis: [n.cancel.at] });
+    }
+  }
+  // 9. Staff meals for labour
+  if ((reportingMoment(ev.date, '') || now) <= now) add('meals', 'meals', false, 'Meals for labour', { basis: null });
+  // Lines a rolled-back 6.4.0 changed after 6.5.0 last wrote them: to review (§3.3)
+  for (const d of datedDrift(ev)) add('drift:' + d.row, 'drift', false, d.gone ? 'A dated line was removed in an older version' : 'Changed in an older version: ' + d.fields.join(', '), { row: d.row, basis: [d.to || null, d.from || null] });
+
+  // Resolve each item: data, or the latest decision for its key with the same fingerprint (S-F)
+  const seen = new Set();
+  const list = items.filter(i => !seen.has(i.key) && seen.add(i.key)).map(i => {
+    const dec = latestDecision(ev, i.key), allowed = (ALLOWED[i.kind] || []).includes(dec?.d);
+    const current = !!dec && allowed && dec.fp === i.fp;
+    const pending = current && dec.d === 'expected';
+    return { ...i, decision: dec, resolved: i.data || (current && !pending), pending, stale: !i.data && !!dec && allowed && dec.fp !== i.fp };
+  });
+  return { applies: true, items: list, open: list.filter(i => !i.resolved), pending: list.filter(i => i.pending), stale: list.filter(i => i.stale) };
+}
+/* A decision record for an item, ready to append (the caller saves it through a checked event save) */
+export function decide(item, d, reason = '', at = new Date().toISOString()) {
+  if (!(ALLOWED[item.kind] || []).includes(d)) throw new Error('This decision does not apply here');
+  if (REASON_NEEDED.includes(d) && !String(reason).trim()) throw new Error('Please give a reason');
+  return { key: item.key, d, reason: String(reason).trim().slice(0, 200), fp: item.fp, at };
+}
+/* For reconciliation (Stage 4 joins these into reconBlockers): an event with a v6.5.0 labour plan cannot be reconciled
+   while any labour cost item is open; "Bill expected later" keeps it cost-pending (S-D). Older events: none. */
+export function labourBlockers(ev, expenses, now = new Date()) {
+  const chk = labourCostCheck(ev, expenses, now);
+  if (!chk.applies || !chk.open.length) return [];
+  const pending = chk.pending.length, rest = chk.open.length - pending;
+  return [...(rest ? [{ en: `${rest} labour cost item${rest > 1 ? 's' : ''} to resolve`, mr: `मजुरीच्या खर्चाच्या ${rest} बाबी बाकी` }] : []),
+    ...(pending ? [{ en: 'Costs pending – labour bill expected', mr: 'खर्च बाकी – मजुरीचे बिल यायचे आहे', pending: true }] : [])];
+}
+
+/* ═════════════ 7. Contractor identity is historical (S-B) ═════════════ */
+const lineExpenses = (ev, expenses, r) => rowExpKeys(r).map(key => ({ key, x: expenses.find(e => e.id === expIdOf(ev, key, r)) || null })).filter(e => e.x);
+// Reassigning a line to another contractor is refused once it has attendance or an expense (a payment needs an expense)
+export function contractorLocked(ev, expenses, rowId) {
+  const r = rowById(ev, rowId);
+  if (!r) return '';
+  if (attOfRow(ev, rowId).length) return 'Attendance is already recorded on this line. Add a new line for the other contractor';
+  if (lineExpenses(ev, expenses, r).length) return 'Work is already recorded for this contractor. Add a new line for the other contractor';
+  return '';
+}
+/* Correct contractor (a genuine mistake): allowed only when every expense the change touches is unpaid, not part-paid,
+   not allocated and not shared (split). An expense another line also feeds is never moved: it is re-saved by the
+   existing sheet save, which recomputes it without this line (requirement 7). `unpaid` = utils.unpaidCredit(). */
+export function correctContractorCheck(ev, expenses, unpaid, rowId, toVenId) {
+  const r = rowById(ev, rowId);
+  if (!r || isExtraRow(r)) return { ok: false, reason: 'This line cannot be corrected' };
+  if (!toVenId || toVenId === (r.venId || '')) return { ok: false, reason: 'Choose the right contractor' };
+  const leftOf = x => { const u = unpaid.find(e => e.x?.id === x.id); return u ? toPaise(u.left) : 0; };
+  const blocked = x => x.pay === 'paid' ? 'is already paid' : x.split ? 'is a shared bill: change the split first'
+    : (x.allocLog || []).length ? 'is allocated across events: change that first' : leftOf(x) < toPaise(x.amt) ? 'is partly paid: correct the payment first' : '';
+  const touched = [];
+  for (const { key, x } of lineExpenses(ev, expenses, r)) {
+    const why = blocked(x); if (why) return { ok: false, reason: `This line's expense ${why}` };
+    const others = sheetRows(ev).filter(o => o.id !== r.id && rowExpKeys(o).includes(key)).map(o => o.id);
+    touched.push({ id: x.id, key, mode: others.length ? 'resave' : 'move', others });
+  }
+  // The expense it will join under the right contractor must be just as free to change
+  const moved = { ...r, venId: toVenId };
+  for (const key of rowExpKeys(moved)) {
+    const x = expenses.find(e => e.id === ev?.labour?.expIds?.[key]);
+    if (x) { const why = blocked(x); if (why) return { ok: false, reason: `The right contractor's expense ${why}` }; touched.push({ id: x.id, key, mode: 'resave', others: [] }); }
+  }
+  return { ok: true, touched };
+}

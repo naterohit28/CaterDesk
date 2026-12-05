@@ -6,6 +6,7 @@
  */
 
 import { gstinValid } from './utils.js';
+import { checkLabourPlan, checkLabourOrders, labourHistoryProblem } from './labour-orders.js';
 const DB_NAME    = 'FlavorFusionDB';
 /* Version 4 is kept on purpose: raising it breaks an older app version still open in another tab or window (its save
    would be refused by the browser). New kinds of records go into existing stores instead – the menu library lives in
@@ -142,6 +143,8 @@ export async function getOne(store, id) {
 
 // Every write resolves only after the entire transaction commits.
 export async function commitChanges(changes, opts = {}) {
+  // v6.5.0: an event's labour plan and orders are checked on every save; an invalid one refuses the whole save
+  for (const c of changes) if (c.store === 'events' && c.record) { checkLabourPlan(c.record.labourPlan); checkLabourOrders(c.record.labourOrders); }
   if (!changes.some(c => c.store === 'menus') && !(opts.extraStores || []).includes('menus')) return commitPhysical(changes, opts);
   const mapped = changes.map(c => c.store !== 'menus' ? c : { ...c, store: 'meta', record: c.record && fromMenu(c.record), id: c.id != null ? MENU_PREFIX + c.id : c.id, expected: c.expected && fromMenu(c.expected) });
   await commitPhysical(mapped, { ...opts, extraStores: (opts.extraStores || []).map(phys) });
@@ -190,6 +193,9 @@ async function commitPhysical(changes, { clear = [], check = false, extraStores 
                 revMismatch || canonicalObj(current) !== canonicalObj(c.expected)))) {
               throw new Error('This record changed in another window. Close this form, refresh, and try again.');
             }
+            // v6.5.0: what the contractor was shown, the order history and cost decisions can only be added to
+            const history = c.store === 'events' && c.record && current ? labourHistoryProblem(current, c.record) : '';
+            if (history) throw new Error(history + '. Nothing was saved.');
             const write = () => {
               if (c.record) {
                 c.nextRev = (Number(current?._rev) || 0) + 1;
@@ -547,6 +553,7 @@ export async function prepareImport(payload) {
       if (row.pay && !['paid', 'credit'].includes(row.pay)) throw new Error('Invalid payment state');
       if (row.outsourced !== undefined && typeof row.outsourced !== 'boolean') throw new Error('Invalid outsourced flag');
       if (row.meals !== undefined && (!Array.isArray(row.meals) || row.meals.some(m => !['breakfast', 'lunch', 'hightea', 'dinner', 'latenight'].includes(m)))) throw new Error('Invalid meals');
+      if (name === 'events') { checkLabourPlan(row.labourPlan); checkLabourOrders(row.labourOrders); }   // v6.5.0
       if (row.labour !== undefined && (typeof row.labour !== 'object' || !Array.isArray(row.labour?.rows)
         || row.labour.rows.some(r => r?.venId !== undefined && (typeof r.venId !== 'string' || !r.venId || r.venId.length > 40))
         || row.labour.rows.some(r => r?.asked !== undefined && (!Number.isSafeInteger(r.asked) || r.asked < 0 || r.asked > 10000))
