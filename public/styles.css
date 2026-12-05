@@ -209,6 +209,8 @@ html[data-lang="both"] .fab .t-mr { display: none; } /* keep the button one line
 .sec { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s3); margin: var(--s6) 0 var(--s3); min-height: 36px; }
 .sec > .sec-title { flex: 1 1 auto; min-width: 0; }   /* 6.3.0: with larger text the section's buttons move under its title instead of off the screen */
 .sec:first-child { margin-top: var(--s2); }
+/* 6.4.1: a section that opens a block further down the page keeps the same 24px above it as every other section */
+#nudges > .sec:first-child, #insights-wrap > .sec:first-child, #exp-list > .sec:first-child { margin-top: var(--s6); }
 .sec-title { font-size: var(--fs-body); font-weight: 600; color: var(--text); }
 
 /* ── BUTTONS ── */

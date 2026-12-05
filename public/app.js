@@ -5832,7 +5832,6 @@ function rSummary() {
     ${missing.size ? `<div class="card" style="margin-top:var(--s3)"><div class="note alert"><span class="note-ic">${icon('receipt', 16)}</span>
       <div>${tr(`${missing.size} event${missing.size > 1 ? 's have' : ' has'} no expenses, so contribution here is overstated.`, `${missing.size} कार्यक्रमांचा खर्च नोंदवलेला नाही, त्यामुळे नफा जास्त दिसतो.`)}</div></div></div>` : ''}
     ${booksCard(books)}
-    <div class="sec"></div>
     ${perPlateReport(P, missing)}
     ${costsHigherReport(P)}
     ${priceCreepReport()}
