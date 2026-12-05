@@ -181,7 +181,7 @@ await test('call and WhatsApp for clients and vendors; vendor dues message',asyn
  const evLinks=await p.locator('#ev-contact a').evaluateAll(a=>a.map(x=>x.getAttribute('href')));assert.equal(evLinks[0],'tel:+919876543210');assert.equal(evLinks[1],'https://wa.me/919876543210','paid event: plain WhatsApp chat');
  await p.locator('#n-vendors').click();await p.locator('#ven-list [data-action="vendetail"]',{hasText:'Murugan'}).click();await p.waitForSelector('#ven-contact');
  const vLinks=await p.locator('#ven-contact a').evaluateAll(a=>a.map(x=>x.getAttribute('href')));assert.equal(vLinks[0],'tel:+919123456780');assert.equal(vLinks[1],'https://wa.me/919123456780');
- const dues=decodeURIComponent(await p.locator('a',{hasText:'Share dues on WhatsApp'}).getAttribute('href'));assert.match(dues,/^https:\/\/wa\.me\/919123456780\?text=Namaste Murugan![\s\S]*Balance due to you: ₹15,000[\s\S]*• Dosa – Pune · /);
+ const dues=decodeURIComponent(await p.locator('a',{hasText:'Share dues on WhatsApp'}).getAttribute('href'));assert.match(dues,/^https:\/\/wa\.me\/919123456780\?text=Namaste![\s\S]*Balance due to you: ₹15,000[\s\S]*• Dosa – Pune · /);
  await p.locator('#n-vendors').click();await p.locator('#ven-list [data-action="vendetail"]',{hasText:'No Phone'}).click();await p.locator('[data-action="open-ven-edit"]').click();await p.waitForSelector('#ven-modal.active');assert.equal(await p.locator('#ven-name').inputValue(),'No Phone');
  await p.locator('#ven-modal [data-action="close-modal"]').click();await p.waitForTimeout(150);
 });
@@ -216,7 +216,7 @@ await test('event menu becomes counter orders sent on WhatsApp, tracked to deliv
  await p.locator('[data-action="order-new"][data-id^="Chaat"]').click();await p.waitForSelector('#ord-modal.active');
  assert.equal(await p.locator('#ord-ven').inputValue(),'rajiv');assert.equal(await p.locator('#ord-plates').inputValue(),'300');
  await p.evaluate(() => { document.getElementById('ord-time').value = ''; }); await pickTime(p, 'ord-time', '19:00');await pickTime(p, 'ord-time'); await p.locator('#btn-send-ord').click(); await p.waitForTimeout(300); if (await p.locator('#ask-modal.active #ask-actions .btn-wa').count()) { await p.locator('#ask-modal.active #ask-actions .btn-wa').click(); await p.waitForTimeout(400); }
- const url=decodeURIComponent((await p.evaluate(()=>window.__opened))[0]);assert.match(url,/^https:\/\/wa\.me\/919876543210\?text=Namaste Rajiv Chaat! New order:\nCounter: Chaat\nItems: Pani Puri, Sev Puri\nQuantity: 300 plates\nDate: [^\n]*\nReady by: 7:00 PM\nVenue: Lawn/);
+ const url=decodeURIComponent((await p.evaluate(()=>window.__opened))[0]);assert.match(url,/^https:\/\/wa\.me\/919876543210\?text=Namaste! New order:\nCounter: Chaat\nItems: Pani Puri, Sev Puri\nQuantity: 300 plates\nDate: [^\n]*\nReady by: 7:00 PM\nVenue: Lawn/);
  assert.match(await p.locator('#menu-orders').innerText(),/WhatsApp opened\s*· 300/,'opening WhatsApp is not marked as sent (v4.4.1)');assert.match(await p.locator('#menu-orders').innerText(),/Dessert Counter\n/,'no guessed vendor for an unknown counter');
  // Home shows tomorrow's delivery
  await p.locator('#n-home').click();assert.match(await p.locator('#deliveries').innerText(),/Tomorrow 19:00 · Rajiv Chaat[\s\S]*Chaat · 300 plates/);

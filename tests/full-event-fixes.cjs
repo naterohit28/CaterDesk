@@ -89,7 +89,7 @@ const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' +
     assert.deepEqual(await p.evaluate(() => window.__opened.length), 0, 'Save order opens nothing');
     await p.locator(`[data-action="order-status"][data-id="${o.id}"]`).click();
     await p.getByRole('button', { name: /^Send on WhatsApp/ }).click(); await p.waitForTimeout(400);
-    assert.match(await p.evaluate(() => window.__opened[0]), /^https:\/\/wa\.me\/919999999999\?text=Namaste%20Sample%20Dosa%20Counter/);
+    assert.match(await p.evaluate(() => window.__opened[0]), /^https:\/\/wa\.me\/919999999999\?text=Namaste!%20New%20order/);
     o = (await ev()).orders[0];
     assert.deepEqual([o.status, o.messages.at(-1).status], ['opened', 'opened'], 'opened, not sent, until you mark it sent');
   });
