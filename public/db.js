@@ -158,6 +158,8 @@ async function commitPhysical(changes, { clear = [], check = false, extraStores 
   return withTx(db => new Promise((resolve, reject) => {
     const tx = transaction(db, names, 'readwrite');
     let failure; const purchaseChecked = new Set();
+    // The first reason is the one reported; aborting an already finished transaction is not a second error
+    const fail = e => { if (!failure) failure = e; try { tx.abort(); } catch { /* already aborted */ } };
     tx.oncomplete = () => {
       changes.forEach(c => { if (c.record && c.nextRev) c.record._rev = c.nextRev; });
       resolve();
@@ -175,14 +177,14 @@ async function commitPhysical(changes, { clear = [], check = false, extraStores 
             if (c.store === 'expenses' && c.record?.purchase !== undefined && !purchaseChecked.has(c)) {
               const verdict = ev => {
                 if (typeof c.record.purchase === 'string' && !c.record.order && (ev?.purchases || []).some(x => x.id === c.record.purchase)) return true;
-                failure = new Error('This bill is linked to a purchase on another event. Nothing was saved.'); tx.abort(); return false;
+                fail(new Error('This bill is linked to a purchase on another event. Nothing was saved.')); return false;
               };
               const own = changes.find(op => op.store === 'events' && op.record?.id === c.record.evId);
               if (own) { if (!verdict(own.record)) return; }
               else {
                 const er = tx.objectStore('events').get(c.record.evId ?? '');
                 er.onsuccess = () => { if (verdict(er.result)) { purchaseChecked.add(c); req.onsuccess(); } };
-                er.onerror = e => { e.preventDefault?.(); failure = new Error('Could not verify the linked purchase. Nothing was saved.'); tx.abort(); };
+                er.onerror = e => { e.preventDefault?.(); fail(new Error('Could not verify the linked purchase. Nothing was saved.')); };
                 return;
               }
             }
@@ -215,7 +217,7 @@ async function commitPhysical(changes, { clear = [], check = false, extraStores 
                 const children = tx.objectStore(store).getAll();
                 children.onsuccess = () => {
                   const linked = children.result.some(r => r[c.store === 'events' ? 'evId' : 'venId'] === id && !changes.some(op => op.store === store && !op.record && op.id === r.id));
-                  if (linked) { failure = new Error('This record has linked entries. Refresh before deleting.'); tx.abort(); return; }
+                  if (linked) { fail(new Error('This record has linked entries. Refresh before deleting.')); return; }
                   if (!--pending) write();
                 };
               }
@@ -253,21 +255,20 @@ async function commitPhysical(changes, { clear = [], check = false, extraStores 
                           if (!--waiting) write();
                           return;
                         }
-                        failure = new Error('The linked event or vendor was removed. Close this form and refresh.');
-                        tx.abort();
+                        fail(new Error('The linked event or vendor was removed. Close this form and refresh.'));
                       };
-                      allReq.onerror = () => { failure = new Error('Could not verify the linked record. Nothing was saved.'); tx.abort(); };
-                    } catch (e) { failure = e; tx.abort(); }
+                      allReq.onerror = () => { fail(new Error('Could not verify the linked record. Nothing was saved.')); };
+                    } catch (e) { fail(e); }
                   };
                   if (altKey !== null) checkKey(altKey, tryScan);
                   else tryScan();
                 });
               }
             }
-          } catch (e) { failure = e; tx.abort(); }
+          } catch (e) { fail(e); }
         };
       }
-    } catch (e) { failure = e; tx.abort(); }
+    } catch (e) { fail(e); }
   }));
 }
 export async function putOne(store, record) { await commitChanges([{ store, record }]); return record.id; }

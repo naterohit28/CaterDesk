@@ -22,7 +22,8 @@ const DATA = { version: 'ffv2', photos: [],
   cPays: [{ id: 'cp1', evId: 'E2', amt: 20000, date: '2026-12-01', mode: 'Cash – रोख' }],
   events: [{ id: 'E', name: 'Sample Lunch', date: EV_DATE, venue: 'Sample Hall', type: 'Wedding – लग्न', billing: 300000, guests: 500, photoIds: [], meals: ['lunch'],
     labour: { mode: '', expIds: {}, rows: [
-      R('GE', GHATI, 'ka', 700), R('GN', GHATI, 'ka', 800), R('RJ', ROJIYA, 'kb', 650), R('B1', BOYS, 'ka', 600), R('B2', BOYS, 'kc', 600), R('G3', GHATI, 'kx', 700),
+      // CTO Stage 3 review: the shift lines' rates are typed by the operator on the Costs screen (below), not seeded
+      R('GE', GHATI, 'ka', 0), R('GN', GHATI, 'ka', 0), R('RJ', ROJIYA, 'kb', 0), R('B1', BOYS, 'ka', 0), R('B2', BOYS, 'kc', 0), R('G3', GHATI, 'kx', 0),
       { id: 'PJ', role: BOYS, job: true, people: 5, rate: 9000, fare: 1000, fareIn: true, venId: 'kp', note: 'Package: two shifts, transport included' },
       { id: 'CH', role: CHINESE, job: true, people: 3, rate: 4500, fare: 600, venId: 'kc', meal: 'lunch', date: EV_DATE },
       { id: 'X1', kind: 'x', extra: 'other', label: 'Overtime', count: 2, rate: 600, venId: 'ka' },
@@ -42,6 +43,7 @@ const EXP = {
   [`Labour|${CHINESE}|kc`]: 4500, [`Operations|Transport – वाहतूक|kc`]: 600,
   [`Labour|Other Labour Work – इतर काम|ka`]: 1200, [`Operations|Transport – वाहतूक|kb`]: 2500 };
 const TOTAL_PAISE = 6865000;   // ₹68,650
+const RATES = { GE: 700, GN: 800, RJ: 650, B1: 600, B2: 600, G3: 700 };
 const COUNTS = { GE: { e: 6, m: 8 }, GN: { n: 8 }, RJ: { n: 9 }, B1: { m: 18 }, B2: { m: 2 }, G3: { e: 8, n: 8, m: 8 }, PK: { e: 5, m: 5 } };
 
 (async () => {
@@ -226,6 +228,15 @@ const COUNTS = { GE: { e: 6, m: 8 }, GN: { n: 8 }, RJ: { n: 9 }, B1: { m: 18 }, 
     assert.match(await p.locator('#lab-err').innerText(), /already planned/);
     assert.deepEqual((await stored()).labourPlan, before);
   });
+  await test('Costs: the operator types each shift line’s rate on the normal Costs screen (nothing saved until Save)', async () => {
+    await view('costs');
+    const rows = (await stored()).labour.rows;
+    for (const [id, rate] of Object.entries(RATES)) { const i = rows.findIndex(r => r.id === id);
+      await p.locator(`[data-lab-open="${i}"]`).click(); await p.waitForTimeout(100);
+      await p.locator(`[data-lab="${i}"] [data-k="rate"]`).fill(String(rate)); }
+    assert.ok((await stored()).labour.rows.filter(r => r.id in RATES).every(r => !(r.rate > 0)), 'typed, not saved yet');
+    assert.equal((await dump()).expenses.filter(x => x.evId === 'E').length, 0);
+  });
   await test('Attendance: by day, shift, contractor and line; a new line for the package contractor; Save makes the ₹68,650', async () => {
     await view('att');
     await p.locator(`[data-att-line="${BOYS}"]`).first().click(); await p.waitForTimeout(150);
@@ -236,6 +247,7 @@ const COUNTS = { GE: { e: 6, m: 8 }, GN: { n: 8 }, RJ: { n: 9 }, B1: { m: 18 }, 
     await p.locator('#btn-save-lab').click(); await settle();
     const ev = await stored();
     assert.equal(ev.labourPlan.att.length, 12);
+    for (const [id, rate] of Object.entries(RATES)) assert.equal(ev.labour.rows.find(r => r.id === id).rate, rate, id + ': the typed rate is saved');
     for (const [row, c] of Object.entries(COUNTS)) assert.deepEqual(ev.labour.rows.find(r => r.id === (row === 'PK' ? pkRow : row)).counts, c, row);
     const { m, d } = await byKey();
     assert.deepEqual(m, EXP);

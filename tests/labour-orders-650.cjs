@@ -389,7 +389,7 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [{ id: 'vp1', venI
     await ask('Send on WhatsApp');
     const msg = (await opened()).at(-1);
     // The order's language is Marathi since the reduction: the cancellation is too, listing what A was last told
-    assert.match(msg, /^नमस्कार! मजूर ऑर्डर रद्द\.\n[\s\S]*कृपया पाठवू नका:\n• बॉईज – 16\n• घाटी – 8\n• चायनीज आचारी\n/);
+    assert.match(msg, /^नमस्कार! मजूर ऑर्डर रद्द\.\n[\s\S]*कृपया पाठवू नका:\n• बॉईज – 16 \(संध्याकाळ, हजर 3:00 PM\)\n• घाटी – 8 \(सकाळ\)\n• चायनीज आचारी\n/);
     assert.doesNotMatch(msg, /Sample Kaka|Postponed/);
     assert.match(await status(), /cancellation opened – not marked sent/);
     await p.locator('#lo-status [data-action="lo-sent"]').click(); await p.waitForTimeout(400);

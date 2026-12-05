@@ -112,6 +112,12 @@ export function checkLabourPlan(p) {
       || !(k.incl === undefined || (Array.isArray(k.incl) && k.incl.every(x => EXTRA_KINDS.includes(x)) && new Set(k.incl).size === k.incl.length))
       || !optStr(k.note, 200) || !optIso(k.at) || !optIso(k.upd)) fail('Invalid package');
   }
+  // CD-653-04: Correct contractor history (append-only): which line, from and to whom, when, and the expenses it touched
+  if (p.fixes !== undefined) {
+    if (!Array.isArray(p.fixes) || p.fixes.length > 500) fail('Invalid contractor corrections');
+    for (const f of p.fixes) if (!isObj(f) || !isStr(f.id, 40, 1) || !isStr(f.row, 40, 1) || !isStr(f.from, 40) || !isStr(f.to, 40, 1) || !isIso(f.at)
+      || !Array.isArray(f.exp) || f.exp.length > 20 || f.exp.some(x => !isStr(x, 40, 1))) fail('Invalid contractor correction');
+  }
   for (const r of review) {
     if (!isObj(r) || !isStr(r.key, 120, 1) || !REVIEW_D.includes(r.d) || !optStr(r.reason, 200) || !isStr(r.fp, 64) || !isIso(r.at)
       || (REASON_NEEDED.includes(r.d) && !String(r.reason || '').trim())) fail('Invalid labour cost decision');
@@ -228,6 +234,39 @@ export function labourHistoryProblem(before, after) {
   }
   const rb = reviewOf(before), ra = planOf(after)?.review || [];
   if (ra.length < rb.length || rb.some((r, i) => stable(r) !== stable(ra[i]))) return 'Labour cost decisions can only be added to';
+  const fb = planOf(before)?.fixes || [], fa = planOf(after)?.fixes || [];
+  if (fa.length < fb.length || fb.some((f, i) => stable(f) !== stable(fa[i]))) return 'Contractor corrections can only be added to';
+  return lineIntegrityProblem(before, after);
+}
+/* CD-653-02 (CTO Stage 3 review): the sheet line that holds recorded attendance by day, and a package's price and
+   covered lines, keep what they are. Checked as a change (a problem already there before, e.g. from a 6.4.0 rollback,
+   never blocks an unrelated save), inside the same transaction as the save. */
+function lineFacts(ev) {
+  const out = new Map(), add = (k, msg) => out.set(k, msg);
+  for (const a of attOf(ev)) {
+    const r = rowById(ev, a.row), need = needById(ev, a.need);
+    if (!r) add('gone:' + a.row, 'A worker line with attendance by day cannot be removed');
+    else if (isExtraRow(r) || isJobRow(r)) add('kind:' + a.row, 'A worker line with attendance by day cannot become a by-order or extra line');
+    else if (need && r.role !== need.role) add('role:' + a.row, 'A worker line with attendance by day keeps its worker type: add a new line instead');
+  }
+  for (const p of planOf(ev)?.pkgs || []) {
+    const price = rowById(ev, p.row);
+    if (!price || !isJobRow(price)) add('pkgprice:' + p.id, 'A package’s price line cannot be removed: remove the package first');
+    else if ((price.venId || '') !== p.venId) add('pkgven:' + p.id, 'A package’s price line keeps its contractor: change the package first');
+    for (const c of p.covers || []) { const r = rowById(ev, c.row);
+      if (!r || (r.venId || '') !== p.venId) add('pkgcover:' + p.id + ':' + c.row, 'A line in a package cannot be removed or given to another contractor: change the package first'); }
+  }
+  return out;
+}
+export function lineIntegrityProblem(before, after) {
+  const was = lineFacts(before), now = lineFacts(after);
+  for (const [k, msg] of now) if (!was.has(k)) return msg;
+  // A dated line's contractor changes only through Correct contractor, which records the change in the same save
+  const fixed = new Set((planOf(after)?.fixes || []).slice((planOf(before)?.fixes || []).length).map(f => f.row + '>' + f.to));
+  for (const a of attOf(after)) {
+    const r0 = rowById(before, a.row), r1 = rowById(after, a.row);
+    if (r0 && r1 && (r0.venId || '') !== (r1.venId || '') && !fixed.has(a.row + '>' + (r1.venId || ''))) return 'The contractor of a line with attendance by day is changed only through Correct contractor';
+  }
   return '';
 }
 
@@ -677,13 +716,15 @@ export function contractorLocked(ev, expenses, rowId) {
   if (lineExpenses(ev, expenses, r).length) return 'Work is already recorded for this contractor. Add a new line for the other contractor';
   return '';
 }
+// A line's contractor: its own, else (a sheet saved before 5.1.0) the sheet's one contractor
+const rowVen = (ev, r) => r?.venId || ev?.labour?.venId || '';
 /* Correct contractor (a genuine mistake): allowed only when every expense the change touches is unpaid, not part-paid,
    not allocated and not shared (split). An expense another line also feeds is never moved: it is re-saved by the
    existing sheet save, which recomputes it without this line (requirement 7). `unpaid` = utils.unpaidCredit(). */
 export function correctContractorCheck(ev, expenses, unpaid, rowId, toVenId) {
   const r = rowById(ev, rowId);
-  if (!r || isExtraRow(r)) return { ok: false, reason: 'This line cannot be corrected' };
-  if (!toVenId || toVenId === (r.venId || '')) return { ok: false, reason: 'Choose the right contractor' };
+  if (!r) return { ok: false, reason: 'This line cannot be corrected' };
+  if (!toVenId || toVenId === rowVen(ev, r)) return { ok: false, reason: 'Choose the right contractor' };
   const leftOf = x => { const u = unpaid.find(e => e.x?.id === x.id); return u ? toPaise(u.left) : 0; };
   const blocked = x => x.pay === 'paid' ? 'is already paid' : x.split ? 'is a shared bill: change the split first'
     : (x.allocLog || []).length ? 'is allocated across events: change that first' : leftOf(x) < toPaise(x.amt) ? 'is partly paid: correct the payment first' : '';
@@ -1162,13 +1203,33 @@ export function removePackage(ev, id) {
 /* Correct contractor (S-B, register E), after correctContractorCheck allowed it: the line, its dated record and its
    packages' contractor follow; the app re-runs the existing sheet save on these rows in the same transaction, which
    recomputes every expense key the line fed (an expense another line also feeds is re-saved without it). */
-export function correctContractor(ev, rowId, toVenId) {
+export function correctContractor(ev, rowId, toVenId, mk = null, now = '', exp = []) {
   const r = rowById(ev, rowId); if (!r) fail('This worker line is no longer on the sheet');
   const plan = planCopy(ev);
+  // CD-653-04: recorded in the event's history (original and corrected contractor, the line, when, the expenses touched)
+  if (mk && now) (plan.fixes ||= []).push({ id: mk('LF'), row: rowId, from: rowVen(ev, r), to: toVenId, at: now, exp: [...new Set(exp)].slice(0, 20) });
   const rows = sheetRows(ev).map(x => x.id === rowId ? { ...x, venId: toVenId } : x);
   if (plan.dated?.[rowId]) plan.dated = { ...plan.dated, [rowId]: { ...plan.dated[rowId], venId: toVenId } };
   if (plan.pkgs.some(p => p.covers.some(c => c.row === rowId) || p.row === rowId)) fail('This line is in a package: change the package first');
-  return { rows, labourPlan: plan, from: r.venId || '', to: toVenId };
+  return { rows, labourPlan: plan, from: rowVen(ev, r), to: toVenId };
 }
 /* A by-order line that is a package's price keeps its place on the sheet even before it has people (register B) */
 export const pkgPriceRow = (plan, rowId) => !!plan && (plan.pkgs || []).some(p => p.row === rowId);
+/* CD-653-03 (CTO Stage 3 review): what "Same as confirmed" may suggest for one sheet line on one need. `own`: confirmed
+   on order lines made from this very sheet line (allocation known). `loose`: confirmed on this contractor's order lines
+   for the need that name no line of theirs of this worker type: shared by those lines, never offered to each in full. */
+export function confirmedFor(ev, needId, rowId, vendors = null) {
+  const r = rowById(ev, rowId); if (!r) return { own: 0, loose: 0 };
+  const mine = new Set(sheetRows(ev).filter(x => !isExtraRow(x) && !isJobRow(x) && (x.venId || '') === (r.venId || '') && x.role === r.role).map(x => x.id));
+  let own = 0, loose = 0;
+  for (const o of ordersOf(ev)) {
+    if ((o.venId || '') !== (r.venId || '')) continue;
+    for (const l of o.draft?.lines || []) {
+      if (l.kind !== 'shift' || l.need !== needId || !lineCounts(ev, o, l, vendors)) continue;
+      const c = lineConfirmation(ev, o, l); if (c.state !== 'valid') continue;
+      const q = Math.min(c.to ?? 0, l.qty);
+      if (l.src === rowId) own += q; else if (!mine.has(l.src)) loose += q;
+    }
+  }
+  return { own, loose };
+}
