@@ -221,6 +221,14 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [{ id: 'vp1', venI
     assert.deepEqual(after.events.map(({ _rev, ...e }) => e), base.events.map(({ _rev, ...e }) => e));
   });
 
+  await test('a closed order sheet leaves no error state behind (after its own errors were shown)', async () => {
+    await openEvent(); await order('kb'); await p.fill('#lo-q-b2', '0'); await p.fill('#lo-date', '');
+    await p.locator('#lo-wa').click(); await p.waitForTimeout(150);
+    assert.equal(await p.locator('#lo-modal [aria-invalid="true"]').count(), 2, 'the errors were shown');
+    await close();
+    assert.equal(await p.locator('[aria-invalid="true"], .field-error:not([hidden])').count(), 0);
+  });
+
   await test('no page errors', async () => { assert.deepEqual(errors, []); });
   await browser.close();
   console.log(failed ? 'labour-orders-640 FAIL' : 'Labour orders 6.4.0 PASS');

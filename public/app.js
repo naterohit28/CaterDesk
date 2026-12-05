@@ -1642,7 +1642,7 @@ function openLabourOrder(venId) {
   q('lo-who').innerHTML = vens.map(id => `<option value="${esc(id)}"${id === venId ? ' selected' : ''}>${esc(venName(id))}</option>`).join('');
   q('lo-who-f').hidden = vens.length < 2;
   loShow(ev, venId);
-  openSheet('lo-modal', () => { loState = null; loDraft = null; });
+  openSheet('lo-modal', () => { loState = null; loDraft = null; clearFieldErrors(); loMsg(''); });   // no error state left behind
 }
 // Each wrong or missing box, by its own id, with what to fix
 function loErrors(ev) {
@@ -1680,15 +1680,18 @@ function renderLabourOrder(rebuild) {
     : `<span class="due">${tr(`${esc(ven?.name || '')} has no phone number: add it in Vendors, or copy the order.`, `फोन नंबर नाही: Vendors मध्ये जोडा, किंवा कॉपी करा.`)}</span>`;
   q('lo-wa').disabled = !phone;
   q('lo-text').textContent = labourOrderText(ev, loState.venId);
-  q('lo-err').textContent = '';
+  loMsg('');
 }
 // Copy and WhatsApp go only with every box right; each wrong box says what to fix and the first one gets focus
+// The sheet's own message line: hidden whenever it has nothing to say, like every other error slot (an empty visible
+// error box counts as an error state for screen readers and the form checks)
+function loMsg(html) { const el = q('lo-err'); el.innerHTML = html; el.hidden = !html; }
 function loReady() {
   const ev = D.events.find(e => e.id === loState?.evId); if (!ev || !loDraft) return null;
   const err = loErrors(ev);
   if (Object.keys(err).length) {
     showFieldErrors(err);
-    q('lo-err').innerHTML = tr('Fix the marked boxes first', 'खूण केलेले बॉक्स दुरुस्त करा'); return null;
+    loMsg(tr('Fix the marked boxes first', 'खूण केलेले बॉक्स दुरुस्त करा')); return null;
   }
   return labourOrderText(ev, loState.venId);
 }
@@ -1696,7 +1699,7 @@ function sendLabourOrder() {
   const text = loReady(); if (text == null) return;
   const ven = D.vendors.find(v => v.id === loState.venId), phone = phoneDigits(ven?.phone);
   if (!phone) { showToast('No phone number – copy the order instead', 'error'); return; }
-  if (openWa(phone, text) === 'blocked') { q('lo-err').textContent = 'WhatsApp did not open. Try again, or copy the order. – WhatsApp उघडले नाही'; return; }
+  if (openWa(phone, text) === 'blocked') { loMsg(esc('WhatsApp did not open. Try again, or copy the order. – WhatsApp उघडले नाही')); return; }
   showToast('WhatsApp opened: press send there – WhatsApp उघडले, तिथे पाठवा');
 }
 function copyLabourOrder() { const text = loReady(); if (text != null) copyText(text); }
