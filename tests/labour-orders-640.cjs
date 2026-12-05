@@ -1,7 +1,9 @@
 // 6.4.0 Labour orders (owner, 4 Dec 2026): tap Order beside a contractor on the event's labour card to preview one
 // WhatsApp order with only that contractor's workers. It asks for the people needed ("Asked for", or typed in the
-// preview), never the attendance; nothing is saved and no expense, attendance, due or payment changes. Rates are off
-// unless switched on. No name after Namaste, no client or event name, no private notes. Synthetic data only.
+// preview), never the attendance; no expense, attendance, due or payment changes. Rates are off unless switched on.
+// No name after Namaste, no client or event name, no private notes. Synthetic data only.
+// v6.5.0 Stage 2: the order is now SAVED (labourOrders + the needs it is for); every line needs a shift; Save & send
+// saves first and WhatsApp opens from a fresh tap; only "Mark sent" makes it sent (tests/labour-orders-650.cjs).
 const BASE_URL = process.env.TEST_BASE_URL; if (!BASE_URL || !/^http:\/\/127\.0\.0\.1:\d+$/.test(BASE_URL)) throw new Error('Use npm test to run against the isolated local test server.');
 const { chromium, devices } = require('playwright');
 const assert = require('node:assert/strict');
@@ -39,6 +41,8 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [{ id: 'vp1', venI
   const order = async id => { await p.locator(`#lab-send [data-action="lab-send"][data-id="${id}"]`).click(); await p.waitForSelector('#lo-modal.active'); await p.waitForTimeout(200); };
   const text = () => p.locator('#lo-text').textContent();
   const sent = () => p.evaluate(() => window.__opened.map(u => decodeURIComponent(u.split('text=')[1] || '')));
+  // v6.5.0: Save & send saves, then WhatsApp opens from the "Send on WhatsApp" tap
+  const saveSend = async () => { await p.locator('#lo-wa').click(); await p.waitForSelector('#ask-modal.active'); await p.locator('#ask-actions .btn-wa').click(); await p.waitForTimeout(400); };
   await p.goto(BASE_URL); await p.waitForSelector('#kpi', { state: 'attached' });
   await p.evaluate(async d => { await (await import('./db.js')).importAllData(d, 'replace'); }, DATA);
   const before = await dump();
@@ -62,6 +66,7 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [{ id: 'vp1', venI
   });
 
   await test('a missing number blocks Copy and WhatsApp and points at the box', async () => {
+    await p.selectOption('#lo-s-b1', 'e'); await p.selectOption('#lo-s-p1', 'e'); await p.selectOption('#lo-s-g1', 'm');   // v6.5.0: shifts are required too
     await p.locator('#lo-wa').click(); await p.waitForTimeout(200);
     assert.equal((await sent()).length, 0, 'nothing opened');
     assert.match(await p.locator('#lo-q-p1-error').innerText(), /^How many\?$/, 'plain words, never markup'); assert.match(await p.locator('#lo-err').innerText(), /Fix the marked boxes/);
@@ -71,10 +76,10 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [{ id: 'vp1', venI
   });
 
   await test('shift and reporting time per line; rates off by default, shown only when switched on', async () => {
-    await p.fill('#lo-q-p1', '2'); await p.selectOption('#lo-s-b1', 'e'); await p.fill('#lo-t-b1', '15:00'); await p.selectOption('#lo-s-g1', 'm');
+    await p.fill('#lo-q-p1', '2'); await p.selectOption('#lo-s-b1', 'e'); await p.fill('#lo-t-b1', '15:00'); await p.selectOption('#lo-s-g1', 'm'); await p.selectOption('#lo-s-p1', 'e');
     await p.fill('#lo-note', 'Uniform please'); await p.waitForTimeout(150);
     let t = await text();
-    assert.match(t, /• Boys – 15 \(Evening, report 3:00 PM\)\n• PRO – 2\n• Ghati – 8 \(Morning\)\nTotal: 25 people/);
+    assert.match(t, /• Boys – 15 \(Evening, report 3:00 PM\)\n• PRO – 2 \(Evening\)\n• Ghati – 8 \(Morning\)\nTotal: 25 people/);
     assert.match(t, /Instructions: Uniform please/);
     assert.doesNotMatch(t, /₹/, 'no rates by default');
     await p.locator('#lo-rates').check(); await p.waitForTimeout(150); t = await text();
@@ -83,8 +88,8 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [{ id: 'vp1', venI
     assert.match(await text(), /Ingredients: provided by us/);
   });
 
-  await test('WhatsApp opens with the order (no name after Namaste, no client or private details); nothing saved', async () => {
-    await p.locator('#lo-wa').click(); await p.waitForTimeout(300);
+  await test('WhatsApp opens with the order (no name after Namaste, no client or private details); saved, no money changed', async () => {
+    await saveSend();
     const url = await p.evaluate(() => window.__opened.at(-1));
     assert.match(url, /^https:\/\/wa\.me\/(91)?9000000201\?text=Namaste!%20Labour%20order/);
     const msg = (await sent()).at(-1);
@@ -94,7 +99,10 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [{ id: 'vp1', venI
     const after = await dump();
     assert.deepEqual(after.expenses, before.expenses, 'no expense made or changed');
     assert.deepEqual(after.vPays, before.vPays, 'no payment');
-    assert.deepEqual(after.events.map(({ _rev, ...e }) => e), before.events.map(({ _rev, ...e }) => e), 'attendance, asked and the sheet unchanged');
+    assert.deepEqual(after.events.map(({ _rev, labourOrders, labourPlan, ...e }) => e), before.events.map(({ _rev, ...e }) => e), 'attendance, asked and the sheet unchanged');
+    const o = after.events[0].labourOrders;
+    assert.equal(o.length, 1); assert.equal(o[0].venId, 'ka'); assert.equal(o[0].messages.length, 1);
+    assert.equal(o[0].messages[0].text, msg, 'the saved words are the words sent'); assert.equal(o[0].messages[0].status, 'opened', 'opened and copied: not sent until marked');
   });
 
   await test('the same worker type with another contractor is its own order', async () => {
@@ -104,7 +112,7 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [{ id: 'vp1', venI
   });
 
   await test('no phone number: WhatsApp is off and says so; Copy still works', async () => {
-    await p.locator('#lo-who').selectOption('kn'); await p.waitForTimeout(200);
+    await p.locator('#lo-who').selectOption('kn'); await p.waitForTimeout(200); await p.selectOption('#lo-s-n1', 'n');
     assert.equal(await p.locator('#lo-wa').isDisabled(), true);
     assert.match(await p.locator('#lo-phone').innerText(), /no phone number/);
     await p.locator('[data-action="lo-copy"]').click(); await p.waitForTimeout(200);
@@ -112,9 +120,9 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [{ id: 'vp1', venI
   });
 
   await test('a blocked WhatsApp window is reported, not counted as sent', async () => {
-    await p.locator('#lo-who').selectOption('kb'); await p.waitForTimeout(150);
+    await p.locator('#lo-who').selectOption('kb'); await p.waitForTimeout(150); await p.selectOption('#lo-s-b2', 'e');
     await p.evaluate(() => { window.open = () => null; });
-    await p.locator('#lo-wa').click(); await p.waitForTimeout(200);
+    await saveSend();
     assert.match(await p.locator('#lo-err').innerText(), /WhatsApp did not open/);
   });
 
@@ -137,6 +145,7 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [{ id: 'vp1', venI
   const close = async () => { await p.keyboard.press('Escape'); await p.waitForTimeout(400); };
 
   await test('each contractor has their own draft: instructions, rates, ingredients and date do not carry over', async () => {
+    await p.evaluate(async d => { await (await import('./db.js')).importAllData(d, 'replace'); }, DATA);   // back to the sheet with no saved orders
     await openEvent(); await order('ka');
     await p.fill('#lo-note', 'PRIVATE FOR KAKA'); await p.locator('#lo-rates').check(); await p.locator('#lo-ingr').check(); await p.fill('#lo-date', day(7)); await p.waitForTimeout(150);
     await p.locator('#lo-who').selectOption('kb'); await p.waitForTimeout(200);
@@ -187,7 +196,7 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [{ id: 'vp1', venI
       assert.equal(await p.locator('#lo-q-n1').inputValue(), bad, 'kept as typed');
       assert.equal(new Set(await p.locator('[data-lo-line="n1"] .lo-grid').locator('input, select').evaluateAll(els => els.map(e => Math.round(e.getBoundingClientRect().bottom)))).size, 1, 'the message under People does not push Shift and Time down');
     }
-    await p.fill('#lo-q-n1', '10000'); await p.locator('[data-action="lo-copy"]').click(); await p.waitForTimeout(200);
+    await p.fill('#lo-q-n1', '10000'); await p.selectOption('#lo-s-n1', 'm'); await p.locator('[data-action="lo-copy"]').click(); await p.waitForTimeout(200);
     assert.match((await p.evaluate(() => window.__copied)).at(-1), /• Boys – 10000/);
     await close();
   });
@@ -213,19 +222,20 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [{ id: 'vp1', venI
     await close();
   });
 
-  await test('none of this changed a saved record', async () => {
+  await test('none of this changed an expense, a payment or the labour sheet', async () => {
     const base = await dump();
     await openEvent(); await order('ka'); await p.fill('#lo-q-p1', '2'); await p.locator('#lo-wa').click(); await p.waitForTimeout(200);
     await p.locator('#lo-who').selectOption('kb'); await p.locator('[data-action="lo-copy"]').click(); await p.waitForTimeout(200); await close();
     const after = await dump();
     assert.deepEqual(after.expenses, base.expenses); assert.deepEqual(after.vPays, base.vPays); assert.deepEqual(after.cPays, base.cPays);
-    assert.deepEqual(after.events.map(({ _rev, ...e }) => e), base.events.map(({ _rev, ...e }) => e));
+    assert.deepEqual(after.events.map(({ _rev, labourOrders, labourPlan, ...e }) => e), base.events.map(({ _rev, labourOrders, labourPlan, ...e }) => e));
   });
 
   await test('a closed order sheet leaves no error state behind (after its own errors were shown)', async () => {
     await openEvent(); await order('kb'); await p.fill('#lo-q-b2', '0'); await p.fill('#lo-date', '');
     await p.locator('#lo-wa').click(); await p.waitForTimeout(150);
-    assert.equal(await p.locator('#lo-modal [aria-invalid="true"]').count(), 2, 'the errors were shown');
+    assert.ok(await p.locator('#lo-modal [aria-invalid="true"]').count() >= 2, 'the errors were shown');
+    assert.equal(await p.locator('#lo-q-b2').getAttribute('aria-invalid'), 'true'); assert.equal(await p.locator('#lo-date').getAttribute('aria-invalid'), 'true');
     await close();
     assert.equal(await p.locator('[aria-invalid="true"], .field-error:not([hidden])').count(), 0);
   });

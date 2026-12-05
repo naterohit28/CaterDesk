@@ -85,11 +85,13 @@ DATA.photos = [{ id: 'ph1', evId: 'E0', expId: 'old1', mime: 'image/png', data: 
     await openEvent('E1');
     assert.equal(await p.locator('#lab-send [data-action="lab-send"]').count(), 5);
     await p.locator('#lab-send [data-action="lab-send"][data-id="ga"]').click(); await p.waitForSelector('#lo-modal.active');
-    await p.fill('#lo-q-' + await p.locator('#lo-rows [data-lo-line]').first().getAttribute('data-lo-line'), '3'); await p.locator('#lo-rates').check();
-    await p.locator('#lo-wa').click(); await p.waitForTimeout(300);
+    const k = await p.locator('#lo-rows [data-lo-line]').first().getAttribute('data-lo-line');
+    await p.fill('#lo-q-' + k, '3'); await p.selectOption('#lo-s-' + k, 'e'); await p.locator('#lo-rates').check();
+    // v6.5.0: Save & send saves the order, then WhatsApp opens from the "Send on WhatsApp" tap
+    await p.locator('#lo-wa').click(); await p.waitForSelector('#ask-modal.active'); await p.locator('#ask-actions .btn-wa').click(); await p.waitForTimeout(400);
     const url = await p.evaluate(() => window.__opened.at(-1)), msg = decodeURIComponent(url.split('text=')[1]);
     assert.match(url, /^https:\/\/wa\.me\/(91)?9000000101\?text=/);
-    assert.match(msg, /^Namaste! Labour order:\nDate: .*\nVenue: Sample Hall, Sample Area\n\nLabour required:\n• Ghati – 3 @ ₹700 per shift\n\nPlease confirm availability and numbers\. Thank you!$/);
+    assert.match(msg, /^Namaste! Labour order:\nDate: .*\nVenue: Sample Hall, Sample Area\n\nLabour required:\n• Ghati – 3 \(Evening\) @ ₹700 per shift\n\nPlease confirm availability and numbers\. Thank you!$/);
     assert.doesNotMatch(msg, /Sample Gala Event|Sample Ghati Contractor|Extra Ghati|Boys|Rojiya/, 'only their own lines, no event or contractor name');
   });
 

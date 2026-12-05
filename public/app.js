@@ -25,6 +25,7 @@ import { initLang, getLang, setLang } from './i18n.js';
 import { understand } from './nl.js';
 import { newRecoveryKey, parseRecoveryKey, differingGroups, keyIdOf, importBackupKey, encryptBackup, decryptBackup, readHeader, checkEnds } from './backup-crypto.js';
 import * as drive from './drive-backup.js';
+import * as LO from './labour-orders.js';
 import { DRIVE_CLIENT_ID, DRIVE_ORIGINS } from './drive-config.js';
 
 // Shown in Settings; bump with each release so the phone can confirm which code it runs
@@ -1584,29 +1585,59 @@ function labVenBox(r, i) {
   return `<div class="field" style="margin:0 0 var(--s2)"><label for="lab-ven-${i}">Contractor – ठेकेदार</label><select id="lab-ven-${i}" data-k="venId" data-prev="${esc(r.venId || '')}">
     <option value="">${r.venId ? 'No contractor' : 'Choose contractor (optional)'}</option>${[...mine, ...inCat, ...others].map(opt).join('')}${NEW_VENDOR_OPTS.map(o => `<option value="${o.v}">${esc(o.l)}</option>`).join('')}</select></div>`;
 }
-/* 6.4.0 Labour orders (owner, 4 Dec 2026). One message per contractor with only their own workers: one contractor who
-   sends boys, PRO and helpers gets one order; two contractors for the same worker type get one each. Previewed first.
-   The order asks for the number of people requested ("Asked for" on the sheet, or typed here), never the number who
-   came: attendance and money stay on the labour sheet. Shift, reporting time, date, instructions, rates and ingredients
-   are for this message only and are not saved. Rates are left out unless switched on. No name after Namaste (owner:
-   a saved name is often a nickname), no client or event name, no guest totals for shift workers, no private notes.
-   Nothing here saves anything or touches expenses; WhatsApp opening is not proof the message was sent. */
+/* 6.4.0 Labour orders (owner, 4 Dec 2026), saved from v6.5.0 Stage 2 (design rev 5 §3.2, §5, §7; CTO review of
+   Stage 1). One message per contractor with only their own workers: one contractor who sends boys, PRO and helpers gets
+   one order; two contractors for the same worker type get one each. Previewed first. The order asks for the number of
+   people requested ("Asked for" on the sheet, or typed here), never the number who came: attendance and money stay on
+   the labour sheet. Rates are left out unless switched on. No name after Namaste (owner: a saved name is often a
+   nickname), no client or event name, no guest totals for shift workers, no private notes.
+   v6.5.0: the order is SAVED (ev.labourOrders, with each shift line on a need in ev.labourPlan) by one checked event
+   save. Save & send saves it with its message "not sent yet", then a fresh tap opens WhatsApp; Copy saves and copies.
+   Opening or copying freezes the message; only the owner's "Mark sent" makes it sent (CD-651-01). Replies,
+   reductions, revisions, cancellation steps and "Give the rest" are each one checked save, all logged. Nothing here
+   makes, changes or removes an expense, attendance, a due or a payment. */
 const loRows = (ev, venId) => (ev.labour?.rows || []).map(labRow).filter(r => r.venId === venId && !isExtra(r));
-const loVens = ev => [...new Set((ev.labour?.rows || []).filter(r => r.venId && !isExtra(r) && D.vendors.some(v => v.id === r.venId)).map(r => r.venId))];
-/* Temporary order drafts (review of #133): one per contractor, so one contractor's instructions, rates, ingredients or
-   date never carry over to another; each starts with rates off. All drafts are dropped when the sheet closes (any way:
-   ×, Back, Escape) and rebuilt from the saved labour sheet when it opens again. */
-let loState = null;   // { evId, venId, drafts: { [venId]: { date, note, rates, ingr, rows: { [lineId]: { qty, shift, time } } } } }
+// Contractors with workers on the sheet, and any contractor holding a labour order for this event (e.g. given the rest)
+const loVens = ev => [...new Set([...(ev.labour?.rows || []).filter(r => r.venId && !isExtra(r)).map(r => r.venId), ...LO.ordersOf(ev).map(o => o.venId)])]
+  .filter(id => D.vendors.some(v => v.id === id));
+/* Unsaved drafts (review of #133): one per contractor, so one contractor's instructions, rates, ingredients or date
+   never carry over to another; each starts with rates off. All drafts are dropped when the sheet closes (any way:
+   ×, Back, Escape) and rebuilt from the saved order, else from the saved labour sheet, when it opens again. */
+let loState = null;   // { evId, venId, drafts: { [venId]: { date, note, rates, ingr, lang, rows: { [key]: {...} } } } }
 let loDraft = null;   // the shown contractor's draft
+const loNow = () => new Date().toISOString();
+const loEv = () => D.events.find(e => e.id === loState?.evId) || null;
+const loNeed = (ev, id) => (ev.labourPlan?.needs || []).find(n => n.id === id) || null;
 function loNewDraft(ev, venId) {
-  const rows = {};
-  for (const r of loRows(ev, venId)) if (!isJob(r)) rows[r.id] = { qty: Number(r.asked) > 0 ? String(r.asked) : '', shift: '', time: '' };
-  return { date: ev.date, note: '', rates: false, ingr: false, rows };
+  const o = LO.openOrderFor(ev, venId), rows = {};
+  let date = ev.date;
+  if (o) {
+    const first = o.draft.lines.find(l => l.kind === 'shift' && !l.gone), n1 = first && loNeed(ev, first.need);
+    if (n1) date = n1.date;
+    for (const l of o.draft.lines) {
+      if (l.gone) continue;
+      if (l.kind === 'cook') { rows[l.row] = { on: true, cook: true, lineId: l.id }; continue; }
+      const n = loNeed(ev, l.need);
+      rows[l.src || l.id] = { on: true, qty: String(l.qty), shift: n?.shift || '', time: l.time || '', role: n?.role || '', src: l.src || '', lineId: l.id };
+    }
+  }
+  for (const r of loRows(ev, venId)) {
+    if (rows[r.id]) { if (!rows[r.id].cook) rows[r.id].role = r.role; continue; }
+    rows[r.id] = isJob(r) ? { on: !o, cook: true } : { on: !o, qty: Number(r.asked) > 0 ? String(r.asked) : '', shift: '', time: '', role: r.role, src: r.id };
+  }
+  return { date, note: o?.draft.note || '', rates: !!o?.draft.rates, ingr: !!o?.draft.ingr, lang: o?.lang || 'en', rows };
 }
+// The lines in sheet order, then lines kept on the saved order whose sheet line is gone or moved (e.g. given the rest)
+function loKeys(ev, d = loDraft) {
+  const sheet = loRows(ev, loState.venId).map(r => r.id);
+  return [...sheet.filter(k => d.rows[k]), ...Object.keys(d.rows).filter(k => !sheet.includes(k))];
+}
+const loRowOf = (ev, k) => (ev.labour?.rows || []).map(labRow).find(r => r.id === k) || null;
 function loShow(ev, venId) {
   loState.venId = venId;
   loDraft = loState.drafts[venId] ||= loNewDraft(ev, venId);
   q('lo-date').value = loDraft.date || ''; q('lo-note').value = loDraft.note; q('lo-rates').checked = loDraft.rates; q('lo-ingr').checked = loDraft.ingr;
+  q('lo-lang').value = loDraft.lang;
   clearFieldErrors(); renderLabourOrder(true);
 }
 // The typed values, checked exactly as typed (nothing rounded): a whole number of people 1–10,000, a real date,
@@ -1617,22 +1648,53 @@ const loDateOk = v => /^\d{4}-\d{2}-\d{2}$/.test(v || '') && !isNaN(new Date(v +
 const loTimeOk = v => !v || /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 // Added up only when each worker type is on one line; the same type on two lines may be the same people on two shifts
 const loTotal = rows => new Set(rows.map(r => r.role)).size === rows.length;
-function labourOrderText(ev, venId, d = loDraft) {
-  const rows = loRows(ev, venId), shiftRows = rows.filter(r => !isJob(r)), jobs = rows.filter(isJob);
-  const o = r => d.rows[r.id] || {}, qty = r => loQtyOk(o(r).qty) ? Number(String(o(r).qty).trim()) : 0;
-  const people = n => `${n} ${n === 1 ? 'person' : 'people'}`;
-  const lines = shiftRows.map(r => { const when = [SHIFTS[o(r).shift] ? SHIFTS[o(r).shift].split(' – ')[0] : '', o(r).time && loTimeOk(o(r).time) ? `report ${fmtTime(o(r).time)}` : ''].filter(Boolean).join(', ');
-    return `• ${labName(r)} – ${qty(r) || '?'}${when ? ` (${when})` : ''}${d.rates && r.rate > 0 ? ` @ ${fmtCurrency(r.rate)} per shift` : ''}`; });
-  const total = shiftRows.reduce((s, r) => s + qty(r), 0);
+/* Message words in the order's language (Marathi messages, design §7.3). Worker types and shifts use the sheet's own
+   two names ("Boys – बॉईज"): the English half in English, the Marathi half in Marathi. */
+const LO_WORDS = {
+  en: { order: 'Labour order', cook: 'Cooking labour order', revision: 'Updated labour order (this replaces the earlier one)',
+    reduction: 'Fewer people needed. Updated labour order (this replaces the earlier one)', date: 'Date', venue: 'Venue', at: 'At the venue',
+    need: 'Labour required', total: 'Total', people: n => `${n} ${n === 1 ? 'person' : 'people'}`, report: 'report', per: 'per shift',
+    cooking: 'Cooking work', team: 'team size: please tell us how many', guests: 'guests', agreed: 'agreed', transport: 'with transport',
+    ingr: 'Ingredients: provided by us', note: 'Instructions', gone: 'No longer needed', close: 'Please confirm availability and numbers. Thank you!',
+    cancelled: 'Labour order cancelled', dont: 'Please do not send', sorry: 'Sorry for the trouble. Please reply so we know you got this. Thank you!', hi: 'Namaste!' },
+  mr: { order: 'मजूर ऑर्डर', cook: 'स्वयंपाक मजूर ऑर्डर', revision: 'बदललेली मजूर ऑर्डर (आधीच्या ऐवजी)',
+    reduction: 'कमी मजूर हवेत. बदललेली मजूर ऑर्डर (आधीच्या ऐवजी)', date: 'दिनांक', venue: 'ठिकाण', at: 'ठिकाणी',
+    need: 'लागणारे मजूर', total: 'एकूण', people: n => `${n} जण`, report: 'हजर', per: 'प्रति शिफ्ट',
+    cooking: 'स्वयंपाक काम', team: 'किती जण: कृपया कळवा', guests: 'पाहुणे', agreed: 'ठरलेले', transport: 'वाहतुकीसह',
+    ingr: 'सामान: आमच्याकडून', note: 'सूचना', gone: 'आता नको', close: 'कृपया उपलब्धता व संख्या कळवा. धन्यवाद!',
+    cancelled: 'मजूर ऑर्डर रद्द', dont: 'कृपया पाठवू नका', sorry: 'त्रासाबद्दल क्षमस्व. मिळाल्याचे कळवा. धन्यवाद!', hi: 'नमस्कार!' } };
+const loHalf = (pair, lang) => { const [en, mr] = String(pair || '').split(' – '); return lang === 'mr' && mr ? mr : en; };
+// The message for the shown draft: the same words the preview shows are the words saved and sent
+function labourOrderText(ev, venId, d = loDraft, kind = 'order', gone = []) {
+  const W = LO_WORDS[d.lang === 'mr' ? 'mr' : 'en'], L = d.lang === 'mr' ? 'mr' : 'en';
+  const keys = loKeys(ev, d).filter(k => d.rows[k]?.on);
+  const shiftKeys = keys.filter(k => !d.rows[k].cook), jobs = keys.filter(k => d.rows[k].cook).map(k => loRowOf(ev, k)).filter(Boolean);
+  const o = k => d.rows[k], qty = k => loQtyOk(o(k).qty) ? Number(String(o(k).qty).trim()) : 0;
+  const lines = shiftKeys.map(k => { const r = loRowOf(ev, k), x = o(k);
+    const when = [SHIFTS[x.shift] ? loHalf(SHIFTS[x.shift], L) : '', x.time && loTimeOk(x.time) ? `${W.report} ${fmtTime(x.time)}` : ''].filter(Boolean).join(', ');
+    return `• ${loHalf(x.role, L)} – ${qty(k) || '?'}${when ? ` (${when})` : ''}${d.rates && r?.rate > 0 ? ` @ ${fmtCurrency(r.rate)} ${W.per}` : ''}`; });
+  const total = shiftKeys.reduce((s, k) => s + qty(k), 0);
   // A cook's team size: the number given, or left to the contractor; with rates on, the agreed charge only (never the final bill)
-  const cooks = jobs.map(r => `• ${labName(r)} – ${[heads(r) ? people(heads(r)) : 'team size: please tell us how many', jobWhat(r), jobGuests(ev, r) ? `${jobGuests(ev, r)} guests` : '',
-    d.rates && Number(r.rate) > 0 ? `agreed ${fmtCurrency(Number(r.rate))}${r.fareIn ? ' with transport' : ''}` : ''].filter(Boolean).join(' · ')}`);
+  const cooks = jobs.map(r => `• ${loHalf(r.role, L)} – ${[heads(r) ? W.people(heads(r)) : W.team, jobWhat(r), jobGuests(ev, r) ? `${jobGuests(ev, r)} ${W.guests}` : '',
+    d.rates && Number(r.rate) > 0 ? `${W.agreed} ${fmtCurrency(Number(r.rate))}${r.fareIn ? ` ${W.transport}` : ''}` : ''].filter(Boolean).join(' · ')}`);
   const venue = venueNotes(ev), note = String(d.note || '').trim();
-  return `Namaste! ${shiftRows.length ? 'Labour order' : 'Cooking labour order'}:\n`
-    + `Date: ${loDateOk(d.date) ? fmtDate(d.date) : '?'}\nVenue: ${placeOf(ev, true) || '-'}\n` + (venue ? `At the venue: ${venue}\n` : '')
-    + (lines.length ? `\nLabour required:\n${lines.join('\n')}\n` + (loTotal(shiftRows) && shiftRows.length > 1 ? `Total: ${people(total)}\n` : '') : '')
-    + (cooks.length ? `\nCooking work:\n${cooks.join('\n')}\n` + (d.ingr ? 'Ingredients: provided by us\n' : '') : '')
-    + (note ? `\nInstructions: ${note}\n` : '') + `\nPlease confirm availability and numbers. Thank you!`;
+  const head = kind === 'revision' ? W.revision : kind === 'reduction' ? W.reduction : shiftKeys.length ? W.order : W.cook;
+  return `${W.hi} ${head}:\n`
+    + `${W.date}: ${loDateOk(d.date) ? fmtDate(d.date) : '?'}\n${W.venue}: ${placeOf(ev, true) || '-'}\n` + (venue ? `${W.at}: ${venue}\n` : '')
+    + (lines.length ? `\n${W.need}:\n${lines.join('\n')}\n` + (loTotal(shiftKeys.map(k => ({ role: o(k).role }))) && shiftKeys.length > 1 ? `${W.total}: ${W.people(total)}\n` : '') : '')
+    + (cooks.length ? `\n${W.cooking}:\n${cooks.join('\n')}\n` + (d.ingr ? `${W.ingr}\n` : '') : '')
+    + (gone.length ? `\n${W.gone}:\n${gone.map(g => `• ${loHalf(g, L)}`).join('\n')}\n` : '')
+    + (note ? `\n${W.note}: ${note}\n` : '') + `\n${W.close}`;
+}
+/* The cancellation message: what the contractor was last told (the newest SENT order, revision or reduction; if none
+   was marked sent, the newest one shown), so they know exactly which people not to send */
+function loCancelText(ev, order) {
+  const L = order.lang === 'mr' ? 'mr' : 'en', W = LO_WORDS[L];
+  const ms = (order.messages || []).filter(m => m.kind !== 'cancel' && ['opened', 'copied', 'sent'].includes(m.status));
+  const m = ms.filter(x => x.status === 'sent').at(-1) || ms.at(-1);
+  const ls = m?.terms?.lines || [], date = ls.find(t => t.date)?.date || ev.date;
+  return `${W.hi} ${W.cancelled}.\n${W.date}: ${fmtDate(date)}\n${W.venue}: ${placeOf(ev, true) || '-'}\n`
+    + (ls.length ? `\n${W.dont}:\n${ls.map(t => `• ${loHalf(t.role, L)}${t.kind === 'shift' ? ` – ${t.qty}` : ''}`).join('\n')}\n` : '') + `\n${W.sorry}`;
 }
 function openLabourOrder(venId) {
   const ev = D.events.find(e => e.id === curRef); if (!ev) return;
@@ -1642,67 +1704,292 @@ function openLabourOrder(venId) {
   q('lo-who').innerHTML = vens.map(id => `<option value="${esc(id)}"${id === venId ? ' selected' : ''}>${esc(venName(id))}</option>`).join('');
   q('lo-who-f').hidden = vens.length < 2;
   loShow(ev, venId);
-  openSheet('lo-modal', () => { loState = null; loDraft = null; clearFieldErrors(); loMsg(''); });   // no error state left behind
+  openSheet('lo-modal', () => { loState = null; loDraft = null; clearFieldErrors(); loMsg(''); refreshCurrent(); });   // no error state left behind
 }
 // Each wrong or missing box, by its own id, with what to fix
 function loErrors(ev) {
   const err = {};
   if (!loDateOk(loDraft.date)) err['lo-date'] = loDraft.date ? 'Not a real date – तारीख चुकीची' : 'Choose the date – तारीख निवडा';   // plain text: field messages are written as text
-  for (const r of loRows(ev, loState.venId).filter(r => !isJob(r))) {
-    const o = loDraft.rows[r.id] || {}, v = String(o.qty ?? '').trim();
-    if (!loQtyOk(v)) err[`lo-q-${r.id}`] = !v ? 'How many? – किती?' : `Whole number 1–${LO_MAX.toLocaleString('en-IN')} – पूर्ण संख्या`;
-    if (o.shift && !SHIFTS[o.shift]) err[`lo-s-${r.id}`] = 'Choose a shift – शिफ्ट निवडा';
-    if (!loTimeOk(o.time)) err[`lo-t-${r.id}`] = 'Not a real time – वेळ चुकीची';
+  for (const k of loKeys(ev)) {
+    const o = loDraft.rows[k]; if (!o?.on || o.cook) continue;
+    const v = String(o.qty ?? '').trim();
+    if (!loQtyOk(v)) err[`lo-q-${k}`] = !v ? 'How many? – किती?' : `Whole number 1–${LO_MAX.toLocaleString('en-IN')} – पूर्ण संख्या`;
+    if (!SHIFTS[o.shift]) err[`lo-s-${k}`] = 'Choose a shift – शिफ्ट निवडा';   // v6.5.0: an order line is for one day and shift
+    if (!loTimeOk(o.time)) err[`lo-t-${k}`] = 'Not a real time – वेळ चुकीची';
   }
   return err;
 }
+// What saving the shown draft would store (the module's own rules), for the preview and for the save itself
+function loForm(ev) {
+  const d = loDraft, lines = [];
+  for (const k of loKeys(ev)) {
+    const x = d.rows[k]; if (!x?.on) continue;
+    if (x.cook) { const r = loRowOf(ev, k); lines.push({ kind: 'cook', row: k, qty: r && heads(r) > 0 ? heads(r) : null }); continue; }
+    lines.push({ kind: 'shift', src: x.src || '', role: x.role, date: d.date, shift: x.shift, time: x.time || '', qty: Number(String(x.qty).trim()) });
+  }
+  return { venId: loState.venId, lang: d.lang, note: d.note, rates: d.rates, ingr: d.ingr, lines };
+}
+// Worker types the contractor was shown and that this message drops (a reduction or revision says so in words)
+function loGone(ev, order) {
+  const m = (order.messages || []).filter(x => x.kind !== 'cancel' && ['opened', 'copied', 'sent'].includes(x.status)).at(-1);
+  if (!m) return [];
+  const now = new Set(LO.currentTerms(ev, order).lines.map(t => t.id));
+  return m.terms.lines.filter(t => !now.has(t.id)).map(t => t.role);
+}
+/* The save, worked out without saving: the stored order and plan after Save & send / Copy, the kind of message and its
+   words. Throws (nothing saved) if the module refuses. */
+function loPlan(ev, now = loNow()) {
+  const saved = LO.saveOrderDraft(ev, loForm(ev), uid, now);
+  let next = { ...ev, labourOrders: saved.labourOrders, labourPlan: saved.labourPlan };
+  const o = next.labourOrders.find(x => x.id === saved.orderId), kind = LO.messageKind(next, o);
+  if (!kind) return { orderId: o.id, kind: '', fields: { labourOrders: saved.labourOrders, labourPlan: saved.labourPlan } };
+  const text = labourOrderText(next, loState.venId, loDraft, kind, kind === 'order' ? [] : loGone(next, o));
+  const m = LO.prepareMessage(next, o.id, text, now, kind);
+  return { orderId: o.id, kind, v: m.v, text, fields: { labourOrders: m.labourOrders, labourPlan: saved.labourPlan } };
+}
+/* One checked save of the event: the orders, the plan when given, and 6.4.0's cook `confirmed` tick recalculated from
+   the orders in the same save (§6.3). patchEvent → putChecked refuses a stale copy, and db.js refuses any change to
+   history (labourHistoryProblem) inside the same transaction. */
+async function loSave(fields) {
+  const ev = loEv(); if (!ev) throw new Error('This event is no longer here');
+  const patch = { labourOrders: fields.labourOrders };
+  if (fields.labourPlan) patch.labourPlan = fields.labourPlan;
+  const rows = LO.syncCookFlags(ev, fields.labourOrders, D.vendors);
+  if (rows) patch.labour = { ...ev.labour, rows };
+  return patchEvent(ev.id, patch);
+}
+// After a save, the shown draft is rebuilt from what was stored
+function loReload() {
+  const ev = loEv(); if (!ev || !loState) return;
+  delete loState.drafts[loState.venId];
+  const vens = loVens(ev);   // a contractor just given the rest appears in the list
+  q('lo-who').innerHTML = vens.map(id => `<option value="${esc(id)}"${id === loState.venId ? ' selected' : ''}>${esc(venName(id))}</option>`).join('');
+  q('lo-who-f').hidden = vens.length < 2;
+  loShow(ev, loState.venId);
+}
+async function loDo(fn, ok) {
+  const ev = loEv(); if (!ev) return false;
+  try { const r = fn(ev); if (r && r.changed === false) { loReload(); return true; } await loSave(r); }
+  catch (e) { loReload(); loMsg(esc(e.message || 'Could not save. Nothing was saved. – जतन झाले नाही')); return false; }
+  loReload(); if (ok) showToast(ok); return true;
+}
+const LO_STATE = { draft: ['Saved, not sent yet', 'जतन, अजून पाठवले नाही'], untold: ['Change not yet told', 'बदल अजून कळवला नाही'],
+  opened: ['WhatsApp opened – not marked sent', 'WhatsApp उघडले – पाठवले म्हणून नोंद नाही'], copied: ['Copied – not marked sent', 'कॉपी केले – पाठवले म्हणून नोंद नाही'],
+  sent: ['Sent – awaiting reply', 'पाठवले – उत्तराची वाट'], partly: ['Partly confirmed', 'काही पक्के'], confirmed: ['Confirmed', 'पक्के'],
+  review: ['Check this order', 'ऑर्डर तपासा'], cancelled: ['Cancelled', 'रद्द'] };
+const LO_PROBLEM = { 'event-moved': ['The event date changed: check the days', 'कार्यक्रमाची तारीख बदलली: दिवस तपासा'],
+  'need-removed': ['A line\'s day and shift is no longer in the plan', 'एका ओळीचा दिवस/शिफ्ट आता नाही'], 'line-removed': ['A cook line was removed from the sheet', 'एक आचारी ओळ काढली'],
+  'contractor-removed': ['This contractor was removed from Vendors', 'हा ठेकेदार काढला'] };
+// The order's own state in words, with what can be done next (each a separate tap)
+function loStatusHtml(ev, o) {
+  if (!o) return '';
+  const st = LO.orderState(ev, o, D.vendors), btn = (a, en, mr, extra = '') => `<button type="button" class="btn-sm" data-action="${a}"${extra}>${tr(en, mr)}</button>`;
+  const pend = LO.awaitingSent(o), parts = [];
+  let words = tr(...LO_STATE[st.state === 'prepared' ? 'draft' : st.state] || LO_STATE.draft);
+  if (st.state === 'cancelled') {
+    const c = o.cancel, m = (o.messages || []).filter(x => x.kind === 'cancel').at(-1);
+    words += ' · ' + (c.ack ? tr('cancellation acknowledged', 'रद्द केल्याचे कळले') : c.comm === 'sent' ? tr('cancellation sent – not acknowledged yet', 'रद्द कळवले – उत्तर नाही')
+      : !LO.wasShown(o) ? '' : m && m.status !== 'prepared' ? tr('cancellation opened – not marked sent', 'रद्द संदेश उघडला – पाठवले नोंद नाही')
+      : tr('contractor not told yet: they still expect the people', 'ठेकेदाराला अजून कळवले नाही'));
+    if (c.comm !== 'sent' && LO.wasShown(o)) parts.push(m && m.status === 'prepared' || !m ? btn('lo-cxl-send', 'Send cancellation', 'रद्द कळवा') : btn('lo-sent', 'Mark cancellation sent', 'रद्द पाठवले', ` data-id="${m.v}"`));
+    if (c.comm === 'sent' && !c.ack) parts.push(btn('lo-cxl-ack', 'Contractor acknowledged', 'ठेकेदाराने मान्य केले'));
+    if (c.comm !== 'sent') parts.push(btn('lo-withdraw', 'Take back the cancellation', 'रद्द मागे घ्या'));
+  } else {
+    if (st.state === 'review') words += ': ' + st.problems.map(p => tr(...LO_PROBLEM[p.problem])).join(' · ');
+    if (st.state === 'untold') words += ': ' + tr('tap Save & send to tell them', 'कळवण्यासाठी जतन व पाठवा दाबा');
+    if (st.state === 'review' && st.problems.some(p => p.problem === 'event-moved')) parts.push(btn('lo-days', 'I have checked the days', 'दिवस तपासले'));
+    if (pend) parts.push(btn('lo-sent', 'Mark sent', 'पाठवले', ` data-id="${pend.v}"`));
+    if ((o.messages || []).some(m => m.status === 'prepared')) parts.push(btn('lo-again', 'Send on WhatsApp', 'WhatsApp वर पाठवा'));
+    if (LO.wasShown(o)) parts.push(btn('lo-cancel', 'Cancel order', 'ऑर्डर रद्द'));
+    else parts.push(btn('lo-delete', 'Delete draft', 'मसुदा काढा'));
+  }
+  if ((o.log || []).length > 1) parts.push(btn('lo-history', 'History', 'इतिहास'));
+  return `<div class="meta" data-lo-state="${esc(st.state)}" style="margin-bottom:var(--s2)">${words}</div>${parts.length ? `<div class="lo-acts" style="display:flex;flex-wrap:wrap;gap:var(--s2)">${parts.join('')}</div>` : ''}`;
+}
+// One line's reply in words: confirmed (for how many), declined, changed since, or still to be answered
+function loLineHtml(ev, o, lineId) {
+  const l = o && !o.cancel ? o.draft.lines.find(x => x.id === lineId && !x.gone) : null;
+  if (!l || !LO.wasShown(o)) return '';
+  const c = LO.lineConfirmation(ev, o, l), sent = (o.messages || []).some(m => m.status === 'sent' && m.kind !== 'cancel' && m.terms.lines.some(t => t.id === l.id));
+  const words = c.state === 'valid' ? (l.kind === 'cook' ? tr('Accepted', 'होकार') : (c.to ?? 0) >= l.qty ? tr(`Confirmed ${c.to}`, `${c.to} पक्के`) + ((c.to ?? 0) > l.qty ? ` <span class="due">${tr(`${c.to - l.qty} more than asked`, `${c.to - l.qty} जास्त`)}</span>` : '')
+      : `<span class="due">${tr(`Confirmed ${c.to} of ${l.qty}`, `${l.qty} पैकी ${c.to} पक्के`)}</span>`)
+    : c.state === 'declined' ? `<span class="due">${tr('Declined', 'नकार')}</span>` : c.state === 'changed' ? `<span class="due">${tr('Changed since they confirmed: confirm again', 'बदल झाला: पुन्हा विचारा')}</span>`
+    : sent ? tr('Awaiting reply', 'उत्तराची वाट') : tr('Not marked sent yet', 'पाठवले नोंद नाही');
+  const rest = LO.lineUnfilled(ev, o, l);
+  return `<div class="meta" data-lo-reply="${esc(l.id)}" style="display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center;margin-top:var(--s1)"><span>${words}</span>`
+    + (sent ? `<button type="button" class="btn-sm" data-action="lo-reply" data-id="${esc(l.id)}">${tr('Reply', 'उत्तर')}</button>` : '')
+    + (rest > 0 ? `<button type="button" class="btn-sm" data-action="lo-give" data-id="${esc(l.id)}">${tr(`Give the other ${rest} to another contractor`, `उरलेले ${rest} दुसऱ्याला द्या`)}</button>` : '') + `</div>`;
+}
 function renderLabourOrder(rebuild) {
-  const ev = D.events.find(e => e.id === loState?.evId); if (!ev || !loDraft) return;
-  const ven = D.vendors.find(v => v.id === loState.venId), rows = loRows(ev, loState.venId), phone = phoneDigits(ven?.phone);
+  const ev = loEv(); if (!ev || !loDraft) return;
+  const ven = D.vendors.find(v => v.id === loState.venId), phone = phoneDigits(ven?.phone);
+  const order = LO.openOrderFor(ev, loState.venId) || LO.ordersOf(ev).filter(o => o.venId === loState.venId).at(-1) || null;
+  const live = order && !order.cancel ? order : null;
   if (rebuild) {
-    q('lo-rows').innerHTML = rows.map(r => isJob(r) ? `
-      <div class="row" style="min-height:52px" data-lo-job="${esc(r.id)}"><div class="row-ic">${icon('users', 18)}</div>
-        <div class="row-body"><div class="title-sm" data-nl>${esc(labName(r))}</div>
-          <div class="meta">${stageChip(r)} ${esc([heads(r) ? `${heads(r)} ${heads(r) === 1 ? 'person' : 'people'}` : '', jobWhat(r)].filter(Boolean).join(' · '))}${heads(r) ? '' : ` <span data-lo-team>${tr('team size: contractor tells us', 'किती जण: ठेकेदार सांगेल')}</span>`}</div></div></div>` : `
-      <div class="lo-line" data-lo-line="${esc(r.id)}">
-        <div class="title-sm" data-nl>${esc(labName(r))}${Number(r.asked) > 0 ? '' : ` <span class="meta">${tr('· not asked yet on the sheet', '· यादीत मागितले नाही')}</span>`}</div>
+    const keys = loKeys(ev);
+    q('lo-rows').innerHTML = keys.map(k => { const x = loDraft.rows[k], r = loRowOf(ev, k), on = `<label class="check-row" style="margin:0"><input type="checkbox" data-lo-k="on"${x.on ? ' checked' : ''}><span>${tr('On this order', 'या ऑर्डरमध्ये')}</span></label>`;
+      return x.cook ? `
+      <div class="row" style="min-height:52px;flex-wrap:wrap" data-lo-job="${esc(k)}" data-lo-line="${esc(k)}"><div class="row-ic">${icon('users', 18)}</div>
+        <div class="row-body"><div class="title-sm" data-nl>${esc(r ? labName(r) : tr('Cook line removed from the sheet', 'आचारी ओळ काढली'))}</div>
+          ${r ? `<div class="meta">${stageChip(r)} ${esc([heads(r) ? `${heads(r)} ${heads(r) === 1 ? 'person' : 'people'}` : '', jobWhat(r)].filter(Boolean).join(' · '))}${heads(r) ? '' : ` <span data-lo-team>${tr('team size: contractor tells us', 'किती जण: ठेकेदार सांगेल')}</span>`}</div>` : ''}
+          ${live ? on : ''}${loLineHtml(ev, live, x.lineId)}</div></div>` : `
+      <div class="lo-line" data-lo-line="${esc(k)}">
+        <div class="title-sm" data-nl>${esc(short(x.role))}${!r ? ` <span class="meta">${tr('· not on your sheet for this contractor', '· या ठेकेदाराच्या यादीत नाही')}</span>` : Number(r.asked) > 0 ? '' : ` <span class="meta">${tr('· not asked yet on the sheet', '· यादीत मागितले नाही')}</span>`}</div>
+        ${live ? on : ''}
         <div class="lo-grid">
-          <div class="field" style="margin:0"><label for="lo-q-${esc(r.id)}">${tr('People', 'किती जण')}</label><input type="number" id="lo-q-${esc(r.id)}" data-lo-k="qty" min="1" max="${LO_MAX}" step="1" inputmode="numeric" value="${esc(loDraft.rows[r.id]?.qty || '')}"></div>
-          <div class="field" style="margin:0"><label for="lo-s-${esc(r.id)}">${tr('Shift', 'शिफ्ट')}</label><select id="lo-s-${esc(r.id)}" data-lo-k="shift"><option value="">–</option>${Object.entries(SHIFTS).map(([k, l]) => `<option value="${k}"${loDraft.rows[r.id]?.shift === k ? ' selected' : ''}>${esc(l.split(' – ')[0])}</option>`).join('')}</select></div>
-          <div class="field" style="margin:0"><label for="lo-t-${esc(r.id)}">${tr('Time', 'वेळ')}</label><input type="time" id="lo-t-${esc(r.id)}" data-lo-k="time" value="${esc(loDraft.rows[r.id]?.time || '')}"></div>
-        </div></div>`).join('');
+          <div class="field" style="margin:0"><label for="lo-q-${esc(k)}">${tr('People', 'किती जण')}</label><input type="number" id="lo-q-${esc(k)}" data-lo-k="qty" min="1" max="${LO_MAX}" step="1" inputmode="numeric" value="${esc(x.qty || '')}"></div>
+          <div class="field" style="margin:0"><label for="lo-s-${esc(k)}">${tr('Shift', 'शिफ्ट')}</label><select id="lo-s-${esc(k)}" data-lo-k="shift"><option value="">–</option>${Object.entries(SHIFTS).map(([s, l]) => `<option value="${s}"${x.shift === s ? ' selected' : ''}>${esc(l.split(' – ')[0])}</option>`).join('')}</select></div>
+          <div class="field" style="margin:0"><label for="lo-t-${esc(k)}">${tr('Time', 'वेळ')}</label><input type="time" id="lo-t-${esc(k)}" data-lo-k="time" value="${esc(x.time || '')}"></div>
+        </div>${loLineHtml(ev, live, x.lineId)}</div>`; }).join('');
     const loose = (ev.labour?.rows || []).filter(r => !isExtra(r) && !r.venId).length;
     q('lo-loose').innerHTML = loose ? tr(`${loose} worker line${loose === 1 ? ' has' : 's have'} no contractor: choose one on the labour sheet to order them.`, `${loose} ओळींना ठेकेदार नाही: मजूर यादीत निवडा.`) : '';
-    q('lo-ingr-f').hidden = !rows.some(isJob);
-    q('lo-rates-f').hidden = !rows.some(r => Number(r.rate) > 0);
+    q('lo-ingr-f').hidden = !keys.some(k => loDraft.rows[k].cook);
+    q('lo-rates-f').hidden = !keys.some(k => Number(loRowOf(ev, k)?.rate) > 0);
+    q('lo-status').innerHTML = loStatusHtml(ev, order);
+    q('lo-status').hidden = !order;
   }
   q('lo-phone').innerHTML = phone ? `WhatsApp: ${esc(ven.phone)}`
     : `<span class="due">${tr(`${esc(ven?.name || '')} has no phone number: add it in Vendors, or copy the order.`, `फोन नंबर नाही: Vendors मध्ये जोडा, किंवा कॉपी करा.`)}</span>`;
   q('lo-wa').disabled = !phone;
-  q('lo-text').textContent = labourOrderText(ev, loState.venId);
+  // The preview: the exact words Save & send would save (or, with nothing new to tell, the message already prepared)
+  let kind = live && LO.wasShown(live) ? 'revision' : 'order', gone = [];
+  if (!Object.keys(loErrors(ev)).length) {
+    try { const saved = LO.saveOrderDraft(ev, loForm(ev), uid, loNow()), next = { ...ev, ...saved }, o = next.labourOrders.find(x => x.id === saved.orderId);
+      kind = LO.messageKind(next, o); if (kind && kind !== 'order') gone = loGone(next, o); } catch { /* shown when saving */ }
+  }
+  const pending = live && (live.messages || []).filter(m => m.kind !== 'cancel').at(-1);
+  q('lo-text').textContent = kind ? labourOrderText(ev, loState.venId, loDraft, kind, gone)
+    : pending ? pending.text : labourOrderText(ev, loState.venId, loDraft);
+  q('lo-nothing').hidden = !!kind || !live;
   loMsg('');
 }
-// Copy and WhatsApp go only with every box right; each wrong box says what to fix and the first one gets focus
 // The sheet's own message line: hidden whenever it has nothing to say, like every other error slot (an empty visible
 // error box counts as an error state for screen readers and the form checks)
 function loMsg(html) { const el = q('lo-err'); el.innerHTML = html; el.hidden = !html; }
+// Copy and Save & send go only with every box right; each wrong box says what to fix and the first one gets focus
 function loReady() {
-  const ev = D.events.find(e => e.id === loState?.evId); if (!ev || !loDraft) return null;
+  const ev = loEv(); if (!ev || !loDraft) return false;
   const err = loErrors(ev);
-  if (Object.keys(err).length) {
-    showFieldErrors(err);
-    loMsg(tr('Fix the marked boxes first', 'खूण केलेले बॉक्स दुरुस्त करा')); return null;
+  if (!loKeys(ev).some(k => loDraft.rows[k]?.on)) { loMsg(tr('Tick at least one line for this order', 'किमान एक ओळ निवडा')); return false; }
+  if (Object.keys(err).length) { showFieldErrors(err); loMsg(tr('Fix the marked boxes first', 'खूण केलेले बॉक्स दुरुस्त करा')); return false; }
+  return true;
+}
+// WhatsApp opened (a fresh tap) or not: the message is frozen as opened, never counted as sent
+async function loOpened(orderId, v, res) {
+  if (res === 'blocked') { loMsg(esc('WhatsApp did not open. It is saved as not sent yet: try Send on WhatsApp again, or copy it. – WhatsApp उघडले नाही')); return; }
+  if (res !== 'wa') return;
+  if (await loDo(ev => LO.exposeMessage(ev, orderId, v, 'opened', loNow()))) showToast('WhatsApp opened: press send there, then tap Mark sent – तिथे पाठवा, मग "पाठवले" दाबा');
+}
+async function loOfferWa(orderId, v) {
+  const ev = loEv(), o = LO.ordersOf(ev).find(x => x.id === orderId), m = o?.messages.find(x => x.v === v);
+  const ven = D.vendors.find(x => x.id === o?.venId), phone = phoneDigits(ven?.phone);
+  if (!m) return;
+  if (!phone) { loMsg(tr('Saved. This contractor has no phone number: copy the message instead.', 'जतन केले. फोन नंबर नाही: कॉपी करा.')); return; }
+  const res = await askSheet({ title: 'Saved – now send it – जतन, आता पाठवा',
+    message: `The message for ${ven.name} is saved in CaterDesk as not sent yet. Tap Send to open it in WhatsApp. It counts as sent only when you tap Mark sent.`,
+    actions: [{ label: 'Send on WhatsApp – पाठवा', style: 'btn-wa', run: () => openWa(phone, m.text) }] });
+  await loOpened(orderId, v, res);
+}
+async function sendLabourOrder() {
+  if (!loReady()) return;
+  const ev = loEv(), live = LO.openOrderFor(ev, loState.venId);
+  let plan;
+  try { plan = loPlan(ev); } catch (e) { loMsg(esc(e.message)); return; }
+  if (!plan.kind) {
+    const m = live && ((live.messages || []).filter(x => x.status === 'prepared').at(-1) || LO.awaitingSent(live));
+    if (!m) { loMsg(tr('Nothing new to tell: they already have this order.', 'नवीन काही नाही: ही ऑर्डर आधीच कळवली.')); return; }
+    return loOfferWa(live.id, m.v);
   }
-  return labourOrderText(ev, loState.venId);
+  if (!await loDo(() => plan.fields)) return;
+  await loOfferWa(plan.orderId, plan.v);
 }
-function sendLabourOrder() {
-  const text = loReady(); if (text == null) return;
-  const ven = D.vendors.find(v => v.id === loState.venId), phone = phoneDigits(ven?.phone);
-  if (!phone) { showToast('No phone number – copy the order instead', 'error'); return; }
-  if (openWa(phone, text) === 'blocked') { loMsg(esc('WhatsApp did not open. Try again, or copy the order. – WhatsApp उघडले नाही')); return; }
-  showToast('WhatsApp opened: press send there – WhatsApp उघडले, तिथे पाठवा');
+// Copy: saves the order with its message and copies those words in the same tap; copied is frozen, not sent
+async function copyLabourOrder() {
+  if (!loReady()) return;
+  const ev = loEv(), live = LO.openOrderFor(ev, loState.venId);
+  let plan;
+  try { plan = loPlan(ev); } catch (e) { loMsg(esc(e.message)); return; }
+  let orderId = plan.orderId, v = plan.v, text = plan.text, fields = plan.fields;
+  if (!plan.kind) {
+    const m = live && ((live.messages || []).filter(x => x.status === 'prepared').at(-1) || LO.awaitingSent(live) || LO.lastShown(live));
+    if (!m) { loMsg(tr('Nothing new to tell: they already have this order.', 'नवीन काही नाही: ही ऑर्डर आधीच कळवली.')); return; }
+    v = m.v; text = m.text; fields = null;
+  }
+  await copyText(nameFreeGreeting(text));
+  const at = loNow();
+  await loDo(cur => { const base = fields ? { ...cur, labourOrders: fields.labourOrders, labourPlan: fields.labourPlan } : cur;
+    const r = LO.exposeMessage(base, orderId, v, 'copied', at);
+    return { labourOrders: r.labourOrders, ...(fields ? { labourPlan: fields.labourPlan } : {}), changed: !!fields || r.changed }; });
 }
-function copyLabourOrder() { const text = loReady(); if (text != null) copyText(text); }
+// The order's actions, each one checked save (design §7, CD-651-01 to 03)
+function loOrder() { const ev = loEv(); return ev ? (LO.openOrderFor(ev, loState.venId) || LO.ordersOf(ev).filter(o => o.venId === loState.venId).at(-1) || null) : null; }
+async function loMarkSent(v) {
+  const o = loOrder(); if (!o) return;
+  await loDo(ev => LO.markSent(ev, o.id, Number(v), loNow()), 'Marked sent – पाठवले');
+}
+async function loReply(lineId) {
+  const o = loOrder(), l = o?.draft.lines.find(x => x.id === lineId); if (!l) return;
+  const ev = loEv(), n = l.kind === 'shift' ? loNeed(ev, l.need) : null;
+  const what = l.kind === 'cook' ? esc(short(loRowOf(ev, l.row)?.role || '')) : `${esc(short(n?.role || ''))} · ${esc(fmtDate(n?.date))} · ${esc(SHIFTS[n?.shift]?.split(' – ')[0] || '')}`;
+  const res = await askSheet({ title: `Reply from ${venName(o.venId)} – उत्तर`, message: '',
+    html: `<div class="meta" style="margin:var(--s2) 0">${what}</div>${l.kind === 'shift' ? `<div class="field"><label for="lo-reply-n">${tr(`How many can come? (you asked for ${l.qty})`, `किती येतील? (${l.qty} मागितले)`)}</label><input type="number" id="lo-reply-n" min="0" max="${LO_MAX}" step="1" inputmode="numeric" value="${l.qty}"></div>` : ''}`,
+    actions: [{ label: l.kind === 'cook' ? 'Accepted – होकार' : 'Confirmed – पक्के', run: () => ({ k: 'confirmed', to: l.kind === 'shift' ? String(q('lo-reply-n').value).trim() : null }) },
+      { label: 'Declined – नकार', style: 'btn-secondary', value: { k: 'declined' } }] });
+  if (!res) return;
+  if (res.k === 'confirmed' && l.kind === 'shift' && !/^\d+$/.test(res.to)) { loMsg(tr('How many can come: a whole number from 0', 'किती येतील: पूर्ण संख्या')); return; }
+  await loDo(cur => LO.recordReply(cur, o.id, lineId, res.k === 'confirmed' && l.kind === 'shift' ? { k: 'confirmed', to: Number(res.to) } : res, loNow()), 'Reply saved – उत्तर जतन');
+}
+// "Give the rest to another contractor" (§6.2): one save; the id makes a second tap (or a retry) a no-op
+async function loGive(lineId) {
+  const o = loOrder(), ev = loEv(), l = o?.draft.lines.find(x => x.id === lineId); if (!l) return;
+  const rest = LO.lineUnfilled(ev, o, l), n = loNeed(ev, l.need);
+  const [mine, inCat, others] = labContractors(n?.role || '', '');
+  const opts = [...mine, ...inCat, ...others].filter(v => v.id !== o.venId);
+  if (!opts.length) { loMsg(tr('Add the other contractor in Vendors first', 'आधी Vendors मध्ये दुसरा ठेकेदार जोडा')); return; }
+  const xfer = uid('XF');
+  const to = await askSheet({ title: `Give the other ${rest} – उरलेले ${rest} द्या`,
+    message: `${venName(o.venId)} keeps what they confirmed and is told the new number with the next message. The other contractor gets ${rest} on the same day and shift, saved as not sent yet.`,
+    html: `<div class="field" style="margin-top:var(--s2)"><label for="lo-give-to">${tr('To contractor', 'ठेकेदार')}</label><select id="lo-give-to">${opts.map(v => `<option value="${esc(v.id)}">${esc(v.name)}</option>`).join('')}</select></div>`,
+    actions: [{ label: 'Give – द्या', run: () => q('lo-give-to').value }] });
+  if (!to) return;
+  if (await loDo(cur => LO.transferRest(cur, o.id, lineId, to, xfer, uid, loNow()), `Given to ${venName(to)}: open their order to send it – त्यांची ऑर्डर पाठवा`)) renderLabourOrder(true);
+}
+async function loCancel() {
+  const o = loOrder(); if (!o || o.cancel) return;
+  const res = await askSheet({ title: 'Cancel this order? – ऑर्डर रद्द?',
+    message: `${venName(o.venId)} still expects the people until you send the cancellation and mark it sent. Attendance and expenses already recorded stay as they are.`,
+    html: `<div class="field" style="margin-top:var(--s2)"><label for="lo-cxl-why">${tr('Reason (optional)', 'कारण (ऐच्छिक)')}</label><input id="lo-cxl-why" maxlength="200"></div>`,
+    actions: [{ label: 'Cancel order – रद्द करा', style: 'btn-danger', run: () => ({ why: q('lo-cxl-why').value }) }], cancel: 'Keep it – ठेवा' });
+  if (!res) return;
+  const at = loNow();
+  if (!await loDo(ev => { const c = LO.cancelOrder(ev, o.id, res.why, at), next = { ...ev, labourOrders: c.labourOrders };
+    return LO.prepareMessage(next, o.id, loCancelText(next, next.labourOrders.find(x => x.id === o.id)), at, 'cancel'); }, 'Cancelled in CaterDesk: now send the cancellation – आता रद्द कळवा')) return;
+  await loCxlSend();
+}
+async function loCxlSend() {
+  const o = loOrder(); if (!o?.cancel) return;
+  let m = (o.messages || []).filter(x => x.kind === 'cancel' && x.status === 'prepared').at(-1);
+  if (!m) { if (!await loDo(ev => LO.prepareMessage(ev, o.id, loCancelText(ev, o), loNow(), 'cancel'))) return; m = (loOrder().messages || []).at(-1); }
+  await loOfferWa(o.id, m.v);
+}
+async function loAgain() {
+  const o = loOrder(), m = o && ((o.messages || []).filter(x => x.status === 'prepared').at(-1)); if (m) await loOfferWa(o.id, m.v);
+}
+async function loHistory() {
+  const o = loOrder(); if (!o) return;
+  const ev = loEv(), lineName = id => { const l = o.draft.lines.find(x => x.id === id); if (!l) return ''; return short(l.kind === 'cook' ? loRowOf(ev, l.row)?.role : loNeed(ev, l.need)?.role) || ''; };
+  const K = { created: 'Order made', qty: 'Number changed', time: 'Time changed', added: 'Line added', gone: 'Line removed', exposed: 'Message frozen', sent: 'Marked sent',
+    confirmed: 'Confirmed', declined: 'Declined', 'transfer-out': 'Given to another contractor', 'transfer-in': 'Received from another contractor', 'cancel-prepared': 'Cancellation prepared',
+    'cancel-sent': 'Cancellation sent', 'cancel-ack': 'Cancellation acknowledged', reopened: 'Cancellation taken back', reviewed: 'Days checked after the event moved' };
+  const rows = (o.log || []).slice().reverse().map(e => `<div class="row" style="min-height:44px"><div class="row-body"><div class="title-sm">${esc(K[e.k] || e.k)}${e.line ? ` · ${esc(lineName(e.line))}` : ''}${e.to !== undefined && e.to !== null ? ` · ${esc(String(e.to))}` : ''}${e.v ? ` · v${e.v}` : ''}</div>
+    <div class="meta">${esc(new Date(e.at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit' }))}${e.k === 'exposed' && e.note ? ` · ${esc(e.note)}` : ''}${e.from && e.k === 'transfer-in' ? ` · ${esc(venName(e.from))}` : ''}</div></div></div>`).join('');
+  await askSheet({ title: `History – ${venName(o.venId)}`, html: `<div class="card list" style="margin-top:var(--s2)" data-lo-history>${rows}</div>`, actions: [], cancel: 'Close – बंद' });
+}
+async function loDelete() {
+  const o = loOrder(); if (!o || LO.wasShown(o)) return;
+  const ok = await askSheet({ title: 'Delete this draft? – मसुदा काढायचा?', message: 'It was never shown to the contractor.', actions: [{ label: 'Delete – काढा', style: 'btn-danger', value: true }], cancel: 'Keep – ठेवा' });
+  if (ok) await loDo(ev => LO.deleteDraftOrder(ev, o.id), 'Draft deleted – मसुदा काढला');
+}
 /* 6.2.1 compact sheet (owner: a big event has 4-5 types of labour plus specialist cooks): the lines are grouped as
    workers by shift, cooks by order, and fare and fees. Each line is one summary row; tapping it opens its boxes, one
    line at a time. A new line opens ready to fill. Only the drawing changed: the same boxes, money and saved data. */
@@ -8044,6 +8331,17 @@ function bindAllEvents() {
       case 'lab-send':     openLabourOrder(id); break;
       case 'lo-wa':        sendLabourOrder(); break;
       case 'lo-copy':      copyLabourOrder(); break;
+      case 'lo-sent':      loMarkSent(id); break;
+      case 'lo-reply':     loReply(id); break;
+      case 'lo-give':      loGive(id); break;
+      case 'lo-cancel':    loCancel(); break;
+      case 'lo-cxl-send':  loCxlSend(); break;
+      case 'lo-cxl-ack':   { const o = loOrder(); if (o) loDo(ev => LO.ackCancel(ev, o.id, loNow()), 'Saved – जतन'); break; }
+      case 'lo-withdraw':  { const o = loOrder(); if (o) loDo(ev => LO.withdrawCancel(ev, o.id, loNow()), 'Cancellation taken back – रद्द मागे'); break; }
+      case 'lo-days':      { const o = loOrder(); if (o) loDo(ev => LO.checkDays(ev, o.id, loNow()), 'Days checked: send the change and ask them to confirm again – बदल कळवा'); break; }
+      case 'lo-again':     loAgain(); break;
+      case 'lo-history':   loHistory(); break;
+      case 'lo-delete':    loDelete(); break;
       case 'buy-new':      openBuyModal({ key: id }); break;
       case 'buy-status':   buyAction(id); break;
       case 'order-new':    openOrderModal({ head: id, svc: el.dataset.svc || '' }); break;
@@ -8163,11 +8461,11 @@ function bindAllEvents() {
   q('ven-sort').addEventListener('change', e => { F.venSort = VEN_SORTS[e.target.value] ? e.target.value : 'pay'; writePref('ffv2_ven_sort', F.venSort); venShown = VEN_STEP; rVen(); });
 
   ['fs-timings', 'fs-setup'].forEach(id => q(id).addEventListener('input', renderFunctionSheet));
-  // Labour order sheet: every box changes only this message (nothing is saved)
+  // Labour order sheet: every box changes only the unsaved draft (saved by Save & send or Copy)
   q('lo-modal').addEventListener('input', e => { if (!loDraft) return; const t = e.target, line = t.closest('[data-lo-line]');
-    if (line && t.dataset.loK) loDraft.rows[line.dataset.loLine] = { ...loDraft.rows[line.dataset.loLine], [t.dataset.loK]: t.value };
-    else if (t.id === 'lo-who') return; else if (t.id === 'lo-date') loDraft.date = t.value; else if (t.id === 'lo-note') loDraft.note = t.value;
-    else if (t.id === 'lo-rates') loDraft.rates = t.checked; else if (t.id === 'lo-ingr') loDraft.ingr = t.checked;
+    if (line && t.dataset.loK) loDraft.rows[line.dataset.loLine] = { ...loDraft.rows[line.dataset.loLine], [t.dataset.loK]: t.type === 'checkbox' ? t.checked : t.value };
+    else if (t.id === 'lo-who' || t.closest('#ask-modal')) return; else if (t.id === 'lo-date') loDraft.date = t.value; else if (t.id === 'lo-note') loDraft.note = t.value;
+    else if (t.id === 'lo-rates') loDraft.rates = t.checked; else if (t.id === 'lo-ingr') loDraft.ingr = t.checked; else if (t.id === 'lo-lang') loDraft.lang = t.value === 'mr' ? 'mr' : 'en';
     renderLabourOrder(false); });
   q('lo-who').addEventListener('change', e => { const ev = D.events.find(x => x.id === loState?.evId); if (ev) loShow(ev, e.target.value); });
   // Photo / import inputs

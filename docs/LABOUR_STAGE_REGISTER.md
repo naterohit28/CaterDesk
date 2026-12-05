@@ -13,10 +13,31 @@ Recorded from the independent CTO review of Stage 1 (PR #135, `d03eac1`). Each i
 
 **Product decisions applied:** the "It is extra" decision; labour meals resolved as **Recorded separately**, **Included in food costs** or **Not applicable** (no meal expense is ever created, no new expense head).
 
-## Stage 2 (orders)
-- Save & send, Copy, Mark sent are separate taps; only "Mark sent" makes a message sent (CD-651-01).
-- The order sheet shows each order's review problems (CD-651-03) and offers "Check the days" (log `reviewed`, updates `forDate`), never moving needs or orders by itself.
-- Transfers, cancellations and revisions go through one checked event save each.
+## Stage 2 (orders): done
+The 6.4.0 order sheet now saves. Actions are pure functions in `labour-orders.js` §7 (fixed clock and ids under test). The app stores each result with **one checked event save** (`patchEvent` → `putChecked`, with `labourHistoryProblem` in the same transaction).
+
+| Requirement | How | Tests (`tests/labour-orders-650.cjs`) |
+|---|---|---|
+| Save & send, Copy and Mark sent are separate taps; only Mark sent makes a message sent (CD-651-01) | Save & send saves the order with its message `prepared`, then a fresh tap opens WhatsApp (`opened`). Copy saves and copies (`copied`). Opening or copying again records nothing new. | prepared / opened / copied / sent steps; Mark sent refused before opening or copying |
+| Frozen messages, append-only log | A message prepared but never shown is replaced by the next one; shown ones are never changed. Every change is logged (`created`, `added`, `qty`, `time`, `gone`, `exposed`, `sent`, …). | rewrite of a sent message refused by the database; stale copy refused |
+| Replies per line, against a sent message | `recordReply` answers the newest **sent** order, revision or reduction that contained the line. Shift lines take how many can come (0 or more); cooks are accepted or declined. | no reply before Mark sent; 16 of 20 → Partly confirmed |
+| Revisions and reductions | `messageKind`: first message is the order; fewer people or lines left out are a reduction; anything else a revision. A shown line whose day or shift changes is marked gone and a new line added (never re-pointed). | more → revision; new shift → gone + added; Ghati left out → reduction |
+| Cancellation steps | Cancel (in the app) → cancellation prepared → opened/copied → Mark sent → acknowledged. It can be taken back until marked sent. A never-shown draft is deleted instead. Attendance and expenses are untouched. | still expected while opened; ack pending after sent; taken back before sent only |
+| Give the rest to another contractor (§6.2) | `transferRest`: rest = ordered − validly confirmed (whole line if declined), worked out from the stored order. A keeps its confirmed number (told by the next reduction). B gets a line on the **same need**, saved as a draft. The transfer id makes a second tap a no-op. | A 16 / B 4 on one need; repeated id changes nothing; over-committed by 4 when A later says 20 |
+| Review problems and "Check the days" (CD-651-03) | The sheet shows the order's problems. "I have checked the days" logs `reviewed` and updates `forDate`. It moves no need and confirms nothing: a revision must be sent and confirmed again. | event moved → review → checked → revision needed |
+| Cook `confirmed` tick (§6.3) | `syncCookFlags` recalculates 6.4.0's tick, in the same save, for cook lines an order names. Lines no order names keep the owner's tick. It never makes an expense. | accepted → ticked; other lines untouched |
+| Marathi messages, no name after the greeting | Each order has a message language (English / मराठी). Revision, reduction and cancellation texts come in both. | Marathi reduction and cancellation texts |
+| No money change | Expenses, payments and the sheet's counts are compared before and after the whole flow | before/after comparison (J) |
+
+**Changed 6.4.0 behaviour** (`tests/labour-orders-640.cjs` updated to match):
+- Every line now needs a shift, because an order line is for one day and shift (a need).
+- WhatsApp opens from the "Send on WhatsApp" tap after the save.
+- Orders and their needs are now saved; nothing else in the event changes.
+
+**Left for later stages:**
+- One date per order in the sheet (multi-day ordering comes with the Plan view, Stage 3).
+- Needs made by an order have no requirement decided (`req: null`), so readiness shows "not decided" until the Plan sets it (Stage 3).
+- The 48 h / 24 h alerts are Stage 4.
 
 ## Stage 3 (plan, attendance, expenses)
 - **A.** An explicit 0 survives the labour sheet's row filtering (a line with nothing counted is otherwise dropped by the 6.4.0 save) and stays distinct from "not recorded".

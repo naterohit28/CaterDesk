@@ -652,3 +652,279 @@ export function correctContractorCheck(ev, expenses, unpaid, rowId, toVenId) {
   }
   return { ok: true, touched };
 }
+
+/* ═════════════ 7. Order actions (Stage 2: design §3.2, §6.2, §7) ═════════════
+   Each action takes the event as stored and returns the fields to save ({ labourOrders, labourPlan?, rows? }), never
+   touching its input. The app saves the result in ONE checked event save (patchEvent → putChecked, with
+   labourHistoryProblem inside the same transaction), so an action either happens completely or not at all.
+   `now` is an ISO time and `mk(prefix)` makes ids: both injected, so every action is deterministic under test.
+   Money is never touched here. */
+const clone = v => v === undefined ? v : JSON.parse(JSON.stringify(v));
+const isExposed = m => EXPOSED.has(m?.status);
+const addLog = (o, now, k, extra = {}) => { o.seq = (o.seq || 0) + 1; (o.log ||= []).push({ n: o.seq, at: now, k, ...extra }); };
+const findOrder = (orders, id) => { const o = orders.find(x => x.id === id); if (!o) fail('This labour order is no longer here: close it and open it again'); return o; };
+/* Messages still only prepared at the end of the list were never shown: a newer draft or message replaces them */
+const dropPrepared = o => { while ((o.messages || []).length && !isExposed(o.messages.at(-1))) o.messages.pop(); };
+/* The contractor's open order (one per contractor at a time; a cancelled order stays as history) */
+export const openOrderFor = (ev, venId) => ordersOf(ev).find(o => o.venId === venId && !o.cancel) || null;
+/* The newest message the contractor was shown, and whether it is still waiting for "Mark sent" */
+export const lastShown = order => (order?.messages || []).filter(isExposed).slice(-1)[0] || null;
+export const awaitingSent = order => (order?.messages || []).filter(m => isExposed(m) && m.status !== 'sent').slice(-1)[0] || null;
+export const wasShown = order => (order?.messages || []).some(isExposed);
+const shownLineIds = order => new Set((order.messages || []).filter(isExposed).flatMap(m => (m.terms?.lines || []).map(t => t.id)));
+
+/* A need for a worker type on one day and shift: the one already planned (not cancelled), else a new one with the
+   requirement left undecided (null, never 0): ordering does not decide how many are required (§3.1, §6.1) */
+function needFor(plan, role, date, shift, time, mk, now) {
+  const found = plan.needs.find(n => !n.cancel && n.role === role && n.date === date && n.shift === shift);
+  if (found) return found.id;
+  const n = { id: mk('LN'), role, date, shift, time: time || '', ends: 'same', purpose: '', svc: '', req: null, cancel: null, extra: false, at: now };
+  plan.needs.push(n);
+  return n.id;
+}
+/* A need made only for an order, never decided, never worked and no longer ordered by anyone is removed again */
+function dropUnusedNeeds(plan, orders) {
+  const used = new Set(orders.flatMap(o => (o.draft?.lines || []).filter(l => l.kind === 'shift').map(l => l.need)));
+  const worked = new Set([...(plan.att || []).map(a => a.need), ...(plan.pkgs || []).flatMap(k => (k.covers || []).map(c => c.need))]);
+  plan.needs = plan.needs.filter(n => n.req !== null && n.req !== undefined || n.cancel || used.has(n.id) || worked.has(n.id) || n.purpose);
+}
+const emptyPlan = () => ({ needs: [], att: [], pkgs: [], review: [] });
+
+/* Save the order sheet's draft for one contractor (§3.2). `form`:
+     { venId, lang, note, rates, ingr, lines: [{ kind:'shift', src, role, date, shift, time, qty } | { kind:'cook', row, qty }] }
+   A line is matched to the order's existing line for the same sheet line (shift: and the same need; cook: the same
+   cook line). Changing a shown line's day or shift marks the old line gone and adds a new one (a shown line is never
+   re-pointed). A line left out is marked gone if the contractor was shown it, else simply removed. Every change is
+   logged. A message prepared but never shown is dropped: the next Save & send prepares a fresh one. */
+export function saveOrderDraft(ev, form, mk, now) {
+  if (!form || !form.venId) fail('Choose a contractor');
+  const lines = (form.lines || []).filter(Boolean);
+  if (!lines.length) fail('Give at least one line for this contractor');
+  const orders = clone(ordersOf(ev)), plan = clone(planOf(ev)) || emptyPlan();
+  plan.needs ||= [];
+  let o = orders.find(x => x.venId === form.venId && !x.cancel);
+  if (!o) {
+    if (orders.length >= LIMITS.orders) fail('This event has too many labour orders');
+    o = { id: mk('LO'), venId: form.venId, lang: form.lang === 'mr' ? 'mr' : 'en', draft: { note: '', rates: false, ingr: false, lines: [] }, messages: [], log: [], cancel: null, forDate: ev.date, seq: 0, at: now };
+    orders.push(o);
+    addLog(o, now, 'created');
+  }
+  const shown = shownLineIds(o), keep = new Set();
+  for (const f of lines) {
+    if (f.kind === 'cook') {
+      const qty = Number.isSafeInteger(f.qty) && f.qty >= 1 ? f.qty : null;
+      let l = o.draft.lines.find(x => x.kind === 'cook' && x.row === f.row && !x.gone);
+      if (!l) { l = { id: mk('OL'), kind: 'cook', row: f.row, qty, time: '', gone: null }; o.draft.lines.push(l); addLog(o, now, 'added', { line: l.id }); }
+      else if (l.qty !== qty) { addLog(o, now, 'qty', { line: l.id, from: l.qty ?? 0, to: qty ?? 0 }); l.qty = qty; }
+      keep.add(l.id); continue;
+    }
+    if (!isWhole(f.qty, 1, LIMITS.people)) fail('Give how many people: a whole number from 1 to 10,000');
+    if (!isDate(f.date) || !SHIFT_KEYS.includes(f.shift) || !isTime(f.time || '') || !isStr(f.role, 80, 1)) fail('Give each line a day and a shift');
+    const need = needFor(plan, f.role, f.date, f.shift, f.time, mk, now);
+    let l = o.draft.lines.find(x => x.kind === 'shift' && !x.gone && !keep.has(x.id) && x.need === need && (x.src || '') === (f.src || ''));
+    if (!l) { l = { id: mk('OL'), kind: 'shift', need, src: f.src || '', qty: f.qty, time: f.time || '', gone: null }; o.draft.lines.push(l); addLog(o, now, 'added', { line: l.id, to: f.qty }); }
+    else {
+      if (l.qty !== f.qty) { addLog(o, now, 'qty', { line: l.id, from: l.qty, to: f.qty }); l.qty = f.qty; }
+      if ((l.time || '') !== (f.time || '')) { addLog(o, now, 'time', { line: l.id, note: `${l.time || '-'} → ${f.time || '-'}` }); l.time = f.time || ''; }
+    }
+    keep.add(l.id);
+  }
+  for (const l of o.draft.lines) {
+    if (keep.has(l.id) || l.gone) continue;
+    if (shown.has(l.id)) { l.gone = now; addLog(o, now, 'gone', { line: l.id }); }
+    else l.drop = true;
+  }
+  o.draft.lines = o.draft.lines.filter(l => !l.drop);
+  if (!o.draft.lines.some(l => !l.gone)) fail('Give at least one line for this contractor');
+  if (o.draft.lines.length > LIMITS.lines) fail('This order has too many lines: cancel it and make a new order');
+  o.draft.note = String(form.note || '').trim().slice(0, 500);
+  o.draft.rates = !!form.rates; o.draft.ingr = !!form.ingr;
+  if (form.lang === 'en' || form.lang === 'mr') o.lang = form.lang;
+  o.upd = now;
+  dropPrepared(o);
+  dropUnusedNeeds(plan, orders);
+  return { labourOrders: orders, labourPlan: plan, orderId: o.id };
+}
+
+/* What the next message must be (§7.1): the first order; a reduction when the only news is fewer people or lines no
+   longer needed; otherwise a revision. '' when there is nothing new to tell. */
+export function messageKind(ev, order) {
+  if (order.cancel) return 'cancel';
+  if (!(order.messages || []).some(m => isExposed(m) && m.kind !== 'cancel')) return 'order';
+  const untold = untoldChanges(ev, order);
+  if (!untold.length) return '';
+  return untold.every(u => u.line && u.changes.every(c => c === 'fewer' || c === 'gone')) ? 'reduction' : 'revision';
+}
+/* Prepare the message (saved, not yet shown): its text is written by the app from the same terms, frozen with them */
+export function prepareMessage(ev, orderId, text, now, kind = null) {
+  const orders = clone(ordersOf(ev)), o = findOrder(orders, orderId);
+  dropPrepared(o);
+  const k = kind || messageKind(ev, o);
+  if (!k) fail('Nothing has changed since the contractor was last told');
+  if (k === 'cancel' && !o.cancel) fail('Cancel the order first');
+  if (k !== 'cancel' && o.cancel) fail('This order is cancelled');
+  if ((o.messages || []).length >= LIMITS.messages) fail('This labour order has a very long history: cancel it and make a new order');
+  if (!isStr(String(text || ''), 4000, 1)) fail('The message is empty or too long');
+  const terms = currentTerms(ev, o);
+  if (k !== 'cancel' && !terms.lines.length) fail('Give at least one line for this contractor');
+  const v = Math.max(0, ...(o.messages || []).map(m => m.v)) + 1;
+  o.messages.push({ v, kind: k, lang: o.lang, text, terms, status: 'prepared', at: now });
+  if (k === 'cancel') { o.cancel.comm = 'prepared'; addLog(o, now, 'cancel-prepared', { v }); }
+  o.upd = now;
+  return { labourOrders: orders, v };
+}
+/* WhatsApp opened or the text copied: the message is frozen from now on (it may have left the phone), but it is not
+   "sent" until the owner says so. Opening again or copying again records nothing new beyond the first time. */
+export function exposeMessage(ev, orderId, v, how, now) {
+  if (how !== 'opened' && how !== 'copied') fail('Unknown step');
+  const orders = clone(ordersOf(ev)), o = findOrder(orders, orderId), m = (o.messages || []).find(x => x.v === v);
+  if (!m) fail('This message is no longer here');
+  const stamp = how === 'opened' ? 'openedAt' : 'copiedAt';
+  if (m[stamp]) return { labourOrders: ordersOf(ev), changed: false };
+  m[stamp] = now;
+  if (m.status === 'prepared') { m.status = how; addLog(o, now, 'exposed', { v, note: how }); }
+  o.upd = now;
+  return { labourOrders: orders, changed: true };
+}
+/* "Mark sent" (only ever the owner's tap, CD-651-01). A cancellation message marked sent moves the cancellation on. */
+export function markSent(ev, orderId, v, now) {
+  const orders = clone(ordersOf(ev)), o = findOrder(orders, orderId), m = (o.messages || []).find(x => x.v === v);
+  if (!m) fail('This message is no longer here');
+  if (m.status === 'sent') return { labourOrders: ordersOf(ev), changed: false };
+  if (!isExposed(m)) fail('Open it in WhatsApp or copy it first');
+  m.status = 'sent'; m.sentAt = now;
+  addLog(o, now, 'sent', { v });
+  if (m.kind === 'cancel' && o.cancel) { o.cancel.comm = 'sent'; addLog(o, now, 'cancel-sent', { v }); }
+  o.upd = now;
+  return { labourOrders: orders, changed: true };
+}
+/* The contractor's reply for one line, against the newest SENT message that contained it (never a cancellation).
+   Shift lines: how many can come (0 = none; more than asked is kept and shown as over-committed). Cook lines: accepted,
+   with the team size if given. Declined is its own entry. */
+export function recordReply(ev, orderId, lineId, reply, now) {
+  const orders = clone(ordersOf(ev)), o = findOrder(orders, orderId);
+  if (o.cancel) fail('This order is cancelled');
+  const l = (o.draft?.lines || []).find(x => x.id === lineId);
+  if (!l || l.gone) fail('This line is no longer on the order');
+  const m = (o.messages || []).filter(x => x.status === 'sent' && x.kind !== 'cancel' && (x.terms?.lines || []).some(t => t.id === lineId)).slice(-1)[0];
+  if (!m) fail('Mark the order sent first: a reply answers a message the contractor received');
+  if (reply?.k === 'declined') addLog(o, now, 'declined', { line: lineId, v: m.v });
+  else if (reply?.k === 'confirmed') {
+    const to = reply.to === null || reply.to === undefined || reply.to === '' ? (l.kind === 'cook' ? null : l.qty) : Number(reply.to);
+    if (l.kind === 'cook' ? !(to === null || isWhole(to, 1, LIMITS.people)) : !isWhole(to, 0, LIMITS.people)) fail('Give how many can come: a whole number from 0 to 10,000');
+    addLog(o, now, 'confirmed', { line: lineId, v: m.v, to });
+  } else fail('Unknown reply');
+  o.upd = now;
+  return { labourOrders: orders };
+}
+/* Cancel an order the contractor was shown (a draft never shown is simply deleted: deleteDraftOrder). Nothing else is
+   deleted: attendance and expenses stay, and the contractor still expects the people until the cancellation is sent. */
+export function cancelOrder(ev, orderId, reason, now) {
+  const orders = clone(ordersOf(ev)), o = findOrder(orders, orderId);
+  if (o.cancel) fail('This order is already cancelled');
+  if (!wasShown(o)) fail('This order was never sent: delete the draft instead');
+  dropPrepared(o);
+  o.cancel = { at: now, reason: String(reason || '').trim().slice(0, 200), comm: 'none' };
+  o.upd = now;
+  return { labourOrders: orders };
+}
+/* Take a cancellation back: only before its message is marked sent (§7.2). A cancellation message already opened or
+   copied stays in the history. */
+export function withdrawCancel(ev, orderId, now) {
+  const orders = clone(ordersOf(ev)), o = findOrder(orders, orderId);
+  if (!o.cancel) fail('This order is not cancelled');
+  if (o.cancel.comm === 'sent') fail('The cancellation was already sent: make a new order instead');
+  if (orders.some(x => x.id !== o.id && x.venId === o.venId && !x.cancel)) fail('This contractor already has another open order');
+  dropPrepared(o);
+  o.cancel = null;
+  addLog(o, now, 'reopened');
+  o.upd = now;
+  return { labourOrders: orders };
+}
+export function ackCancel(ev, orderId, now) {
+  const orders = clone(ordersOf(ev)), o = findOrder(orders, orderId);
+  if (o.cancel?.comm !== 'sent') fail('Mark the cancellation sent first');
+  if (o.cancel.ack) return { labourOrders: ordersOf(ev), changed: false };
+  o.cancel.ack = now;
+  addLog(o, now, 'cancel-ack');
+  o.upd = now;
+  return { labourOrders: orders, changed: true };
+}
+/* A draft the contractor never saw can be deleted outright (nothing about it ever left the phone) */
+export function deleteDraftOrder(ev, orderId) {
+  const o = ordersOf(ev).find(x => x.id === orderId);
+  if (!o) return { labourOrders: ordersOf(ev) };
+  if (wasShown(o)) fail('The contractor was shown this order: cancel it instead');
+  const orders = clone(ordersOf(ev)).filter(x => x.id !== orderId), plan = clone(planOf(ev));
+  if (plan) { plan.needs ||= []; dropUnusedNeeds(plan, orders); }
+  return { labourOrders: orders, ...(plan ? { labourPlan: plan } : {}) };
+}
+/* What is left to fill on a line: ordered minus validly confirmed (a decline leaves the whole line) */
+export function lineUnfilled(ev, order, line) {
+  if (line.kind !== 'shift' || line.gone || order.cancel) return 0;
+  const c = lineConfirmation(ev, order, line);
+  if (c.state === 'declined') return line.qty;
+  if (c.state !== 'valid') return 0;   // not answered yet (or changed since): nothing to move until the contractor replies
+  return Math.max(0, line.qty - Math.min(c.to ?? 0, line.qty));
+}
+/* "Give the rest to another contractor" (§6.2): one action, one save. A keeps a line for what A confirmed (A's
+   confirmation stays valid; A is told "16, not 20" by the next reduction); a declined line is marked gone. B gets a
+   line on the SAME need for the rest, on B's open order (made if needed, as a draft to send). Applied once only:
+   `xferId` is written into both log entries, and a second call with the same id changes nothing. */
+export function transferRest(ev, fromOrderId, lineId, toVenId, xferId, mk, now) {
+  const done = ordersOf(ev).some(o => (o.log || []).some(e => e.k === 'transfer-out' && e.note === 'x:' + xferId));
+  if (done) return { labourOrders: ordersOf(ev), changed: false };
+  const orders = clone(ordersOf(ev)), a = findOrder(orders, fromOrderId);
+  const l = (a.draft?.lines || []).find(x => x.id === lineId);
+  if (!l || l.kind !== 'shift' || l.gone) fail('This line is no longer on the order');
+  if (!toVenId || toVenId === a.venId) fail('Choose another contractor');
+  const fromOrder = ordersOf(ev).find(x => x.id === fromOrderId), fromLine = fromOrder.draft.lines.find(x => x.id === lineId);
+  const rest = lineUnfilled(ev, fromOrder, fromLine);   // worked out now, from the stored order, not from what the screen showed
+  if (!(rest > 0)) fail('Nothing is left to give: the contractor confirmed every person, or has not replied yet');
+  const keepQty = l.qty - rest;
+  if (keepQty > 0) { addLog(a, now, 'qty', { line: l.id, from: l.qty, to: keepQty }); l.qty = keepQty; }
+  else { l.gone = now; addLog(a, now, 'gone', { line: l.id }); }
+  addLog(a, now, 'transfer-out', { line: l.id, to: rest, note: 'x:' + xferId });
+  dropPrepared(a); a.upd = now;
+  let b = orders.find(x => x.venId === toVenId && !x.cancel);
+  if (!b) {
+    if (orders.length >= LIMITS.orders) fail('This event has too many labour orders');
+    b = { id: mk('LO'), venId: toVenId, lang: a.lang, draft: { note: '', rates: false, ingr: false, lines: [] }, messages: [], log: [], cancel: null, forDate: ev.date, seq: 0, at: now };
+    orders.push(b); addLog(b, now, 'created');
+  }
+  const same = b.draft.lines.find(x => x.kind === 'shift' && !x.gone && x.need === l.need);
+  let bl;
+  if (same) { addLog(b, now, 'qty', { line: same.id, from: same.qty, to: same.qty + rest }); same.qty += rest; bl = same; }
+  else {
+    if (b.draft.lines.length >= LIMITS.lines) fail('That contractor\'s order has too many lines');
+    bl = { id: mk('OL'), kind: 'shift', need: l.need, src: '', qty: rest, time: l.time || '', gone: null };
+    b.draft.lines.push(bl);
+  }
+  addLog(b, now, 'transfer-in', { line: bl.id, to: rest, from: a.venId, note: 'x:' + xferId });
+  dropPrepared(b); b.upd = now;
+  return { labourOrders: orders, changed: true, toOrderId: b.id };
+}
+/* "Check the days" after the event moved (CD-651-03): the owner has looked at the order's lines against the new date.
+   Nothing is moved or reconfirmed: the order is taken off review and must be told and confirmed again. */
+export function checkDays(ev, orderId, now) {
+  const orders = clone(ordersOf(ev)), o = findOrder(orders, orderId);
+  if (!eventMoved(ev, o)) return { labourOrders: ordersOf(ev), changed: false };
+  addLog(o, now, 'reviewed', { note: `${o.forDate} → ${ev.date}` });
+  o.forDate = ev.date; o.upd = now;
+  return { labourOrders: orders, changed: true };
+}
+/* 6.4.0's `confirmed` tick on cook lines follows the orders (§6.3): for every cook line some order names, it is true
+   while one of those orders has a valid acceptance. Lines no order names keep the owner's own tick. Never money. */
+export function syncCookFlags(ev, orders, vendors = null) {
+  const next = { ...ev, labourOrders: orders }, named = new Set(orders.flatMap(o => (o.draft?.lines || []).filter(l => l.kind === 'cook').map(l => l.row)));
+  let changed = false;
+  const rows = sheetRows(ev).map(r => {
+    if (!isJobRow(r) || !named.has(r.id)) return r;
+    const flag = cookConfirmedFlag(next, r.id, vendors);
+    if (!!r.confirmed === flag) return r;
+    changed = true;
+    const { confirmed, ...rest } = r;
+    return flag ? { ...rest, confirmed: true } : rest;
+  });
+  return changed ? rows : null;
+}
