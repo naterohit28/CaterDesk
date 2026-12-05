@@ -84,7 +84,7 @@ export function checkLabourPlan(p) {
       || !(n.ends === undefined || ['same', 'next'].includes(n.ends)) || !optStr(n.purpose, 80) || !optStr(n.svc, 40)
       || !(n.req === null || n.req === undefined || isWhole(n.req, 1, LIMITS.people))
       || !(n.cancel === undefined || n.cancel === null || (isObj(n.cancel) && isIso(n.cancel.at) && optStr(n.cancel.reason, 200)))
-      || !(n.extra === undefined || typeof n.extra === 'boolean') || !optIso(n.at) || !optIso(n.upd)) fail('Invalid labour need');
+      || !(n.extra === undefined || typeof n.extra === 'boolean') || !(n.planned === undefined || typeof n.planned === 'boolean') || !optIso(n.at) || !optIso(n.upd)) fail('Invalid labour need');
     if (!n.cancel) { const slot = `${n.role}|${n.date}|${n.shift}`; if (slots.has(slot)) fail('The same worker type, day and shift is planned twice'); slots.add(slot); }
   }
   const aIds = new Set(), pairs = new Set();
@@ -264,8 +264,9 @@ export const isDated = (ev, rowId) => !!planOf(ev)?.dated?.[rowId] && !datedDrif
 /* The sheet lines and plan to save, with every dated line's counts written from its entries (design §8). The caller
    puts both into the SAME checked save as the expense changes from the existing sheet save (atomicity, §17).
    `rowIds`: lines to date now (Split by day, or a first entry); lines already dated stay dated unless they drifted. */
-export function applyDatedAttendance(ev, rowIds = []) {
-  const plan = planOf(ev) || {}, dated = { ...(plan.dated || {}) }, drift = new Set(datedDrift(ev).map(d => d.row));
+export function applyDatedAttendance(ev, rowIds = [], driftFrom = ev) {
+  // `driftFrom`: the event as stored. Unsaved edits on the open sheet (a new rate) are not an older version's change.
+  const plan = planOf(ev) || {}, dated = { ...(plan.dated || {}) }, drift = new Set(datedDrift(driftFrom).map(d => d.row));
   const want = new Set([...Object.keys(dated).filter(id => !drift.has(id)), ...rowIds]);
   const rows = sheetRows(ev).map(r => {
     if (!want.has(r.id) || isExtraRow(r) || isJobRow(r)) return r;
@@ -426,7 +427,11 @@ export function needReadiness(ev, need, vendors = null) {
       out.ackPending.push({ order: order.id, venId: order.venId, line: line.id, told, kind: 'removal' });
     }
   }
+  const unverified = new Set(datedDrift(ev).map(d => d.row));
+  out.unverified = 0;
   for (const a of attOf(ev).filter(a => a.need === need.id)) {
+    // Register F: entries on a line an older version changed are not verified per-day attendance until placed again
+    if (unverified.has(a.row)) { out.unverified = money(out.unverified + a.n); continue; }
     out.actual = money(out.actual + a.n); out.recorded = true;
     const venId = rowById(ev, a.row)?.venId || '';
     (out.byContractor[venId] ||= { ordered: 0, confirmed: 0, actual: 0 }).actual = money(out.byContractor[venId].actual + a.n);
@@ -730,7 +735,7 @@ function needFor(plan, role, date, shift, time, mk, now) {
 function dropUnusedNeeds(plan, orders) {
   const used = new Set(orders.flatMap(o => (o.draft?.lines || []).filter(l => l.kind === 'shift').map(l => l.need)));
   const worked = new Set([...(plan.att || []).map(a => a.need), ...(plan.pkgs || []).flatMap(k => (k.covers || []).map(c => c.need))]);
-  plan.needs = plan.needs.filter(n => n.req !== null && n.req !== undefined || n.cancel || used.has(n.id) || worked.has(n.id) || n.purpose);
+  plan.needs = plan.needs.filter(n => n.req !== null && n.req !== undefined || n.cancel || n.planned || used.has(n.id) || worked.has(n.id) || n.purpose);
 }
 const emptyPlan = () => ({ needs: [], att: [], pkgs: [], review: [] });
 
@@ -986,3 +991,184 @@ export function syncCookFlags(ev, orders, vendors = null) {
   });
   return changed ? rows : null;
 }
+
+/* ═════════════ 8. Plan, attendance by day, packages, contractor correction (Stage 3: design §3, §8, §10, §17) ═════════════
+   Same rules as §7: each function takes the event as stored and returns the fields to save, never touching its input;
+   the app stores them in ONE checked save. Attendance and packages never make money here: the app runs the existing
+   labour-sheet save (one calculation) on the rows these functions return, in the same transaction. */
+// Schedule templates (§10): days relative to the event, shift, time, purpose, ends. Slots only: never people, rates,
+// attendance, expenses or orders. Applying one to a day that already has a slot only adds the missing ones.
+export const TEMPLATES = {
+  breakfast: [[-1, 'e', '16:00', 'Unloading, setup'], [-1, 'n', '22:00', 'Cutting, prep'], [0, 'm', '04:00', 'Cooking, service']],
+  lunch: [[-1, 'e', '16:00', 'Unloading, setup'], [-1, 'n', '22:00', 'Cutting, prep'], [0, 'm', '05:00', 'Cooking'], [0, 'f', '08:00', 'Service'], [0, 'l', '16:00', 'Cleaning, packing']],
+  dinner: [[0, 'm', '07:00', 'Material, prep'], [0, 'e', '15:00', 'Cooking, buffet, service'], [0, 'n', '21:00', 'Service, cleaning', 'next'], [1, 'l', '00:30', 'Equipment, return']],
+  fullday: [[-1, 'e', '', 'Setup'], [0, 'm', '', 'Preparation'], [0, 'f', '', 'Service'], [0, 'n', '', 'Cleanup']],
+  corporate: [[0, 'm', '', 'Setup'], [0, 'f', '', 'Service'], [0, 'e', '', 'Dismantling']],
+  house: [[0, 'm', '', 'Preparation'], [0, 'e', '', 'Service']],
+  outdoor: [[-1, 'e', '', 'Loading, transport'], [0, 'm', '', 'Setup'], [0, 'f', '', 'Service'], [0, 'n', '', 'Dismantling']]
+};
+export const addDays = (date, k) => { const d = new Date(date + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + k); return d.toISOString().slice(0, 10); };
+const planCopy = ev => { const p = clone(planOf(ev)) || emptyPlan(); p.needs ||= []; p.att ||= []; p.pkgs ||= []; p.review ||= []; return p; };
+const slotTaken = (plan, role, date, shift, exceptId = '') => plan.needs.some(n => !n.cancel && n.id !== exceptId && n.role === role && n.date === date && n.shift === shift);
+const needWorked = (plan, id) => plan.att.some(a => a.need === id);
+const needOrdered = (ev, id) => ordersOf(ev).some(o => (o.draft?.lines || []).some(l => l.kind === 'shift' && l.need === id));
+function needFields(f) {
+  const role = String(f.role || '').trim(), purpose = String(f.purpose || '').trim(), time = f.time || '';
+  if (!isStr(role, 80, 1)) fail('Choose the worker type');
+  if (!isDate(f.date)) fail('Choose a real day');
+  if (!SHIFT_KEYS.includes(f.shift)) fail('Choose a shift');
+  if (!isTime(time)) fail('Not a real time');
+  if (purpose.length > 80) fail('Keep the purpose under 80 letters');
+  const req = f.req === '' || f.req === null || f.req === undefined ? null : Number(f.req);
+  if (req !== null && !isWhole(req, 1, LIMITS.people)) fail('How many: a whole number from 1 to 10,000, or leave it empty');
+  return { role, date: f.date, shift: f.shift, time, ends: f.ends === 'next' ? 'next' : 'same', purpose, req };
+}
+/* Add one need (worker type + working day + shift). It is planned by the owner, so it stays even before anyone is ordered. */
+export function addNeed(ev, f, mk, now) {
+  const plan = planCopy(ev), v = needFields(f);
+  if (slotTaken(plan, v.role, v.date, v.shift)) fail('This worker type is already planned for that day and shift');
+  if (plan.needs.length >= LIMITS.needs) fail('The labour plan is too large');
+  const n = { id: mk('LN'), ...v, svc: String(f.svc || '').slice(0, 40), cancel: null, extra: !!f.extra, planned: true, at: now };
+  plan.needs.push(n);
+  return { labourPlan: plan, needId: n.id };
+}
+/* Change a need. Once work is recorded on it, its day, shift and worker type are fixed (register item I): recorded
+   attendance and its cost never move with a schedule change; a new need is added instead. A need that an order names
+   may change: the order then shows the change as not yet told, and its confirmation stops counting (§7.1). */
+export function editNeed(ev, id, f, now) {
+  const plan = planCopy(ev), n = plan.needs.find(x => x.id === id);
+  if (!n) fail('This shift is no longer in the plan');
+  const v = needFields({ ...n, ...f });
+  if ((v.role !== n.role || v.date !== n.date || v.shift !== n.shift) && needWorked(plan, id))
+    fail('Work is already recorded on this shift, so its day, shift and worker type stay. Add a new shift instead');
+  if (!n.cancel && slotTaken(plan, v.role, v.date, v.shift, id)) fail('This worker type is already planned for that day and shift');
+  Object.assign(n, v, { planned: true, upd: now });
+  return { labourPlan: plan };
+}
+/* Call a need off. Nothing recorded is deleted (S-A): attendance on it still counts in its line's totals. */
+export function cancelNeed(ev, id, reason, now) {
+  const plan = planCopy(ev), n = plan.needs.find(x => x.id === id);
+  if (!n) fail('This shift is no longer in the plan');
+  if (n.cancel) return { labourPlan: plan, changed: false };
+  n.cancel = { at: now, reason: String(reason || '').trim().slice(0, 200) }; n.upd = now;
+  return { labourPlan: plan };
+}
+export function restoreNeed(ev, id, now) {
+  const plan = planCopy(ev), n = plan.needs.find(x => x.id === id);
+  if (!n) fail('This shift is no longer in the plan');
+  if (!n.cancel) return { labourPlan: plan, changed: false };
+  if (slotTaken(plan, n.role, n.date, n.shift, id)) fail('This worker type is already planned again for that day and shift');
+  n.cancel = null; n.upd = now;
+  return { labourPlan: plan };
+}
+/* Remove a need typed by mistake: only while nothing refers to it (no order line, no attendance, no package). */
+export function removeNeed(ev, id) {
+  const plan = planCopy(ev);
+  if (!plan.needs.some(x => x.id === id)) fail('This shift is no longer in the plan');
+  if (needWorked(plan, id) || needOrdered(ev, id) || plan.pkgs.some(p => p.covers.some(c => c.need === id)))
+    fail('This shift is used by an order, attendance or a package: call it off instead');
+  plan.needs = plan.needs.filter(x => x.id !== id);
+  return { labourPlan: plan };
+}
+/* Plan from a template, for one worker type: missing slots only, "how many?" left empty. */
+export function applyTemplate(ev, key, role, mk, now) {
+  const slots = TEMPLATES[key];
+  if (!slots) fail('Choose a template');
+  if (!isStr(String(role || ''), 80, 1)) fail('Choose the worker type');
+  if (!isDate(ev?.date)) fail('The event has no date');
+  const plan = planCopy(ev); let added = 0;
+  for (const [d, shift, time, purpose, ends] of slots) {
+    const date = addDays(ev.date, d);
+    if (slotTaken(plan, role, date, shift)) continue;
+    if (plan.needs.length >= LIMITS.needs) fail('The labour plan is too large');
+    plan.needs.push({ id: mk('LN'), role, date, shift, time, ends: ends || 'same', purpose, svc: '', req: null, cancel: null, extra: false, planned: true, at: now });
+    added++;
+  }
+  return { labourPlan: plan, added };
+}
+
+/* Attendance by day (§8). `entries`: [{ need, row, n, note }]; n = a number (0 = explicitly nobody, kept as 0) or
+   null/'' (not recorded: the entry is removed). Returns the plan and the sheet lines with every dated line's counts
+   written from its entries (applyDatedAttendance), for the existing sheet save in the same transaction.
+   An undated line that already has typed shift totals is placed by day only through Split by day (exact sum). */
+const attLine = (ev, rowId) => { const r = rowById(ev, rowId); if (!r) fail('This worker line is no longer on the sheet'); if (isExtraRow(r) || isJobRow(r)) fail('Attendance by day is for shift workers'); return r; };
+export function setAttendance(ev, entries, mk, now, { split = '', driftFrom = ev } = {}) {
+  const plan = planCopy(ev), touched = new Set(), drift = new Set(datedDrift(driftFrom).map(d => d.row));
+  for (const e of entries || []) {
+    const need = plan.needs.find(n => n.id === e.need); if (!need) fail('This shift is no longer in the plan');
+    const r = attLine(ev, e.row);
+    if (r.role !== need.role) fail(`${String(r.role).split(' – ')[0]} cannot be recorded on a ${String(need.role).split(' – ')[0]} shift`);
+    if (drift.has(r.id) && split !== r.id) fail('This line was changed in an older version of the app: place it by day again first');
+    const blank = e.n === null || e.n === undefined || e.n === '';
+    const n = blank ? null : Number(e.n);
+    if (!blank && !isHalf(n, 0, LIMITS.people)) fail('Came: a number from 0 to 10,000 (halves allowed)');
+    const note = String(e.note || '').trim();
+    if (note.length > 120) fail('Keep the note under 120 letters');
+    const i = plan.att.findIndex(a => a.need === e.need && a.row === e.row);
+    if (blank) { if (i >= 0) { plan.att.splice(i, 1); touched.add(r.id); } continue; }
+    if (i >= 0) { const a = plan.att[i]; if (a.n !== n || (a.note || '') !== note) { a.n = n; if (note) a.note = note; else delete a.note; a.upd = now; touched.add(r.id); } }
+    else { if (plan.att.length >= LIMITS.att) fail('Too many attendance entries'); plan.att.push({ id: mk('LA'), need: e.need, row: e.row, n, ...(note ? { note } : {}), at: now }); touched.add(r.id); }
+  }
+  const next = { ...ev, labourPlan: plan };
+  for (const id of touched) {
+    const r = rowById(ev, id), datedAlready = !!planOf(ev)?.dated?.[id] && !drift.has(id);
+    if (!r) continue;
+    if (!datedAlready && split !== id && rowHeads(r) > 0) fail(`${String(r.role).split(' – ')[0]} already has shift totals on the sheet: use Split by day`);
+  }
+  if (split) { const r = attLine(next, split); if (!splitAddsUp(next, split)) fail(`The days must add up to the sheet's ${shiftSummary(r.counts)} exactly`); }
+  const out = applyDatedAttendance(next, [...touched, ...(split ? [split] : [])], driftFrom);
+  return { labourPlan: out.labourPlan, rows: out.rows, touched: [...touched] };
+}
+const shiftSummary = c => Object.entries(c || {}).filter(([, v]) => Number(v) > 0).map(([k, v]) => `${k}:${v}`).join(' ') || '0';
+/* Lines whose attendance by day a rolled-back 6.4.0 changed are not verified per-day attendance until placed again
+   (register F): their entries are left out of readiness actuals and shown apart. */
+export const unverifiedRows = ev => new Set(datedDrift(ev).map(d => d.row));
+
+/* Packages (§3.4, S-C). `f`: { id?, row: the by-order price line, covers: [{ need, row }], incl: ['travel', …], note }.
+   Coverage is exact allocations of the package contractor's own shift lines. One allocation is never in two packages
+   (register C: overlapping coverage could hide a missing or a duplicate cost). */
+export function setPackage(ev, f, mk, now) {
+  const plan = planCopy(ev), price = rowById(ev, f?.row);
+  if (!price || !isJobRow(price)) fail('A package needs its price: a by-order line on the sheet');
+  if (!price.venId) fail('Choose the contractor on the package\'s price line first');
+  if (!(Number(price.rate) > 0 || Number(price.final) > 0)) fail('Give the package its agreed price on its line first');
+  const covers = (f.covers || []).map(c => ({ need: String(c.need || ''), row: String(c.row || '') }));
+  if (!covers.length) fail('Choose the shifts the package covers');
+  const seen = new Set();
+  for (const c of covers) {
+    const need = plan.needs.find(n => n.id === c.need), r = rowById(ev, c.row);
+    if (!need) fail('A covered shift is no longer in the plan');
+    if (!r || isExtraRow(r) || isJobRow(r)) fail('A package covers shift worker lines');
+    if ((r.venId || '') !== price.venId) fail('A package covers only its own contractor\'s lines');
+    if (r.role !== need.role) fail('A covered line must be the shift\'s worker type');
+    const k = c.need + '|' + c.row; if (seen.has(k)) fail('The same shift is chosen twice'); seen.add(k);
+    if (plan.pkgs.some(p => p.id !== f.id && p.covers.some(x => x.need === c.need && x.row === c.row))) fail('This shift is already covered by another package');
+  }
+  const incl = [...new Set((f.incl || []).filter(x => EXTRA_KINDS.includes(x)))], note = String(f.note || '').trim().slice(0, 200);
+  let p = f.id ? plan.pkgs.find(x => x.id === f.id) : null;
+  if (f.id && !p) fail('This package is no longer here');
+  if (plan.pkgs.some(x => x.id !== f.id && x.row === price.id)) fail('This price line already belongs to another package');
+  if (!p) { if (plan.pkgs.length >= LIMITS.pkgs) fail('Too many packages'); p = { id: mk('LP'), at: now }; plan.pkgs.push(p); }
+  Object.assign(p, { row: price.id, venId: price.venId, covers, incl, note, upd: now });
+  return { labourPlan: plan, pkgId: p.id };
+}
+export function removePackage(ev, id) {
+  const plan = planCopy(ev);
+  if (!plan.pkgs.some(p => p.id === id)) fail('This package is no longer here');
+  plan.pkgs = plan.pkgs.filter(p => p.id !== id);
+  return { labourPlan: plan };
+}
+
+/* Correct contractor (S-B, register E), after correctContractorCheck allowed it: the line, its dated record and its
+   packages' contractor follow; the app re-runs the existing sheet save on these rows in the same transaction, which
+   recomputes every expense key the line fed (an expense another line also feeds is re-saved without it). */
+export function correctContractor(ev, rowId, toVenId) {
+  const r = rowById(ev, rowId); if (!r) fail('This worker line is no longer on the sheet');
+  const plan = planCopy(ev);
+  const rows = sheetRows(ev).map(x => x.id === rowId ? { ...x, venId: toVenId } : x);
+  if (plan.dated?.[rowId]) plan.dated = { ...plan.dated, [rowId]: { ...plan.dated[rowId], venId: toVenId } };
+  if (plan.pkgs.some(p => p.covers.some(c => c.row === rowId) || p.row === rowId)) fail('This line is in a package: change the package first');
+  return { rows, labourPlan: plan, from: r.venId || '', to: toVenId };
+}
+/* A by-order line that is a package's price keeps its place on the sheet even before it has people (register B) */
+export const pkgPriceRow = (plan, rowId) => !!plan && (plan.pkgs || []).some(p => p.row === rowId);

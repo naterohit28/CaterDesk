@@ -253,6 +253,8 @@ html.dark .btn-danger { background: #DC2626; }
 /* 6.4.0 labour order: one worker line = name, then people / shift / reporting time side by side */
 .lo-line { padding: var(--s3); border-bottom: 1px solid var(--line); }
 .lo-line:last-child { border-bottom: 0; }
+.lo-day { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s2); margin-top: var(--s2); }
+.lo-day > .field { flex: 1 1 150px; min-width: 0; }
 .lo-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0,1fr); gap: 0 var(--s2); margin-top: var(--s2); }
 /* like paired fields (6.3.2): one label row, one box row, one message row (subgrid), so the boxes line up when a label
    wraps at larger text and a message under one box never pushes its neighbours down */
@@ -959,6 +961,20 @@ span.mo-dish { cursor: default; text-decoration: none; }
 .lab-grp { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px var(--s2); font-size: var(--fs-sm); font-weight: 600; color: var(--text-2); margin: var(--s3) 2px var(--s2); }
 .lab-card { padding: 0 var(--s3); margin-bottom: var(--s3); }
 .lab-line + .lab-line { border-top: 1px solid var(--line); }
+/* v6.5.0 Stage 3 workspace (design §13): one row per need, one box per contractor line under it */
+.lab-views { margin-bottom: var(--s3); }
+.lab-views button { flex: 1 1 0; min-width: 0; }
+.lab-need { padding: var(--s3) 0; }
+.lab-need + .lab-need { border-top: 1px solid var(--line); }
+.lab-need.off { opacity: .7; }
+.lab-need-h { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); }
+.lab-need-row, .lab-att-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); align-items: end; margin-top: var(--s2); }
+.lab-att-row { grid-template-columns: minmax(96px, 1fr) auto auto; }
+.lab-att { margin-top: var(--s2); padding: var(--s2) var(--s3); background: var(--surface-2); border-radius: var(--r-md, 10px); }
+.lab-att-who { font-size: var(--fs-sm); color: var(--text-2); }
+.lab-locked { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2); min-height: 44px; }
+.lab-add { margin: var(--s3) 0; }
+.lab-add > summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
 .lab-sum { display: flex; align-items: center; gap: var(--s2); width: 100%; min-height: 56px; padding: var(--s2) 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .lab-sum-b { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .lab-sum-t { font-size: var(--fs-md); font-weight: 600; color: var(--text); overflow-wrap: anywhere; }

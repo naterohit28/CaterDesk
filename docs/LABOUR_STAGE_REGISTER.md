@@ -47,7 +47,36 @@ The 6.4.0 order sheet now saves. Actions are pure functions in `labour-orders.js
 - Needs made by an order have no requirement decided (`req: null`), so readiness shows "not decided" until the Plan sets it (Stage 3).
 - The 48 h / 24 h alerts are Stage 4.
 
-## Stage 3 (plan, attendance, expenses)
+## Stage 3 (plan, attendance, expenses): done
+The labour sheet is now one workspace with four views: **Plan**, **Orders**, **Attendance** and **Costs**. Costs is the 6.4.0 sheet. The rules are pure functions in `labour-orders.js` §8. Plan actions save the plan alone, in one checked event save. Attendance, packages and Correct contractor go through the existing sheet save (`saveLabour`), so the plan, the sheet lines and every expense change are **one** transaction. No new store, no new tab, no new money calculation; `DB_VERSION` stays 4.
+
+| Requirement | How | Tests (`tests/labour-stage3.cjs`, 76 checks) |
+|---|---|---|
+| K. One order, several dates and shifts | Each order line has its own day; "+ Another day" adds the same sheet line on another day. Each line is one need (worker type + day + shift); re-saving keeps every line id. The message groups lines by day. | 4 lines on 4 needs; same line on two days through the order sheet; re-save logs nothing |
+| Lunch and dinner workflows | Schedule templates (§10): lunch = day before evening + night, event day morning, service, packing; dinner = morning, evening, night ending after midnight, next-day loading. Slots only: never people, rates or attendance. | scenarios 1, 2; second apply adds nothing |
+| Attendance by day, shift, contractor and line | Attendance view: per need, one box per line of that worker type; "Same as confirmed", "Nobody came", "+ Another contractor or rate". A dated line's shift totals are the sum of its entries, written in the same save. | the ₹68,650 through the screens |
+| A. Explicit 0 | `n: 0` is kept as an entry; blank removes it. The line is kept by the sheet save. | after save, reload and backup restore; shown as 0 |
+| Split by day | A line with totals typed on the sheet is placed by day only through Split by day, which must add up exactly. | refused unless exact |
+| F. Older-version changes | A line 6.4.0 changed is not counted as attendance by day (`unverified`) until placed again; recording on it is refused until then. | readiness shows it apart; not overwritten |
+| I. History kept | A need with work keeps its day, shift and worker type; it can be called off (totals unchanged, S-A) but not removed. | edit refused ×3; call off changes no total |
+| B, C. Packages | Made from the by-order price line ("Make it a package"): needs that line's contractor and a charge; covers only that contractor's own shift lines; one shift on one line in one package only; one price line per package. | 9 refusals; covered workers need no rate; cost check has no gap |
+| E. Correct contractor | Lines with attendance by day lock their contractor; Correct contractor is allowed only when every touched expense is unpaid and unshared. The expense this line alone fed keeps its id under the right contractor; every other expense is recomputed by the same save. | moves line, dated record and expense; refused on paid, part-paid and shared |
+| One expense-key function | `app.js` uses `LO.labExpKey` / `LO.labBaseKey`. | every key shape; source check |
+| Quick way for small events | An event with no planned shifts opens on Costs; nothing changes for it. Needs made only by sending an order do not change where the sheet opens. | requirement 12; all 6.4.0 labour tests unchanged |
+| Every cost on its event | Expenses carry the event id and event date, whatever day the work was done. | scenario 14 |
+| Atomicity | A forced failure (another window changed an expense) refuses the whole save: plan, counts and expenses unchanged; typed values kept. | §15.16 |
+| J. Money elsewhere | Other events, payments and dues compared before and after each operation. | throughout |
+
+**18 scenarios** (design §14) in this file: 1–14, 16, 17 (no money change after cancellation) and 18. Scenario 15 (late bill after reconciling) and the cost-check question in 17 belong to Stage 4.
+
+**Deviations from design §13, for review:**
+- An event with no planned shifts or attendance opens on **Costs**, not Plan, so the quick way stays one tap.
+- A line's contractor is locked only once it has **attendance by day**. A line with only a 6.4.0 expense keeps the 6.4.0 behaviour (the sheet save moves its cost), so the quick way is unchanged.
+- Correct contractor saves the sheet as it stands on screen (unsaved Costs edits included), in the same transaction.
+
+**Left for Stage 4:** alerts, readiness on Home, the cost check and reconciliation items (D, G, H).
+
+### Stage 3 register items (as recorded)
 - **K. Multi-date orders (CTO Stage 2 review).** One contractor's order must hold several independent dates and shifts. This includes the same worker type, and the same sheet line, on several dates (e.g. 12 Dec Ghati Evening 6 and Night 8; 13 Dec Ghati Morning 8, Boys Morning 20, PRO Morning 3).
   - The order sheet's single date (Stage 2) is replaced by a date per line.
   - Line identities stay stable. Reopening, editing, copying or resending never overwrites a line's date, loses a line or merges separate shifts.
