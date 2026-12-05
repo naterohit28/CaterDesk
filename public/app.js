@@ -1776,7 +1776,8 @@ async function loDo(fn, ok) {
 const LO_STATE = { draft: ['Saved, not sent yet', 'जतन, अजून पाठवले नाही'], untold: ['Change not yet told', 'बदल अजून कळवला नाही'],
   opened: ['WhatsApp opened – not marked sent', 'WhatsApp उघडले – पाठवले म्हणून नोंद नाही'], copied: ['Copied – not marked sent', 'कॉपी केले – पाठवले म्हणून नोंद नाही'],
   sent: ['Sent – awaiting reply', 'पाठवले – उत्तराची वाट'], partly: ['Partly confirmed', 'काही पक्के'], confirmed: ['Confirmed', 'पक्के'],
-  review: ['Check this order', 'ऑर्डर तपासा'], cancelled: ['Cancelled', 'रद्द'] };
+  review: ['Check this order', 'ऑर्डर तपासा'], cancelled: ['Cancelled', 'रद्द'],
+  ack: ['Fewer people told – waiting for them to accept', 'कमी संख्या कळवली – होकाराची वाट'] };
 const LO_PROBLEM = { 'event-moved': ['The event date changed: check the days', 'कार्यक्रमाची तारीख बदलली: दिवस तपासा'],
   'need-removed': ['A line\'s day and shift is no longer in the plan', 'एका ओळीचा दिवस/शिफ्ट आता नाही'], 'line-removed': ['A cook line was removed from the sheet', 'एक आचारी ओळ काढली'],
   'contractor-removed': ['This contractor was removed from Vendors', 'हा ठेकेदार काढला'] };
@@ -1797,6 +1798,8 @@ function loStatusHtml(ev, o) {
   } else {
     if (st.state === 'review') words += ': ' + st.problems.map(p => tr(...LO_PROBLEM[p.problem])).join(' · ');
     if (st.state === 'untold') words += ': ' + tr('tap Save & send to tell them', 'कळवण्यासाठी जतन व पाठवा दाबा');
+    // They replied to a message never marked sent: the reply counts, the message is still not recorded as sent
+    if (st.unsent) words += ' · ' + tr('they replied, but the message is not marked sent', 'उत्तर आले, पण पाठवले नोंद नाही');
     if (st.state === 'review' && st.problems.some(p => p.problem === 'event-moved')) parts.push(btn('lo-days', 'I have checked the days', 'दिवस तपासले'));
     if (pend) parts.push(btn('lo-sent', 'Mark sent', 'पाठवले', ` data-id="${pend.v}"`));
     if ((o.messages || []).some(m => m.status === 'prepared')) parts.push(btn('lo-again', 'Send on WhatsApp', 'WhatsApp वर पाठवा'));
@@ -1810,14 +1813,17 @@ function loStatusHtml(ev, o) {
 function loLineHtml(ev, o, lineId) {
   const l = o && !o.cancel ? o.draft.lines.find(x => x.id === lineId && !x.gone) : null;
   if (!l || !LO.wasShown(o)) return '';
-  const c = LO.lineConfirmation(ev, o, l), sent = (o.messages || []).some(m => m.status === 'sent' && m.kind !== 'cancel' && m.terms.lines.some(t => t.id === l.id));
-  const words = c.state === 'valid' ? (l.kind === 'cook' ? tr('Accepted', 'होकार') : (c.to ?? 0) >= l.qty ? tr(`Confirmed ${c.to}`, `${c.to} पक्के`) + ((c.to ?? 0) > l.qty ? ` <span class="due">${tr(`${c.to - l.qty} more than asked`, `${c.to - l.qty} जास्त`)}</span>` : '')
+  const c = LO.lineConfirmation(ev, o, l), shown = (o.messages || []).some(m => ['opened', 'copied', 'sent'].includes(m.status) && m.kind !== 'cancel' && m.terms.lines.some(t => t.id === l.id));
+  const sent = (o.messages || []).some(m => m.status === 'sent' && m.kind !== 'cancel' && m.terms.lines.some(t => t.id === l.id)), ack = LO.reductionAck(o, l);
+  const words = ack.pending ? `<span class="due" data-lo-ack>${tr(`Told ${l.qty}; they had confirmed ${ack.confirmed}: not accepted yet`, `${l.qty} कळवले; आधी ${ack.confirmed} पक्के: होकार नाही`)}</span>`
+    : c.state === 'valid' ? (l.kind === 'cook' ? tr('Accepted', 'होकार') : (c.to ?? 0) >= l.qty ? tr(`Confirmed ${c.to}`, `${c.to} पक्के`) + ((c.to ?? 0) > l.qty ? ` <span class="due">${tr(`${c.to - l.qty} more than asked`, `${c.to - l.qty} जास्त`)}</span>` : '')
       : `<span class="due">${tr(`Confirmed ${c.to} of ${l.qty}`, `${l.qty} पैकी ${c.to} पक्के`)}</span>`)
     : c.state === 'declined' ? `<span class="due">${tr('Declined', 'नकार')}</span>` : c.state === 'changed' ? `<span class="due">${tr('Changed since they confirmed: confirm again', 'बदल झाला: पुन्हा विचारा')}</span>`
     : sent ? tr('Awaiting reply', 'उत्तराची वाट') : tr('Not marked sent yet', 'पाठवले नोंद नाही');
+  const unsentReply = c.state === 'valid' && !sent ? ` <span class="meta" data-lo-unsent>${tr('· message not marked sent', '· पाठवले नोंद नाही')}</span>` : '';
   const rest = LO.lineUnfilled(ev, o, l);
-  return `<div class="meta" data-lo-reply="${esc(l.id)}" style="display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center;margin-top:var(--s1)"><span>${words}</span>`
-    + (sent ? `<button type="button" class="btn-sm" data-action="lo-reply" data-id="${esc(l.id)}">${tr('Reply', 'उत्तर')}</button>` : '')
+  return `<div class="meta" data-lo-reply="${esc(l.id)}" style="display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center;margin-top:var(--s1)"><span>${words}${unsentReply}</span>`
+    + (shown ? `<button type="button" class="btn-sm" data-action="lo-reply" data-id="${esc(l.id)}">${tr('Reply', 'उत्तर')}</button>` : '')
     + (rest > 0 ? `<button type="button" class="btn-sm" data-action="lo-give" data-id="${esc(l.id)}">${tr(`Give the other ${rest} to another contractor`, `उरलेले ${rest} दुसऱ्याला द्या`)}</button>` : '') + `</div>`;
 }
 function renderLabourOrder(rebuild) {

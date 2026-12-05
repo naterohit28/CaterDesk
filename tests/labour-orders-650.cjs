@@ -80,7 +80,7 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [{ id: 'vp1', venI
     ok(again.changed === false, 'opening again records nothing new');
     ev = apply(ev, LO.exposeMessage(ev, oid, prep.v, 'copied', at()));
     ok(o0(ev).messages[0].status === 'opened' && !!o0(ev).messages[0].copiedAt, 'copied too: still not sent');
-    throws(() => LO.recordReply(ev, oid, o0(ev).draft.lines[0].id, { k: 'confirmed', to: 20 }, at()), /Mark the order sent first/, 'no reply before it is marked sent');
+    throws(() => LO.recordReply(apply(base, r), LO.ordersOf(apply(base, r))[0].id, LO.ordersOf(apply(base, r))[0].draft.lines[0].id, { k: 'confirmed', to: 20 }, at()), /Send the order first/, 'no reply to an order never shown');
     ev = apply(ev, LO.markSent(ev, oid, prep.v, at()));
     ok(o0(ev).messages[0].status === 'sent' && LO.orderState(ev, o0(ev)).state === 'sent', 'Mark sent: sent, awaiting reply');
     ok(LO.markSent(ev, oid, prep.v, at()).changed === false, 'marking sent twice changes nothing');
@@ -182,6 +182,65 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [{ id: 'vp1', venI
     ok(LO.lineConfirmation(mv, o0(mv), o0(mv).draft.lines[0]).state === 'changed' && LO.messageKind(mv, o0(mv)) === 'revision', 'confirmations no longer count: a revision must be sent and confirmed');
     ok(LO.checkDays(mv, oid, at()).changed === false, 'checking again changes nothing');
 
+    /* CTO Stage 2 review, case 1: the order was copied (or opened) and the contractor confirmed before the owner tapped
+       Mark sent. The reply is a real commitment; WhatsApp delivery is still not recorded. */
+    {
+      let c = apply(base, LO.saveOrderDraft(base, form([boys(20)]), mk, at()));
+      const id = o0(c).id, l = o0(c).draft.lines[0];
+      const s0 = send(c, id, 'copied'); c = s0.ev;
+      c = apply(c, LO.recordReply(c, id, l.id, { k: 'confirmed', to: 20 }, at()));
+      const m = o0(c).messages[0];
+      ok(m.status === 'copied' && m.sentAt === undefined && !o0(c).log.some(e => e.k === 'sent'), 'case 1: the reply does not mark the message sent');
+      const st1 = LO.orderState(c, o0(c));
+      ok(st1.state === 'confirmed' && st1.unsent === true, 'case 1: confirmed, flagged "message not marked sent"');
+      const nd = c.labourPlan.needs[0];
+      ok(LO.needReadiness(c, nd).confirmed === 20, 'case 1: the 20 count as confirmed');
+      LO.checkLabourOrders(c.labourOrders); ok(true, 'case 1: passes the save checks');
+      // A reduction prepared and opened but not sent: they still expect the 20 they confirmed (nothing was ever sent)
+      let red = apply(c, LO.saveOrderDraft(c, form([boys(16)]), mk, at()));
+      red = send(red, id, 'opened').ev;
+      let rd1 = LO.needReadiness(red, nd);
+      ok(rd1.stillExpected.length === 1 && rd1.stillExpected[0].told === 20 && rd1.stillExpected[0].now === 16, 'case 1: reduction opened, not sent: 20 still expected from their own confirmation');
+      // Cancelled instead: the confirmed 20 stay expected until the cancellation is marked sent
+      let cc = apply(c, LO.cancelOrder(c, id, '', at()));
+      rd1 = LO.needReadiness(cc, nd);
+      ok(rd1.ordered === 0 && rd1.stillExpected.length === 1 && rd1.stillExpected[0].told === 20, 'case 1: cancelled: their confirmed 20 still expected, though nothing was marked sent');
+      cc = apply(cc, LO.prepareMessage(cc, id, 'Namaste! Labour order cancelled.', at(), 'cancel'));
+      const cv2 = o0(cc).messages.at(-1).v;
+      cc = apply(cc, LO.exposeMessage(cc, id, cv2, 'opened', at()));
+      ok(LO.needReadiness(cc, nd).stillExpected.length === 1, 'case 1: cancellation opened, not sent: still expected');
+      cc = apply(cc, LO.markSent(cc, id, cv2, at()));
+      rd1 = LO.needReadiness(cc, nd);
+      ok(rd1.stillExpected.length === 0 && rd1.ackPending.length === 1 && rd1.ackPending[0].told === 20, 'case 1: cancellation sent: acknowledgement of the 20 pending');
+    }
+    /* Case 2: they confirmed 20; the order is cut to 16 and the reduction is SENT. 16 is required from them, but their
+       acceptance of the smaller number is pending until they reply to that reduction. */
+    {
+      let c = apply(base, LO.saveOrderDraft(base, form([boys(20)]), mk, at()));
+      const id = o0(c).id, l = o0(c).draft.lines[0], nd = c.labourPlan.needs[0];
+      let s0 = send(c, id); c = apply(s0.ev, LO.markSent(s0.ev, id, s0.v, at()));
+      c = apply(c, LO.recordReply(c, id, l.id, { k: 'confirmed', to: 20 }, at()));
+      c = apply(c, LO.saveOrderDraft(c, form([boys(16)]), mk, at()));
+      ok(LO.messageKind(c, o0(c)) === 'reduction', 'case 2: a reduction');
+      s0 = send(c, id); c = s0.ev;
+      let rd2 = LO.needReadiness(c, nd);
+      ok(rd2.stillExpected.length === 1 && rd2.stillExpected[0].told === 20 && rd2.ackPending.length === 0, 'case 2: reduction opened, not sent: 20 still expected');
+      c = apply(c, LO.markSent(c, id, s0.v, at()));
+      rd2 = LO.needReadiness(c, nd);
+      const ln = o0(c).draft.lines[0];
+      ok(ln.qty === 16 && rd2.ordered === 16 && rd2.confirmed === 16, 'case 2: 16 required from them and counted');
+      ok(rd2.stillExpected.length === 0 && rd2.ackPending.length === 1 && rd2.ackPending[0].told === 20 && rd2.ackPending[0].now === 16 && rd2.ackPending[0].kind === 'reduction', 'case 2: sent is not acknowledged: they confirmed 20, acceptance of 16 pending');
+      ok(LO.reductionAck(o0(c), ln).pending && LO.orderState(c, o0(c)).state === 'ack', 'case 2: the order shows the acknowledgement pending, not Confirmed');
+      c = apply(c, LO.recordReply(c, id, l.id, { k: 'confirmed', to: 16 }, at()));
+      rd2 = LO.needReadiness(c, nd);
+      ok(rd2.ackPending.length === 0 && !LO.reductionAck(o0(c), ln).pending && LO.orderState(c, o0(c)).state === 'confirmed', 'case 2: they accept 16: resolved, Confirmed');
+      ok(o0(c).log.at(-1).v === s0.v, 'case 2: the acceptance answers the reduction message');
+      LO.checkLabourOrders(c.labourOrders); ok(true, 'case 2: passes the save checks');
+      // They insist on 20 against the reduction: no longer pending, shown as more than asked (over-commitment), never hidden
+      let c3 = apply(c, LO.recordReply(c, id, l.id, { k: 'confirmed', to: 20 }, at()));
+      ok(!LO.reductionAck(o0(c3), ln).pending && LO.needReadiness(c3, nd).offeredAbove === 4, 'case 2: 20 again after the reduction: 4 above the order, shown');
+    }
+
     // Saved through the database: the checked save and the history rule
     const st = (await db.getAll('events'))[0];
     const good = { ...st, labourOrders: ev.labourOrders, labourPlan: ev.labourPlan }; delete good._rev;
@@ -224,6 +283,7 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [{ id: 'vp1', venI
     e = await stored();
     assert.equal(e.labourOrders[0].messages[0].status, 'opened'); assert.equal(e.labourOrders[0].messages[0].text, (await opened())[0]);
     assert.match(await status(), /WhatsApp opened – not marked sent/);
+    assert.equal(await p.locator('[data-action="lo-reply"]').count(), 3, 'a reply can be recorded once the contractor could have seen it (CTO case 1)');
     assert.doesNotMatch((await opened())[0], /Sample Kaka|Sample Secret|9111111111|SECRET-NOTE|PRIVATE-COOK-NOTE|₹/);
   });
 
@@ -335,6 +395,36 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [{ id: 'vp1', venI
     assert.equal(B.forDate, day(10)); assert.equal(B.log.at(-1).k, 'reviewed');
     assert.ok(e.labourPlan.needs.every(n => n.date === day(8)), 'the needs keep their day until the owner changes them');
     assert.match(await status(), /Change not yet told/);
+  });
+
+  await test('CTO cases on the sheet: a reply before Mark sent, and a sent reduction not yet accepted', async () => {
+    await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+    await reset();
+    await p.evaluate(async ({ BOYS, d }) => {
+      const LO = await import('./labour-orders.js'), db = await import('./db.js'); const ev = (await db.getAll('events'))[0];
+      let n = 0; const mk = x => x + 'u' + (++n), now = () => new Date().toISOString();
+      const ap = (e, r) => ({ ...e, ...(r.labourOrders ? { labourOrders: r.labourOrders } : {}), ...(r.labourPlan ? { labourPlan: r.labourPlan } : {}) });
+      const f = (q, ven, src) => ({ venId: ven, lang: 'en', lines: [{ kind: 'shift', src, role: BOYS, date: d, shift: 'e', time: '', qty: q }] });
+      let x = ap(ev, LO.saveOrderDraft(ev, f(20, 'ka', 'b1'), mk, now()));
+      const a = x.labourOrders.find(o => o.venId === 'ka'); let m = LO.prepareMessage(x, a.id, 'Namaste! Labour order:\nsample', now()); x = ap(x, m);
+      x = ap(x, LO.exposeMessage(x, a.id, m.v, 'opened', now())); x = ap(x, LO.markSent(x, a.id, m.v, now()));
+      x = ap(x, LO.recordReply(x, a.id, a.draft.lines[0].id, { k: 'confirmed', to: 20 }, now()));
+      x = ap(x, LO.saveOrderDraft(x, f(16, 'ka', 'b1'), mk, now()));
+      m = LO.prepareMessage(x, a.id, 'Namaste! Fewer people needed.\nsample', now()); x = ap(x, m);
+      x = ap(x, LO.exposeMessage(x, a.id, m.v, 'opened', now())); x = ap(x, LO.markSent(x, a.id, m.v, now()));
+      x = ap(x, LO.saveOrderDraft(x, f(10, 'kb', 'b2'), mk, now()));
+      const b = x.labourOrders.find(o => o.venId === 'kb'); m = LO.prepareMessage(x, b.id, 'Namaste! Labour order:\nsample', now()); x = ap(x, m);
+      x = ap(x, LO.exposeMessage(x, b.id, m.v, 'copied', now()));
+      x = ap(x, LO.recordReply(x, b.id, b.draft.lines[0].id, { k: 'confirmed', to: 10 }, now()));
+      const rec = { ...ev, labourOrders: x.labourOrders, labourPlan: x.labourPlan }; delete rec._rev; await db.putChecked('events', rec, ev);
+    }, { BOYS, d: day(8) });
+    await openEvent(); await order('ka');
+    assert.match(await status(), /Fewer people told – waiting for them to accept/);
+    assert.match(await p.locator('[data-lo-ack]').innerText(), /Told 16; they had confirmed 20: not accepted yet/);
+    await p.locator('#lo-who').selectOption('kb'); await p.waitForTimeout(250);
+    assert.match(await status(), /Confirmed · they replied, but the message is not marked sent/);
+    assert.equal(await p.locator('#lo-status [data-action="lo-sent"]').count(), 1, 'Mark sent is still offered');
+    assert.equal((await stored()).labourOrders.find(o => o.venId === 'kb').messages[0].status, 'copied');
   });
 
   await test('the sheet fits a 360px phone with its status and replies', async () => {

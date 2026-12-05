@@ -29,6 +29,12 @@ The 6.4.0 order sheet now saves. Actions are pure functions in `labour-orders.js
 | Marathi messages, no name after the greeting | Each order has a message language (English / मराठी). Revision, reduction and cancellation texts come in both. | Marathi reduction and cancellation texts |
 | No money change | Expenses, payments and the sheet's counts are compared before and after the whole flow | before/after comparison (J) |
 
+**CTO Stage 2 review, two cases (tests `case 1 …`, `case 2 …` and the sheet check):**
+1. A reply to an order that was opened or copied but never marked sent is recorded and counts as the contractor's commitment. The message stays "not marked sent" (no `sentAt`, no `sent` log). The order shows "they replied, but the message is not marked sent", and Mark sent is still offered. That confirmed number stays expected through a later reduction or cancellation until that news is marked sent.
+2. They confirmed 20, the order was cut to 16 and the reduction was sent. 16 is required and counted, but `ackPending` (kind `reduction`) and the order state "Fewer people told – waiting for them to accept" stay until they reply to that reduction. If they reply 20 again, that shows as 4 above the order (over-commitment), never hidden.
+
+Limitation: a line removed altogether by a sent reduction (rather than reduced) has no acknowledgement step yet, because a reply cannot be recorded on a removed line. It counts as told once sent. Stage 4 must add an acknowledgement for removed lines, alongside the cancellation acknowledgement.
+
 **Changed 6.4.0 behaviour** (`tests/labour-orders-640.cjs` updated to match):
 - Every line now needs a shift, because an order line is for one day and shift (a need).
 - WhatsApp opens from the "Send on WhatsApp" tap after the save.

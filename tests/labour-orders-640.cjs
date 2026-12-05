@@ -234,8 +234,8 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [{ id: 'vp1', venI
   await test('a closed order sheet leaves no error state behind (after its own errors were shown)', async () => {
     await openEvent(); await order('kb'); await p.fill('#lo-q-b2', '0'); await p.fill('#lo-date', '');
     await p.locator('#lo-wa').click(); await p.waitForTimeout(150);
-    assert.ok(await p.locator('#lo-modal [aria-invalid="true"]').count() >= 2, 'the errors were shown');
-    assert.equal(await p.locator('#lo-q-b2').getAttribute('aria-invalid'), 'true'); assert.equal(await p.locator('#lo-date').getAttribute('aria-invalid'), 'true');
+    // Exactly these boxes: the 0 people, the cleared date, and (v6.5.0) the two lines with no shift chosen
+    assert.deepEqual((await p.locator('#lo-modal [aria-invalid="true"]').evaluateAll(els => els.map(e => e.id))).sort(), ['lo-date', 'lo-q-b2', 'lo-s-b2', 'lo-s-g1'], 'the errors were shown');
     await close();
     assert.equal(await p.locator('[aria-invalid="true"], .field-error:not([hidden])').count(), 0);
   });

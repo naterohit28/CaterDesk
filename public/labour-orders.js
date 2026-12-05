@@ -379,12 +379,17 @@ export function orderState(ev, order, vendors = null) {
   if (!msg) return { state: 'draft' };
   const untold = untoldChanges(ev, order);
   if (untold.length) return { state: 'untold', untold };
-  if (msg.status !== 'sent') return { state: msg.status };   // opened / copied: not yet told until marked sent
   const active = (order.draft.lines || []).filter(l => lineActive(ev, order, l));
   const conf = active.map(l => ({ l, c: lineConfirmation(ev, order, l) }));
   const ok = ({ l, c }) => c.state === 'valid' && (l.kind === 'cook' || (c.to ?? 0) >= l.qty);
-  if (!conf.some(({ c }) => c.state === 'valid')) return { state: 'sent' };
-  return conf.every(ok) ? { state: 'confirmed' } : { state: 'partly' };
+  /* CTO Stage 2 review, case 1: the contractor may reply to a message that was opened or copied but never marked
+     sent. The reply is a real commitment and counts; the message stays "not marked sent" (`unsent`), because
+     WhatsApp delivery was never recorded and is never assumed. */
+  const unsent = msg.status !== 'sent';
+  if (!conf.some(({ c }) => c.state === 'valid')) return unsent ? { state: msg.status } : { state: 'sent' };
+  // Case 2: a reduction was sent after they confirmed more: still waiting for them to accept the smaller number
+  if (active.some(l => reductionAck(order, l).pending)) return { state: 'ack', unsent };
+  return conf.every(ok) ? { state: 'confirmed', unsent } : { state: 'partly', unsent };
 }
 
 /* ═════════════ 4. Readiness per need (§6.1) and cook jobs (§6.3) ═════════════ */
@@ -393,7 +398,9 @@ export function needReadiness(ev, need, vendors = null) {
     stillExpected: [], ackPending: [], review: [], actual: 0, recorded: false, byContractor: {} };
   for (const order of ordersOf(ev)) for (const line of order.draft?.lines || []) {
     if (line.kind !== 'shift' || line.need !== need.id) continue;
-    const told = toldQty(order, line), counts = lineCounts(ev, order, line, vendors);
+    // What the contractor is known to expect: the figure last SENT, or the number they themselves confirmed (a reply
+    // to a message only opened or copied is a real commitment too), whichever is larger
+    const told = Math.max(toldQty(order, line), commitQty(order, line)), counts = lineCounts(ev, order, line, vendors);
     if (!line.gone && lineActive(ev, order, line) && !counts) out.review.push({ order: order.id, venId: order.venId, line: line.id, problem: lineProblem(ev, order, line, vendors) || 'event-moved' });
     if (counts) {
       out.ordered += line.qty;
@@ -402,12 +409,14 @@ export function needReadiness(ev, need, vendors = null) {
       by.ordered += line.qty;
       if (c.state === 'valid') { const to = c.to ?? 0; out.confirmed += Math.min(to, line.qty); out.offeredAbove += Math.max(0, to - line.qty); by.confirmed += Math.min(to, line.qty); }
       // A reduction counts as told only once its message is marked sent: until then the contractor still expects more
-      if (told > line.qty) out.stillExpected.push({ order: order.id, venId: order.venId, line: line.id, told, now: line.qty, step: pendingStep(order) });
+      const ack = reductionAck(order, line);
+      if (ack.pending) out.ackPending.push({ order: order.id, venId: order.venId, line: line.id, told: ack.confirmed, now: line.qty, kind: 'reduction' });
+      else if (told > line.qty) out.stillExpected.push({ order: order.id, venId: order.venId, line: line.id, told, now: line.qty, step: pendingStep(order) });
     } else if (told > 0 && !toldGone(order, line)) {
       // Cancelled (order, line or need) after the contractor was told: still expected until the news is marked sent
       out.stillExpected.push({ order: order.id, venId: order.venId, line: line.id, told, now: 0, step: pendingStep(order) });
     } else if (told > 0 && order.cancel?.comm === 'sent' && !order.cancel.ack) {
-      out.ackPending.push({ order: order.id, venId: order.venId, line: line.id, told });
+      out.ackPending.push({ order: order.id, venId: order.venId, line: line.id, told, kind: 'cancel' });
     }
   }
   for (const a of attOf(ev).filter(a => a.need === need.id)) {
@@ -437,6 +446,22 @@ function toldGone(order, line) {
   if (!m) return false;
   if (m.kind === 'cancel') return order.cancel?.comm === 'sent' || !order.cancel;
   return !m.terms?.lines?.some(x => x.id === line.id);
+}
+/* The number of people the contractor last said can come on this line (any message they were shown); 0 after a decline */
+function commitQty(order, line) {
+  const last = (order.log || []).filter(e => e.line === line.id && (e.k === 'confirmed' || e.k === 'declined')).slice(-1)[0];
+  return last?.k === 'confirmed' ? Number(last.to) || (line.kind === 'cook' ? 1 : 0) : 0;
+}
+const repliedSince = (order, line, v) => (order.log || []).some(e => e.line === line.id && (e.k === 'confirmed' || e.k === 'declined') && e.v >= v);
+/* CTO Stage 2 review, case 2: they confirmed 20, the order was cut to 16 and the reduction was SENT. The sheet shows 16,
+   but until they reply to that reduction (or a later message) they may still send 20: the acknowledgement is pending.
+   Being sent is communication; their reply is acknowledgement; the two are never merged. */
+export function reductionAck(order, line) {
+  if (line.kind !== 'shift' || line.gone || order.cancel) return { pending: false };
+  const confirmed = commitQty(order, line), told = toldQty(order, line);
+  if (!(confirmed > line.qty) || told > line.qty) return { pending: false, confirmed };   // nothing reduced below their word, or not yet sent
+  const v = sentMsgs(order).filter(m => m.kind !== 'cancel' && (m.terms?.lines || []).some(t => t.id === line.id && t.qty === line.qty)).slice(-1)[0]?.v || 0;
+  return { pending: !!v && !repliedSince(order, line, v), confirmed, now: line.qty, v };
 }
 function pendingStep(order) {
   const lastSent = sentMsgs(order).slice(-1)[0]?.v || 0;
@@ -806,8 +831,10 @@ export function recordReply(ev, orderId, lineId, reply, now) {
   if (o.cancel) fail('This order is cancelled');
   const l = (o.draft?.lines || []).find(x => x.id === lineId);
   if (!l || l.gone) fail('This line is no longer on the order');
-  const m = (o.messages || []).filter(x => x.status === 'sent' && x.kind !== 'cancel' && (x.terms?.lines || []).some(t => t.id === lineId)).slice(-1)[0];
-  if (!m) fail('Mark the order sent first: a reply answers a message the contractor received');
+  // The newest message the contractor could have seen (opened, copied or sent) that contained the line. A reply to a
+  // message never marked sent is still a reply (CTO Stage 2 review, case 1); its status is NOT changed by it.
+  const m = (o.messages || []).filter(x => isExposed(x) && x.kind !== 'cancel' && (x.terms?.lines || []).some(t => t.id === lineId)).slice(-1)[0];
+  if (!m) fail('Send the order first: a reply answers a message the contractor was shown');
   if (reply?.k === 'declined') addLog(o, now, 'declined', { line: lineId, v: m.v });
   else if (reply?.k === 'confirmed') {
     const to = reply.to === null || reply.to === undefined || reply.to === '' ? (l.kind === 'cook' ? null : l.qty) : Number(reply.to);
