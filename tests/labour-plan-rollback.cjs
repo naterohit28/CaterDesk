@@ -134,7 +134,10 @@ const BASE = { version: 'ffv2', photos: [], cPays: [], vPays: [], expenses: [],
   let file;
   await test('6.4.0: readable backup (.json) keeps both lists', async () => {
     const wait = p.waitForEvent('download'); await p.evaluate(() => { window.__done = window.FF.exportData(); });
-    await p.waitForSelector('#ask-modal.active #ask-actions button'); await p.locator('#ask-actions button').nth(1).click();
+    // The "Backup ready" choice appears only where the browser can share files (Windows Edge); elsewhere (Linux CI)
+    // the backup downloads at once. Either way the downloaded file is checked.
+    const sheet = p.waitForSelector('#ask-modal.active #ask-actions button', { timeout: 15000 }).then(() => 'sheet', () => 'none');
+    if (await Promise.race([sheet, wait.then(() => 'download')]) === 'sheet') await p.locator('#ask-actions button').nth(1).click();
     const dl = await wait; file = path.join(tmp, 'b.json'); await dl.saveAs(file); await p.evaluate(() => window.__done);
     const ev = JSON.parse(fs.readFileSync(file, 'utf8')).events.find(e => e.id === 'E1'); assert.equal(JSON.stringify([ev.labourPlan, ev.labourOrders]), written.E1);
   });
