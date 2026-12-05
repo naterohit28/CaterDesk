@@ -1,6 +1,6 @@
-# CaterDesk v6.5.0 – Labour deployment: plan, order, attend, cost (architecture revision 4)
+# CaterDesk v6.5.0 – Labour deployment: plan, order, attend, cost (architecture revision 5)
 
-- **Status:** for the owner's approval. **No storage code is written until revision 4 is approved.**
+- **Status:** for the owner's approval. **No storage code is written until the owner explicitly approves this storage model (revision 5).**
 - **Production baseline:** 6.4.0 (live 5 Dec 2026, merge `46ea193`). It stays live until the whole of v6.5.0 is approved.
 
 **Revisions:**
@@ -9,7 +9,8 @@
 |---|---|
 | 2 | CTO review of 5 Dec 2026 |
 | 3 | Independent review of rev 2 (`f733c09`), CD-650-01 to 06: requirements before orders, safe transfer, attendance limits, append-only history, cancellation steps, change detection |
-| **4** | Owner requirement and review of rev 3 (`1a5f2d0`), CD-650-07 to 12: labour **before and after** the event day, date-specific attendance, labour cost completeness and post-event reconciliation. v6.5.0 now covers the **whole labour cycle**, not only ordering |
+| 4 | Owner requirement and review of rev 3 (`1a5f2d0`), CD-650-07 to 12: labour **before and after** the event day, date-specific attendance, labour cost completeness and post-event reconciliation. v6.5.0 now covers the **whole labour cycle**, not only ordering |
+| **5** | Review of rev 4 (`3789f38`, financial model accepted in principle): money safeguards **S-A to S-F**, atomicity, and one Labour workspace with four views. No redesign. See **§17** for the safeguards in one place |
 
 **Revision 3 text:** where this document says "as revision 3" (order messages, sample texts, the full change rules), the full text is at [`1a5f2d0`](https://github.com/naterohit28/CaterDesk/blob/1a5f2d081395291d3f413d090315b477f555aa5e/docs/LABOUR_ORDERS_DESIGN.md).
 
@@ -147,11 +148,11 @@ labourPlan.att = [{
   note: '',                    // e.g. "2 left early" (≤ 120)
   at, upd
 }]
-labourPlan.dated = { [rowId]: { e: 14, n: 8, … } }   // the counts 6.5.0 last wrote on that line
+labourPlan.dated = { [rowId]: { counts: { e: 14, n: 8 }, venId, role, rate, job: false } }   // the line as 6.5.0 last wrote it (S-B)
 ```
 
 **Rules:**
-- **A line is "dated" once it has an entry in `dated`.** Its `counts` = per shift, Σ `n` of its entries on non-cancelled needs. They are written in the same save as the entries, and its counts box on the sheet is read-only ("from Attendance by day").
+- **A line is "dated" once it has an entry in `dated`.** Its `counts` = per shift, Σ `n` of **all** its entries, **including entries on cancelled needs** (S-A: a cancellation stops future readiness, never actual cost). They are written in the same save as the entries, and its counts box on the sheet is read-only ("from Attendance by day").
 - **A line with no `dated` entry is "undated":** its `counts` are typed as in 6.4.0.
 - **There is never both for one line.**
 - **Placing an undated line by day** ("Split by day") requires the dated entries to add up **exactly** to its existing counts per shift. The owner places them; the app proposes nothing. Historical lines are never reinterpreted on their own.
@@ -164,8 +165,8 @@ labourPlan.dated = { [rowId]: { e: 14, n: 8, … } }   // the counts 6.5.0 last 
 - **Worker-shifts, never people.** The sum of `n` is always called worker-shifts. "8 workers × 3 shifts = 24 worker-shifts" is shown when the owner says it was the same people. The app never claims a count of unique people.
 
 **Rollback detection:**
-- On opening, a dated line whose `counts ≠ dated[row]` was changed on 6.4.0. 6.5.0:
-  1. Shows "Attendance for Ghati (A) was changed in an older version: 22 → 24 worker-shifts. Place the difference by day".
+- On opening, a dated line whose **counts, contractor, worker type, rate or by-order setting** differ from `dated[row]` was changed on 6.4.0 (S-B). 6.5.0:
+  1. Shows what changed, e.g. "Attendance for Ghati (A) was changed in an older version: 22 → 24 worker-shifts" or "The contractor of this line was changed in an older version: A → B". It asks the owner to review it in Costs.
   2. Treats that line as **undated until resolved**: its current `counts` and its existing expense stay the truth, and nothing is overwritten.
 - A dated entry whose line was deleted on 6.4.0 is shown as "line removed", and nothing is charged for it, since 6.4.0 already removed the expense.
 
@@ -179,13 +180,17 @@ labourPlan.dated = { [rowId]: { e: 14, n: 8, … } }   // the counts 6.5.0 last 
 labourPlan.pkgs = [{
   id:     'LP…',
   row:    'by-order labour line id',      // its price: agreed `rate`, `final` when billed, transport in or out (6.4.0 fields)
-  covers: ['LN…'],                        // the needs (working dates + shifts) the package covers
+  venId:  'contractor id',               // the package's contractor (= its price line's contractor)
+  covers: [{ need: 'LN…', row: 'line id' }],   // S-C: exact allocations = this contractor's own lines on those needs
   incl:   ['travel', 'fee', 'other'],     // which extras the package already includes
   note:   '', at, upd
 }]
 ```
 
 - **The price** is an existing by-order line (`job: true`, agreed then final charge, transport in or out). 6.4.0 already makes exactly one expense from it (tested).
+- **Coverage is per allocation (S-C):**
+  - A package covers only the listed need + line pairs, and every listed line must belong to the package's contractor. Another contractor's lines on the same need are never covered; they are charged normally (e.g. B's 5 Boys at ₹600 = ₹3,000).
+  - A covered line with a number above the package's agreed people is flagged "more than the package: extra charge?".
 - **Attendance** under the package is recorded on that contractor's shift lines **with no rate**. 6.4.0 makes no expense from lines with no rate (tested). The workers are still counted for readiness and completeness.
 - **Double-charge guard:** the cost check (§9) flags:
   - a covered need whose attendance sits on a line **with** a rate;
@@ -196,10 +201,12 @@ labourPlan.pkgs = [{
 ### 3.5 Cost review decisions
 
 ```js
-labourPlan.review = [{ key: 'att:LN12:B1' | 'extras:ka' | …, d: 'recorded'|'na'|'nocharge'|'included'|'expected', reason: '', at }]
+labourPlan.review = [{ key: 'att:LN12:B1' | 'bill:ka' | 'extras:ka' | …, d: 'final'|'na'|'nocharge'|'included'|'expected'|'paiddirect', reason: '', fp: '…', at }]
 ```
 
 - **Append-only:** the latest entry for a `key` is the current decision, and earlier ones stay as history.
+- **Fingerprint (S-F):** `fp` records exactly what was reviewed, e.g. for a contractor: their lines, contractors, rates, dated attendance totals, package coverage and inclusions, and the ids and amounts of their labour expenses.
+  - A decision resolves its item **only while the current fingerprint is the same**. Any change reopens the item as "Changed since you reviewed", so a stale Included, No charge or Not applicable can never hide a new cost.
 - `key` names one item of the cost check (§9).
 - `reason` (≤ 200) is required for `na`, `nocharge` and `expected`.
 
@@ -384,10 +391,11 @@ A pure function `labourCostCheck(ev, expenses, vendors)` lists items. Each item 
 
 | Item | Resolved when |
 |---|---|
-| A need whose reporting moment has passed, with no attendance entry for a contractor ordered on it | An entry exists (0 counts) or the need is cancelled |
+| A need whose reporting moment has passed with **no attendance entry at all**, whether or not an order exists (S-E: telephone arrangements, direct workers, work without an order) | An entry exists (0 counts); or the need is cancelled **before any work** |
+| A contractor with an order or confirmation on a need but no attendance entry on it | An entry (0 counts) |
 | Attended worker-shifts on a line with no rate, no package and no bill total | A rate, a package or a bill total; or **No charge** + reason |
 | A cook job done with no agreed or final charge | A charge; or **No charge** + reason |
-| A contractor with labour on the event whose final bill is not in yet (no bill photo on their labour expense, no final charge, no bill total) | Bill photo / final recorded; or **Paid by rates, no bill** + reason; or **Bill expected later** + reason |
+| **Final amount per contractor** with labour on the event. A bill photo, an agreed rate or another expense is **not** taken as proof (S-E) | **Final amount confirmed** (the owner confirms the recorded total is all A will charge, fingerprinted); or **Paid directly, no bill** + reason; or **Bill expected later** + reason (keeps the event cost-pending, S-D) |
 | Extras per contractor: transport, mukadam fee, overtime, loading | Recorded on the sheet; or **Included** (in a package / bill); or **Not applicable** (one tap for all four) |
 | Package double-charge flags (§3.4) and hand-entered duplicates (`labourDuplicates`) | "It is extra" or removed |
 | Cancelled work after the contractor was told | **No charge**; or the charge recorded (extra / other work) |
@@ -398,7 +406,9 @@ A pure function `labourCostCheck(ev, expenses, vendors)` lists items. Each item 
 
 **How it joins reconciliation:**
 - **Events with a v6.5.0 labour plan:** unresolved items are added to `reconBlockers`, so the event cannot be reconciled until each is resolved. There is no blanket "reconcile anyway" for these; each item needs its own decision.
-- **Bill expected later:** this decision allows reconciliation, and the event shows "Reconciled – 1 labour bill expected".
+- **Bill expected later (S-D):** this records why the item is open, but it **does not allow reconciliation**. The event shows **"Costs pending – labour bill expected"**. Its contribution stays **provisional**, and it is **left out of reconciled-event benchmarks** (`reconciledIds`, the usual-costs checklist), so a missing bill never shapes future quotes.
+- **Recorded but unpaid is complete:** it never blocks reconciliation. Settlement is shown beside it: "Reconciled", and "Reconciled · settled" once every labour expense is paid.
+- **A change to the cost check after reconciling (S-F):** if an item reopens on a reconciled event (a stale decision, a new attendance entry), the event shows **"Changed after reconciling – labour cost check"**, even when the cost total has not changed. This is added to the existing snapshot comparison as a second condition; the stored snapshot format is unchanged.
 - **When a late bill arrives:** recording it changes the costs, so the **existing** snapshot comparison marks the event "Changed after reconciling – check again". This reuses the current reconciliation safeguards.
 - **Older events without a labour plan:** they keep today's warnings (`costGaps`) unchanged. Old events are never newly blocked.
 - **On a rolled-back 6.4.0:** the labour items are not checked, which is less strict but not wrong. The decisions are kept and apply again on v6.5.0.
@@ -432,7 +442,7 @@ A pure function `labourCostCheck(ev, expenses, vendors)` lists items. Each item 
 | Event delete | Refused with expenses or payments; otherwise plan and orders go with it, and Undo restores them (tested) | Unchanged; the prompt counts orders and attendance entries |
 | Contractor delete | Blocked only by expenses or payments | Also blocked by an order not cancelled, or a cancellation not yet sent |
 | Labour line deleted | Line and its expense go | Its attendance shows "line removed"; orders on its needs stay |
-| Line reassigned (contractor changed) | Only `venId` changes | Attendance stays on the line (now that contractor's); shown for review |
+| Line reassigned (contractor changed) | Allowed; on the next save the line's expense follows the new contractor | **S-B:** a line with attendance, an expense or a payment keeps its contractor. Changing it is refused with "Work is already recorded for A. Add a new line for the other contractor". A historical mistake uses **Correct contractor** (§17) |
 | Event moved | `keepForDates` touches vendor orders only; plan and orders unchanged (tested) | "Event moved: check the working days". Needs keep their dates until the owner moves them (each move is a change, §7.1) |
 | Reconciliation | Snapshot of costs, bill, guests; reopens on change | Labour items join `reconBlockers` for planned events (§9) |
 | Shared bills (split) | A sheet expense shared with other events keeps the parts adding up | Unchanged: dated lines go through the same save |
@@ -471,19 +481,38 @@ A pure function `labourCostCheck(ev, expenses, vendors)` lists items. Each item 
 - `tests/labour-plan-rollback.cjs`, which runs the **v6.4.0 tag's build** against v6.5.0-written data and back;
 - `tests/labour-money.cjs`, with all 18 owner scenarios (§14) and hand-worked totals.
 
-## 13. Screens (the Labour card stays the way in; no new tab)
+## 13. Screens: one Labour workspace, four views (no new tab)
 
-**Event → Labour card** (compact):
-- One status line per contractor (Confirmed / Awaiting reply / Short / Over-committed / "still expects").
-- **Labour readiness** per working day: "Fri 12 Dec (day before) · Ghati Night 8 of 8 · Rojiya Night 9 of 10 short 1".
-- After the event, **Labour cost check: 3 to resolve** opens §9.
+**Event → Labour card:** stays the way in, and stays compact.
+- One status line per contractor.
+- One readiness line per working day.
+- After the event, **Labour costs: 3 to resolve**.
 
-**Labour sheet** (the only place for labour numbers and money), in three steps on one sheet:
-1. **Plan:** days, shifts, times, purposes and "how many"; "Plan from a template".
-2. **Attendance by day:** §8.
-3. **Rates and bills:** the existing lines, rates, by-order charges, extras and bill total, plus **Package**.
+**The Labour workspace** (the existing labour sheet, opened from the card) has four views on one sheet, chosen with a segmented control:
 
-**Order sheet:** as revision 3 (Save & send, Copy, Mark sent, Mark confirmed per line, Declined, Give the rest, Cancel, History).
+| View | Question | Contains |
+|---|---|---|
+| **Plan** | What labour do I need? | Days, shifts, times, purposes, how many; Plan from a template |
+| **Orders** | Who is supplying it? | One row per contractor with status; opens the order sheet (Save & send, confirmations, Give the rest, Cancel, History) |
+| **Attendance** | Who actually worked? | Attendance by day (§8), and today's undated counts boxes |
+| **Costs** | What did it cost, and what is still pending? | The existing lines, rates, by-order charges, extras and bill total; Package; the labour cost check (§9) |
+
+**It opens on the view that fits the event:**
+
+| Event stage | Opens on |
+|---|---|
+| Booked, nothing planned | Plan |
+| Orders not all confirmed, before the first reporting time | Orders |
+| From the first reporting time until the last | Attendance |
+| After the event | Costs |
+
+The other views are always one tap away.
+
+**The quick way stays:**
+- For a small event the owner can skip Plan and Orders. They go straight to Costs (lines, counts and rates as in 6.4.0) and save; the expense is made exactly as today.
+- An event without a plan never gets plan-based blockers.
+
+**Shown only when needed:** packages, cancellation steps, Correct contractor, version history and Split by day sit behind "More" links.
 
 **For every screen:** Android first, English and Marathi, 150% text, 360 px wide, 48 px buttons, statuses always in words.
 
@@ -505,7 +534,7 @@ A pure function `labourCostCheck(ev, expenses, vendors)` lists items. Each item 
 | 12 | One contractor bill covering several dates | One expense per contractor line, the dates listed in its notes; or the bill total |
 | 13 | One contractor bill shared across events | The existing Share bill (split) on that expense |
 | 14 | Day-before labour in the event's profit | Expenses carry the event id and event date (tested) |
-| 15 | Late bill after reconciling | "Bill expected later", then the existing snapshot reopens the event |
+| 15 | Late bill after reconciling | Before reconciling: "Bill expected later" keeps the event cost-pending (S-D). If the bill arrives after reconciling, the existing snapshot reopens the event |
 | 16 | Repeated attendance saves | Same expense ids, no duplicates (tested) |
 | 17 | Order cancelled after work or charge | Cancellation deletes nothing; the cost check asks about any charge |
 | 18 | Backup and rollback | Byte-for-byte rollback suite; money identical on 6.4.0 (tested) |
@@ -521,6 +550,17 @@ A pure function `labourCostCheck(ev, expenses, vendors)` lists items. Each item 
 7. Money untouched by orders: expenses, payments and dues compared before and after every order action.
 8. Rollback suite: the v6.4.0 build ↔ v6.5.0 data, JSON, encrypted and Drive; a shared bill and a payment allocation kept.
 9. Phone check (Chrome, sample data): English and both languages, 150% text, 360 px.
+10. **S-A cancellation:** cancelled before work, after partial work, after completed work, after billing and after payment. Recorded attendance, expenses, dues and payments are unchanged in every case; only readiness changes.
+11. **S-B contractor identity:**
+    - Reassigning a line with attendance, an expense or a payment is refused.
+    - Correct contractor is refused for paid, part-paid or shared expenses.
+    - When it is allowed, it moves the attendance and the unpaid expense in one checked save, and both balances are right afterwards.
+    - Rollback detection catches a changed contractor, worker type, rate or by-order setting.
+12. **S-C packages:** coverage across several dates; a requirement filled by a package contractor and a per-shift contractor (B's ₹3,000 still charged); transport included; an extra outside the package charged; a covered line on a rate flagged.
+13. **S-D expected bill:** the event cannot be reconciled and stays provisional. It is excluded from `reconciledIds` and the usual-costs checklist. An unpaid recorded bill does not block.
+14. **S-E without orders:** a telephone arrangement, direct workers, extra workers and work without an order are all checked. A bill photo alone does not resolve the final-amount item.
+15. **S-F stale decisions:** changing attendance, a rate, package coverage, a contractor or a labour expense reopens the decision. On a reconciled event this shows "Changed after reconciling" with the same total.
+16. **Atomicity:** a forced failure of validation or of an expense write leaves attendance, counts and expenses exactly as before.
 
 ## 16. Delivery and estimate
 
@@ -528,7 +568,7 @@ A pure function `labourCostCheck(ev, expenses, vendors)` lists items. Each item 
 
 | Stage | Contents | Ends with |
 |---|---|---|
-| **1. Storage foundation** | `labourPlan` (needs, att, dated, pkgs, review) and `labourOrders`; db.js validation; pure-function module; committed rollback and money suites | Targeted tests |
+| **1. Storage foundation** | `labourPlan` (needs, att, dated with fingerprints, pkgs with allocations, review with fingerprints) and `labourOrders`; db.js validation; pure-function module (readiness, change matrix, cost check with S-A to S-F); committed rollback and ₹68,650 money suites | Targeted tests |
 | **2. Orders** | Save & send, frozen messages, log, confirmations, changes, transfer, cancellation steps, Marathi | Targeted tests |
 | **3. Plan and attendance by day** | Plan step, templates, Attendance by day, dated totals into the existing sheet save, Split by day, packages, 6.4.0-edit detection | Targeted tests + the 18 scenarios |
 | **4. Readiness and cost check** | Readiness by working day, 48 h / 24 h alerts, labour cost check, joining `reconBlockers`, contractor-delete guard | Targeted tests |
@@ -539,4 +579,46 @@ A pure function `labourCostCheck(ev, expenses, vendors)` lists items. Each item 
 - Stage 3 is the largest, because it changes the labour sheet screen. The money calculation itself does not change.
 - If time presses, the P1 items (templates, Marathi messages) can move to 6.5.1 **only with the owner's decision**. The P0 items are not split.
 
+**P1 items:** templates and Marathi messages stay in this release. If they threaten the reliability of the money work, the option of deferring them will be put to the owner rather than cutting corners.
+
+**Each stage** is a separate reviewable commit set on the same branch. **Nothing is merged, tagged or deployed** until the complete release passes the full CI, a physical Android check and the owner's final approval.
+
 **Unchanged throughout:** no `DB_VERSION` change, no new store, no migration, no new money calculation, no new main tab.
+
+## 17. Revision 5: money safeguards in one place
+
+**S-A – A cancellation never removes actual cost.**
+- Cancelling a need, an order or the event's labour stops it counting toward **future readiness** only.
+- Recorded attendance on a cancelled need still counts in the line's totals (§3.3), so its expense stays.
+- Dues and payments are untouched.
+- Work done before the cancellation is charged as recorded. A charge for cancelled work not yet done is a cost-check item (§9).
+
+**S-B – Contractor identity is historical.**
+- A labour line that has attendance, an expense or a payment keeps its contractor. Future work by someone else goes on a **new line** (a new allocation).
+- **Correct contractor** (behind "More", for a genuine mistake):
+  - It moves that line's attendance and its **unpaid, unshared** expense to the right contractor **in one checked save**, and records the correction in the event's labour log.
+  - It is **refused** while the expense is paid or part-paid, carries a payment allocation, or is a shared (split) bill. The owner first corrects the payment or the split through its existing screens.
+- Rollback detection covers contractor, worker type, rate and by-order setting, not only counts (§3.3).
+
+**S-C – A package covers named allocations.**
+- `covers` lists need + line pairs of the package's own contractor (§3.4).
+- Other contractors on the same need are charged normally.
+
+**S-D – An expected bill keeps costs pending.**
+- "Bill expected later" explains the open item. It does not allow reconciliation.
+- The contribution stays provisional, and the event is left out of reconciled-event benchmarks.
+- A recorded but unpaid bill is complete.
+
+**S-E – The cost check does not depend on orders.**
+- Needs, sheet lines and attendance drive it.
+- Each contractor's final amount needs an explicit decision; a bill photo or an agreed rate is not proof.
+
+**S-F – Decisions carry a fingerprint.**
+- A change to what was reviewed reopens the decision.
+- On a reconciled event this shows "Changed after reconciling – labour cost check", even with an unchanged total.
+
+**Atomicity:**
+- Dated attendance, the written shift totals and every resulting expense change are saved in **one** `commitChanges` transaction with revision checks, the same one the labour sheet uses today.
+- A failed validation or a failed expense write leaves everything as it was.
+- Existing expense ids, contractor balances, paid expenses, payment allocations, shared bills and reconciliation safeguards are kept.
+- One money calculation only.
