@@ -1770,7 +1770,8 @@ function loReload() {
 async function loDo(fn, ok) {
   const ev = loEv(); if (!ev) return false;
   try { const r = fn(ev); if (r && r.changed === false) { loReload(); return true; } await loSave(r); }
-  catch (e) { loReload(); loMsg(esc(e.message || 'Could not save. Nothing was saved. – जतन झाले नाही')); return false; }
+  // A refused or failed save keeps what the owner typed (the draft is not rebuilt from the stored order)
+  catch (e) { renderLabourOrder(true); loMsg(esc(e.message || 'Could not save. Nothing was saved. – जतन झाले नाही')); return false; }
   loReload(); if (ok) showToast(ok); return true;
 }
 const LO_STATE = { draft: ['Saved, not sent yet', 'जतन, अजून पाठवले नाही'], untold: ['Change not yet told', 'बदल अजून कळवला नाही'],
@@ -1806,8 +1807,12 @@ function loStatusHtml(ev, o) {
     if (LO.wasShown(o)) parts.push(btn('lo-cancel', 'Cancel order', 'ऑर्डर रद्द'));
     else parts.push(btn('lo-delete', 'Delete draft', 'मसुदा काढा'));
   }
+  // Lines removed after the contractor confirmed them: the removal was sent; record their acceptance (line stays removed)
+  const removed = o.cancel ? [] : (o.draft.lines || []).filter(l => LO.removalAck(o, l).pending);
+  const rmHtml = removed.map(l => { const a = LO.removalAck(o, l), role = short(l.kind === 'cook' ? loRowOf(ev, l.row)?.role : loNeed(ev, l.need)?.role);
+    return `<div class="meta" data-lo-removed="${esc(l.id)}" style="display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center;margin-top:var(--s2)"><span class="due">${tr(`${esc(role)}: removed (they had confirmed ${a.confirmed}) – not accepted yet`, `${esc(role)}: काढले (आधी ${a.confirmed} पक्के) – होकार नाही`)}</span>${btn('lo-ack-rm', 'They accepted', 'त्यांनी मान्य केले', ` data-id="${esc(l.id)}"`)}</div>`; }).join('');
   if ((o.log || []).length > 1) parts.push(btn('lo-history', 'History', 'इतिहास'));
-  return `<div class="meta" data-lo-state="${esc(st.state)}" style="margin-bottom:var(--s2)">${words}</div>${parts.length ? `<div class="lo-acts" style="display:flex;flex-wrap:wrap;gap:var(--s2)">${parts.join('')}</div>` : ''}`;
+  return `<div class="meta" data-lo-state="${esc(st.state)}" style="margin-bottom:var(--s2)">${words}</div>${parts.length ? `<div class="lo-acts" style="display:flex;flex-wrap:wrap;gap:var(--s2)">${parts.join('')}</div>` : ''}${rmHtml}`;
 }
 // One line's reply in words: confirmed (for how many), declined, changed since, or still to be answered
 function loLineHtml(ev, o, lineId) {
@@ -1921,11 +1926,17 @@ async function copyLabourOrder() {
     if (!m) { loMsg(tr('Nothing new to tell: they already have this order.', 'नवीन काही नाही: ही ऑर्डर आधीच कळवली.')); return; }
     v = m.v; text = m.text; fields = null;
   }
-  await copyText(nameFreeGreeting(text));
+  /* CTO Stage 2 review (copy safety): the order and this exact message are saved and frozen as "copied" FIRST, in one
+     checked save; only then do the words go to the clipboard. A failed save copies nothing, so no order can leave
+     CaterDesk without its record. If the phone then refuses the copy, the message stays saved and frozen (never
+     counted as sent) and Copy again copies the same saved words. */
   const at = loNow();
-  await loDo(cur => { const base = fields ? { ...cur, labourOrders: fields.labourOrders, labourPlan: fields.labourPlan } : cur;
+  const saved = await loDo(cur => { const base = fields ? { ...cur, labourOrders: fields.labourOrders, labourPlan: fields.labourPlan } : cur;
     const r = LO.exposeMessage(base, orderId, v, 'copied', at);
     return { labourOrders: r.labourOrders, ...(fields ? { labourPlan: fields.labourPlan } : {}), changed: !!fields || r.changed }; });
+  if (!saved) return;   // loDo has said why; nothing was copied
+  try { await navigator.clipboard.writeText(nameFreeGreeting(text)); showToast('Saved and copied: paste it in WhatsApp, then tap Mark sent – कॉपी केले'); }
+  catch { loMsg(tr('Saved, but your phone did not copy it. Tap Copy again: it copies the same saved message.', 'जतन केले, पण कॉपी झाले नाही. पुन्हा कॉपी दाबा.')); }
 }
 // The order's actions, each one checked save (design §7, CD-651-01 to 03)
 function loOrder() { const ev = loEv(); return ev ? (LO.openOrderFor(ev, loState.venId) || LO.ordersOf(ev).filter(o => o.venId === loState.venId).at(-1) || null) : null; }
@@ -1986,7 +1997,7 @@ async function loHistory() {
   const ev = loEv(), lineName = id => { const l = o.draft.lines.find(x => x.id === id); if (!l) return ''; return short(l.kind === 'cook' ? loRowOf(ev, l.row)?.role : loNeed(ev, l.need)?.role) || ''; };
   const K = { created: 'Order made', qty: 'Number changed', time: 'Time changed', added: 'Line added', gone: 'Line removed', exposed: 'Message frozen', sent: 'Marked sent',
     confirmed: 'Confirmed', declined: 'Declined', 'transfer-out': 'Given to another contractor', 'transfer-in': 'Received from another contractor', 'cancel-prepared': 'Cancellation prepared',
-    'cancel-sent': 'Cancellation sent', 'cancel-ack': 'Cancellation acknowledged', reopened: 'Cancellation taken back', reviewed: 'Days checked after the event moved' };
+    'cancel-sent': 'Cancellation sent', 'cancel-ack': 'Cancellation acknowledged', reopened: 'Cancellation taken back', reviewed: 'Days checked after the event moved', 'removal-ack': 'Removal accepted' };
   const rows = (o.log || []).slice().reverse().map(e => `<div class="row" style="min-height:44px"><div class="row-body"><div class="title-sm">${esc(K[e.k] || e.k)}${e.line ? ` · ${esc(lineName(e.line))}` : ''}${e.to !== undefined && e.to !== null ? ` · ${esc(String(e.to))}` : ''}${e.v ? ` · v${e.v}` : ''}</div>
     <div class="meta">${esc(new Date(e.at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit' }))}${e.k === 'exposed' && e.note ? ` · ${esc(e.note)}` : ''}${e.from && e.k === 'transfer-in' ? ` · ${esc(venName(e.from))}` : ''}</div></div></div>`).join('');
   await askSheet({ title: `History – ${venName(o.venId)}`, html: `<div class="card list" style="margin-top:var(--s2)" data-lo-history>${rows}</div>`, actions: [], cancel: 'Close – बंद' });
@@ -8346,6 +8357,7 @@ function bindAllEvents() {
       case 'lo-withdraw':  { const o = loOrder(); if (o) loDo(ev => LO.withdrawCancel(ev, o.id, loNow()), 'Cancellation taken back – रद्द मागे'); break; }
       case 'lo-days':      { const o = loOrder(); if (o) loDo(ev => LO.checkDays(ev, o.id, loNow()), 'Days checked: send the change and ask them to confirm again – बदल कळवा'); break; }
       case 'lo-again':     loAgain(); break;
+      case 'lo-ack-rm':    { const o = loOrder(); if (o) loDo(ev => LO.ackRemoval(ev, o.id, id, loNow()), 'Saved: they accepted the removal – जतन'); break; }
       case 'lo-history':   loHistory(); break;
       case 'lo-delete':    loDelete(); break;
       case 'buy-new':      openBuyModal({ key: id }); break;

@@ -12,7 +12,7 @@ export const EXTRA_KINDS = ['travel', 'fee', 'other'];
 export const REVIEW_D = ['final', 'na', 'nocharge', 'included', 'expected', 'paiddirect', 'extra', 'recorded'];
 const REASON_NEEDED = ['na', 'nocharge', 'expected', 'paiddirect'];
 export const LOG_KINDS = ['created', 'qty', 'time', 'added', 'gone', 'exposed', 'sent', 'confirmed', 'declined',
-  'transfer-out', 'transfer-in', 'cancel-prepared', 'cancel-sent', 'cancel-ack', 'reopened', 'reviewed'];
+  'transfer-out', 'transfer-in', 'cancel-prepared', 'cancel-sent', 'cancel-ack', 'reopened', 'reviewed', 'removal-ack'];
 export const MSG_KINDS = ['order', 'revision', 'reduction', 'cancel'];
 export const MSG_STATUS = ['prepared', 'opened', 'copied', 'sent'];
 const EXPOSED = new Set(['opened', 'copied', 'sent']);
@@ -175,6 +175,10 @@ export function checkLabourOrders(list) {
         if (!e.line || !m || !EXPOSED.has(m.status) || m.kind === 'cancel' || !m.terms.lines.some(t => t.id === e.line)) fail('A confirmation must answer a message the contractor was shown, for a line it contained');
         const line = dr.lines.find(l => l.id === e.line);
         if (e.k === 'confirmed' && !(line.kind === 'cook' ? e.to === null || e.to === undefined || isWhole(e.to, 1, LIMITS.people) : isWhole(e.to, 0, LIMITS.people))) fail('Invalid confirmed number');
+      }
+      if (e.k === 'removal-ack') {
+        const m = msgs.find(x => x.v === e.v), line = dr.lines.find(l => l.id === e.line);
+        if (!line?.gone || !m || m.status !== 'sent' || m.kind === 'cancel' || m.terms.lines.some(t => t.id === e.line)) fail('An acknowledgement of a removed line must answer the sent message that removed it');
       }
       lastN = e.n;
     }
@@ -417,6 +421,9 @@ export function needReadiness(ev, need, vendors = null) {
       out.stillExpected.push({ order: order.id, venId: order.venId, line: line.id, told, now: 0, step: pendingStep(order) });
     } else if (told > 0 && order.cancel?.comm === 'sent' && !order.cancel.ack) {
       out.ackPending.push({ order: order.id, venId: order.venId, line: line.id, told, kind: 'cancel' });
+    } else if (removalAck(order, line).pending) {
+      // Removed after they confirmed it; the removal was sent; they have not accepted it yet (CTO Stage 2 review)
+      out.ackPending.push({ order: order.id, venId: order.venId, line: line.id, told, kind: 'removal' });
     }
   }
   for (const a of attOf(ev).filter(a => a.need === need.id)) {
@@ -462,6 +469,18 @@ export function reductionAck(order, line) {
   if (!(confirmed > line.qty) || told > line.qty) return { pending: false, confirmed };   // nothing reduced below their word, or not yet sent
   const v = sentMsgs(order).filter(m => m.kind !== 'cancel' && (m.terms?.lines || []).some(t => t.id === line.id && t.qty === line.qty)).slice(-1)[0]?.v || 0;
   return { pending: !!v && !repliedSince(order, line, v), confirmed, now: line.qty, v };
+}
+/* A line removed from the order (not the whole order cancelled) after the contractor had confirmed it: once a message
+   leaving it out is SENT, their acceptance of the removal is pending until recorded. The acknowledgement is logged
+   against the removed line; the line stays removed and nothing else (attendance, expenses) changes. */
+const removalMsg = (order, line) => sentMsgs(order).filter(m => m.kind !== 'cancel' && !(m.terms?.lines || []).some(t => t.id === line.id)
+  && (order.messages || []).some(p => p.v < m.v && EXPOSED.has(p.status) && (p.terms?.lines || []).some(t => t.id === line.id))).slice(-1)[0] || null;
+export function removalAck(order, line) {
+  if (!line.gone || order.cancel) return { pending: false };
+  const confirmed = commitQty(order, line), m = removalMsg(order, line);
+  if (!(confirmed > 0) || !m) return { pending: false, confirmed };
+  const done = (order.log || []).some(e => e.k === 'removal-ack' && e.line === line.id && e.v >= m.v);
+  return { pending: !done, confirmed, v: m.v };
 }
 function pendingStep(order) {
   const lastSent = sentMsgs(order).slice(-1)[0]?.v || 0;
@@ -843,6 +862,18 @@ export function recordReply(ev, orderId, lineId, reply, now) {
   } else fail('Unknown reply');
   o.upd = now;
   return { labourOrders: orders };
+}
+/* The contractor accepted that a line was removed (CTO Stage 2 review): recorded against the removed line, which stays
+   removed; no attendance, expense or other line changes */
+export function ackRemoval(ev, orderId, lineId, now) {
+  const orders = clone(ordersOf(ev)), o = findOrder(orders, orderId), l = (o.draft?.lines || []).find(x => x.id === lineId);
+  if (!l || !l.gone) fail('This line was not removed from the order');
+  const st = removalAck(o, l);
+  if (!st.v) fail('Send the message that removes this line first');
+  if (!st.pending) return { labourOrders: ordersOf(ev), changed: false };
+  addLog(o, now, 'removal-ack', { line: l.id, v: st.v });
+  o.upd = now;
+  return { labourOrders: orders, changed: true };
 }
 /* Cancel an order the contractor was shown (a draft never shown is simply deleted: deleteDraftOrder). Nothing else is
    deleted: attendance and expenses stay, and the contractor still expects the people until the cancellation is sent. */

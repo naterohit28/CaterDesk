@@ -241,6 +241,37 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [{ id: 'vp1', venI
       ok(!LO.reductionAck(o0(c3), ln).pending && LO.needReadiness(c3, nd).offeredAbove === 4, 'case 2: 20 again after the reduction: 4 above the order, shown');
     }
 
+    /* CTO Stage 2 review update: a line removed after they confirmed it. The removal, once SENT, waits for their
+       acceptance, recorded against the removed line, which stays removed. */
+    {
+      let c = apply(base, LO.saveOrderDraft(base, form([boys(20), ghati(8)]), mk, at()));
+      const id = o0(c).id, [lb2, lg2] = o0(c).draft.lines, ng = c.labourPlan.needs.find(x => x.id === lg2.need);
+      let s0 = send(c, id); c = apply(s0.ev, LO.markSent(s0.ev, id, s0.v, at()));
+      c = apply(c, LO.recordReply(c, id, lg2.id, { k: 'confirmed', to: 8 }, at()));
+      c = apply(c, LO.saveOrderDraft(c, form([boys(20)]), mk, at()));
+      const gl = o0(c).draft.lines.find(x => x.id === lg2.id);
+      ok(!!gl.gone && LO.messageKind(c, o0(c)) === 'reduction', 'removal: Ghati marked gone, a reduction');
+      throws(() => LO.ackRemoval(c, id, lg2.id, at()), /Send the message that removes this line first/, 'removal: cannot be accepted before the removal is sent');
+      s0 = send(c, id); c = s0.ev;
+      let rr = LO.needReadiness(c, ng);
+      ok(rr.stillExpected.length === 1 && rr.stillExpected[0].told === 8 && rr.ackPending.length === 0, 'removal opened, not sent: 8 still expected');
+      c = apply(c, LO.markSent(c, id, s0.v, at()));
+      rr = LO.needReadiness(c, ng);
+      ok(rr.stillExpected.length === 0 && rr.ackPending.length === 1 && rr.ackPending[0].kind === 'removal' && rr.ackPending[0].told === 8, 'removal sent: acceptance pending');
+      throws(() => LO.recordReply(c, id, lg2.id, { k: 'confirmed', to: 8 }, at()), /no longer on the order/, 'removal: a removed line takes no confirmation');
+      const before5 = JSON.stringify({ lines: o0(c).draft.lines, plan: c.labourPlan });
+      c = apply(c, LO.ackRemoval(c, id, lg2.id, at()));
+      rr = LO.needReadiness(c, ng);
+      ok(rr.ackPending.length === 0 && !LO.removalAck(o0(c), o0(c).draft.lines.find(x => x.id === lg2.id)).pending, 'removal accepted: nothing pending');
+      ok(JSON.stringify({ lines: o0(c).draft.lines, plan: c.labourPlan }) === before5, 'removal accepted: the line stays removed; lines and plan unchanged');
+      ok(o0(c).log.at(-1).k === 'removal-ack' && o0(c).log.at(-1).v === s0.v && o0(c).log.at(-1).line === lg2.id, 'removal accepted: logged against the removed line, answering the removal');
+      ok(LO.ackRemoval(c, id, lg2.id, at()).changed === false, 'removal accepted twice: no change');
+      LO.checkLabourOrders(c.labourOrders); ok(LO.labourHistoryProblem(base, c) === '', 'removal accepted: passes the save and history checks');
+      const forged = JSON.parse(JSON.stringify(c.labourOrders)); const fo = forged.find(o => o.id === id);
+      fo.seq += 1; fo.log.push({ n: fo.seq, at: at(), k: 'removal-ack', line: lb2.id, v: s0.v });
+      throws(() => LO.checkLabourOrders(forged), /must answer the sent message that removed it/, 'removal: an acceptance on a line still on the order is refused');
+    }
+
     // Saved through the database: the checked save and the history rule
     const st = (await db.getAll('events'))[0];
     const good = { ...st, labourOrders: ev.labourOrders, labourPlan: ev.labourPlan }; delete good._rev;
@@ -425,6 +456,60 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [{ id: 'vp1', venI
     assert.match(await status(), /Confirmed · they replied, but the message is not marked sent/);
     assert.equal(await p.locator('#lo-status [data-action="lo-sent"]').count(), 1, 'Mark sent is still offered');
     assert.equal((await stored()).labourOrders.find(o => o.venId === 'kb').messages[0].status, 'copied');
+  });
+
+  await test('Copy safety: a failed save copies nothing and keeps what was typed', async () => {
+    await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+    await reset(); await openEvent(); await order('ka');
+    await p.selectOption('#lo-s-b1', 'e'); await p.selectOption('#lo-s-g1', 'm'); await p.fill('#lo-note', 'Uniform please'); await p.waitForTimeout(150);
+    // Another tab saves the event behind this sheet's back: this sheet's copy is stale and its save is refused
+    await p.evaluate(async () => { const db = await import('./db.js'); const ev = (await db.getAll('events'))[0]; const x = { ...ev, notes: 'changed elsewhere' }; delete x._rev; await db.putChecked('events', x, ev); });
+    await p.locator('[data-action="lo-copy"]').click(); await p.waitForTimeout(600);
+    assert.equal((await p.evaluate(() => window.__copied)).length, 0, 'nothing reached the clipboard');
+    assert.equal((await stored()).labourOrders, undefined, 'no order or message stored');
+    assert.ok(await p.locator('#lo-err').isVisible(), 'the failure is said');
+    assert.equal(await p.locator('#lo-note').inputValue(), 'Uniform please', 'what was typed is kept');
+    await p.keyboard.press('Escape'); await p.waitForTimeout(400);
+  });
+
+  await test('Copy safety: the message is saved and frozen before the clipboard; a refused copy can be repeated', async () => {
+    await openEvent(); await order('ka');
+    await p.selectOption('#lo-s-b1', 'e'); await p.selectOption('#lo-s-g1', 'm'); await p.waitForTimeout(150);
+    await p.evaluate(() => { navigator.clipboard.writeText = async t => { const db = await import('./db.js'); const ev = (await db.getAll('events'))[0];
+      window.__atCopy = ev.labourOrders?.[0]?.messages?.at(-1)?.status || 'none'; throw new Error('denied'); }; });
+    await p.locator('[data-action="lo-copy"]').click(); await p.waitForTimeout(600);
+    assert.equal(await p.evaluate(() => window.__atCopy), 'copied', 'when the clipboard was asked, the message was already saved and frozen');
+    assert.match(await p.locator('#lo-err').innerText(), /Saved, but your phone did not copy it/);
+    const m = (await stored()).labourOrders[0].messages;
+    assert.equal(m.length, 1); assert.equal(m[0].status, 'copied'); assert.equal(m[0].sentAt, undefined, 'never counted as sent');
+    await p.evaluate(() => { window.__copied = []; navigator.clipboard.writeText = t => { window.__copied.push(t); return Promise.resolve(); }; });
+    await p.locator('[data-action="lo-copy"]').click(); await p.waitForTimeout(500);
+    assert.deepEqual(await p.evaluate(() => window.__copied), [m[0].text], 'Copy again copies the same saved words');
+    assert.equal((await stored()).labourOrders[0].messages.length, 1, 'no second message');
+    await p.keyboard.press('Escape'); await p.waitForTimeout(400);
+  });
+
+  await test('a removed line awaiting acceptance shows on the sheet; "They accepted" records it', async () => {
+    await p.evaluate(async ({ BOYS, GHATI, d }) => {
+      const LO = await import('./labour-orders.js'), db = await import('./db.js'); const ev = (await db.getAll('events'))[0];
+      let n = 0; const mk = x => x + 'r' + (++n), now = () => new Date().toISOString();
+      const ap = (e, r) => ({ ...e, ...(r.labourOrders ? { labourOrders: r.labourOrders } : {}), ...(r.labourPlan ? { labourPlan: r.labourPlan } : {}) });
+      const o = LO.ordersOf(ev)[0], lines = o.draft.lines; let x = ev;
+      x = ap(x, LO.markSent(x, o.id, o.messages[0].v, now()));
+      x = ap(x, LO.recordReply(x, o.id, lines.find(l => l.src === 'g1').id, { k: 'confirmed', to: 8 }, now()));
+      x = ap(x, LO.saveOrderDraft(x, { venId: 'ka', lang: 'en', lines: [{ kind: 'shift', src: 'b1', role: BOYS, date: d, shift: 'e', time: '', qty: 20 }, { kind: 'cook', row: 'c1', qty: 3 }] }, mk, now()));
+      const m = LO.prepareMessage(x, o.id, 'Namaste! Fewer people needed.\nsample', now()); x = ap(x, m);
+      x = ap(x, LO.exposeMessage(x, o.id, m.v, 'opened', now())); x = ap(x, LO.markSent(x, o.id, m.v, now()));
+      const rec = { ...ev, labourOrders: x.labourOrders, labourPlan: x.labourPlan }; delete rec._rev; await db.putChecked('events', rec, ev);
+    }, { BOYS, GHATI, d: day(8) });
+    const exp0 = (await dump()).expenses;
+    await openEvent(); await order('ka');
+    assert.match(await p.locator('[data-lo-removed]').innerText(), /Ghati: removed \(they had confirmed 8\) – not accepted yet/);
+    await p.locator('[data-action="lo-ack-rm"]').click(); await p.waitForTimeout(400);
+    assert.equal(await p.locator('[data-lo-removed]').count(), 0);
+    const o = (await stored()).labourOrders[0];
+    assert.equal(o.log.at(-1).k, 'removal-ack'); assert.ok(o.draft.lines.find(l => l.src === 'g1').gone, 'the line stays removed');
+    assert.deepEqual((await dump()).expenses, exp0, 'no expense changed');
   });
 
   await test('the sheet fits a 360px phone with its status and replies', async () => {

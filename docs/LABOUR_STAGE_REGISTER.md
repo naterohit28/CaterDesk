@@ -33,7 +33,9 @@ The 6.4.0 order sheet now saves. Actions are pure functions in `labour-orders.js
 1. A reply to an order that was opened or copied but never marked sent is recorded and counts as the contractor's commitment. The message stays "not marked sent" (no `sentAt`, no `sent` log). The order shows "they replied, but the message is not marked sent", and Mark sent is still offered. That confirmed number stays expected through a later reduction or cancellation until that news is marked sent.
 2. They confirmed 20, the order was cut to 16 and the reduction was sent. 16 is required and counted, but `ackPending` (kind `reduction`) and the order state "Fewer people told – waiting for them to accept" stay until they reply to that reduction. If they reply 20 again, that shows as 4 above the order (over-commitment), never hidden.
 
-Limitation: a line removed altogether by a sent reduction (rather than reduced) has no acknowledgement step yet, because a reply cannot be recorded on a removed line. It counts as told once sent. Stage 4 must add an acknowledgement for removed lines, alongside the cancellation acknowledgement.
+**CTO Stage 2 review update:**
+- **Copy safety.** Copy first saves the order and freezes the exact message as "copied" in one checked save. Only then does it write the words to the clipboard. A failed save copies nothing and keeps what the owner typed. If the phone refuses the copy, the saved message stays frozen (never counted as sent), and Copy again copies the same words. Tests: forced save failure, refused clipboard.
+- **Removed-line acknowledgement.** A line removed after the contractor confirmed it shows "removed – not accepted yet" once the message leaving it out is sent (`ackPending` kind `removal`). "They accepted" logs `removal-ack` against the removed line, answering that sent message. The line stays removed, and attendance and expenses do not change. The database refuses an acknowledgement that does not answer the sent message which removed the line.
 
 **Changed 6.4.0 behaviour** (`tests/labour-orders-640.cjs` updated to match):
 - Every line now needs a shift, because an order line is for one day and shift (a need).
@@ -46,6 +48,10 @@ Limitation: a line removed altogether by a sent reduction (rather than reduced) 
 - The 48 h / 24 h alerts are Stage 4.
 
 ## Stage 3 (plan, attendance, expenses)
+- **K. Multi-date orders (CTO Stage 2 review).** One contractor's order must hold several independent dates and shifts. This includes the same worker type, and the same sheet line, on several dates (e.g. 12 Dec Ghati Evening 6 and Night 8; 13 Dec Ghati Morning 8, Boys Morning 20, PRO Morning 3).
+  - The order sheet's single date (Stage 2) is replaced by a date per line.
+  - Line identities stay stable. Reopening, editing, copying or resending never overwrites a line's date, loses a line or merges separate shifts.
+  - Tests cover the owner's lunch and dinner workflows: previous-day evening and night preparation, event-day morning and evening labour, overnight shifts (`ends: 'next'`) and next-day loading.
 - **A.** An explicit 0 survives the labour sheet's row filtering (a line with nothing counted is otherwise dropped by the 6.4.0 save) and stays distinct from "not recorded".
 - **B.** Package coverage suppresses the missing-rate check only when the package has a valid price line (by-order, a charge set), of the same contractor, covering that contractor's own lines.
 - **C.** Overlapping packages (one need + line in two packages) are refused or flagged, so they cannot hide a missing or duplicate cost.
