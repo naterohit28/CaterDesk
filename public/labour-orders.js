@@ -9,10 +9,10 @@ import { eventServices, toPaise } from './utils.js';
 
 export const SHIFT_KEYS = ['m', 'e', 'n', 'f', 'l', 't'];
 export const EXTRA_KINDS = ['travel', 'fee', 'other'];
-export const REVIEW_D = ['final', 'na', 'nocharge', 'included', 'expected', 'paiddirect', 'extra'];
+export const REVIEW_D = ['final', 'na', 'nocharge', 'included', 'expected', 'paiddirect', 'extra', 'recorded'];
 const REASON_NEEDED = ['na', 'nocharge', 'expected', 'paiddirect'];
 export const LOG_KINDS = ['created', 'qty', 'time', 'added', 'gone', 'exposed', 'sent', 'confirmed', 'declined',
-  'transfer-out', 'transfer-in', 'cancel-prepared', 'cancel-sent', 'cancel-ack', 'reopened'];
+  'transfer-out', 'transfer-in', 'cancel-prepared', 'cancel-sent', 'cancel-ack', 'reopened', 'reviewed'];
 export const MSG_KINDS = ['order', 'revision', 'reduction', 'cancel'];
 export const MSG_STATUS = ['prepared', 'opened', 'copied', 'sent'];
 const EXPOSED = new Set(['opened', 'copied', 'sent']);
@@ -118,6 +118,22 @@ export function checkLabourPlan(p) {
   }
 }
 
+/* The structured copy of what a message promised: the order-level terms and one entry per line, of the line's own kind */
+function termsOk(t, lines) {
+  if (!isObj(t) || !Array.isArray(t.lines) || !optStr(t.venue, 200) || !optStr(t.note, 500) || !(t.evDate === undefined || t.evDate === '' || isDate(t.evDate))
+    || !(t.ingr === undefined || typeof t.ingr === 'boolean') || !(t.rates === undefined || typeof t.rates === 'boolean')) return false;
+  if (new Set(t.lines.map(x => x?.id)).size !== t.lines.length) return false;
+  return t.lines.every(x => {
+    const l = isObj(x) && lines.find(y => y.id === x.id);
+    if (!l || x.kind !== l.kind || !optStr(x.role, 80) || !(x.date === undefined || x.date === '' || isDate(x.date)) || !(x.time === undefined || isTime(x.time))) return false;
+    if (x.kind === 'shift') return x.need === l.need && isWhole(x.qty, 1, LIMITS.people) && (x.shift === undefined || x.shift === '' || SHIFT_KEYS.includes(x.shift))
+      && (x.ends === undefined || ['same', 'next'].includes(x.ends));
+    return x.row === l.row && (x.qty === null || x.qty === undefined || isWhole(x.qty, 1, LIMITS.people)) && optStr(x.meal, 20) && optStr(x.svc, 40)
+      && (x.guests === undefined || isWhole(x.guests, 0, 1000000)) && optStr(x.items, 200) && (x.svcDate === undefined || x.svcDate === '' || isDate(x.svcDate))
+      && (x.dishes === undefined || (Array.isArray(x.dishes) && x.dishes.length <= 40 && x.dishes.every(d => isStr(d, 80))));
+  });
+}
+
 export function checkLabourOrders(list) {
   if (list === undefined || list === null) return;
   if (!Array.isArray(list) || list.length > LIMITS.orders) fail('Invalid labour orders');
@@ -143,18 +159,20 @@ export function checkLabourOrders(list) {
     let lastV = 0;
     for (const m of msgs) {
       if (!isObj(m) || !Number.isSafeInteger(m.v) || m.v <= lastV || !MSG_KINDS.includes(m.kind) || !['en', 'mr'].includes(m.lang)
-        || !isStr(m.text, 4000, 1) || !MSG_STATUS.includes(m.status) || !isObj(m.terms) || !Array.isArray(m.terms.lines)
-        || m.terms.lines.some(t => !isObj(t) || !lineIds.has(t.id)) || !optIso(m.at)) fail('Invalid labour order message');
+        || !isStr(m.text, 4000, 1) || !MSG_STATUS.includes(m.status) || !isIso(m.at) || !termsOk(m.terms, dr.lines)
+        || (m.kind !== 'cancel' && !m.terms.lines.length)
+        || ['openedAt', 'copiedAt', 'sentAt'].some(k => !optIso(m[k])) || (m.status === 'sent' && m.sentAt !== undefined && !isIso(m.sentAt))) fail('Invalid labour order message');
       lastV = m.v;
     }
-    const exposedV = new Set(msgs.filter(m => EXPOSED.has(m.status)).map(m => m.v));
     let lastN = 0;
     for (const e of log) {
       if (!isObj(e) || !Number.isSafeInteger(e.n) || e.n <= lastN || !LOG_KINDS.includes(e.k) || !isIso(e.at)
         || !(e.line === undefined || lineIds.has(e.line)) || !optStr(e.note, 200)) fail('Invalid labour order log');
       if (['confirmed', 'declined'].includes(e.k)) {
-        // You cannot confirm what was never shown to the contractor
-        if (!exposedV.has(e.v) || !e.line) fail('A confirmation must answer a message the contractor was shown');
+        // A reply answers a message the contractor was shown (an order, revision or reduction, never a cancellation)
+        // that contained this very line: Ghati cannot be confirmed against a message that only asked for Boys
+        const m = msgs.find(x => x.v === e.v);
+        if (!e.line || !m || !EXPOSED.has(m.status) || m.kind === 'cancel' || !m.terms.lines.some(t => t.id === e.line)) fail('A confirmation must answer a message the contractor was shown, for a line it contained');
         const line = dr.lines.find(l => l.id === e.line);
         if (e.k === 'confirmed' && !(line.kind === 'cook' ? e.to === null || e.to === undefined || isWhole(e.to, 1, LIMITS.people) : isWhole(e.to, 0, LIMITS.people))) fail('Invalid confirmed number');
       }
@@ -164,6 +182,8 @@ export function checkLabourOrders(list) {
     const c = o.cancel;
     if (!(c === undefined || c === null || (isObj(c) && isIso(c.at) && optStr(c.reason, 200) && c.comm in COMM_RANK
       && (c.ack === undefined || c.ack === null || (isIso(c.ack) && c.comm === 'sent'))))) fail('Invalid labour order cancellation');
+    // "Sent" is only ever the owner's tap on a cancellation message that was actually sent
+    if (c?.comm === 'sent' && !msgs.some(m => m.kind === 'cancel' && m.status === 'sent')) fail('A cancellation can be marked sent only after its message is sent');
   }
 }
 
@@ -179,15 +199,28 @@ export function labourHistoryProblem(before, after) {
     for (const m of o.messages || []) {
       const m2 = nm.find(x => x.v === m.v);
       if (EXPOSED.has(m.status)) {
-        if (!m2 || m2.text !== m.text || m2.kind !== m.kind || m2.lang !== m.lang || stable(m2.terms) !== stable(m.terms)) return 'A message already shown to the contractor cannot be changed';
+        if (!m2 || m2.text !== m.text || m2.kind !== m.kind || m2.lang !== m.lang || m2.at !== m.at || stable(m2.terms) !== stable(m.terms)) return 'A message already shown to the contractor cannot be changed';
         if (STATUS_RANK[m2.status] < STATUS_RANK[m.status]) return 'A message cannot go back to an earlier status';
+        // When it was opened, copied and sent are facts: once recorded they never change
+        if (['openedAt', 'copiedAt', 'sentAt'].some(k => m[k] !== undefined && m2[k] !== m[k])) return 'A message already shown to the contractor cannot be changed';
       } else if (m2 && STATUS_RANK[m2.status] < STATUS_RANK[m.status]) return 'A message cannot go back to an earlier status';
     }
+    if (nm.length < (o.messages || []).filter(m => EXPOSED.has(m.status)).length) return 'A message already shown to the contractor cannot be removed';
+    // A line the contractor was shown keeps what it is for: its kind, its need or its cook line never change
+    const shown = new Set((o.messages || []).filter(m => EXPOSED.has(m.status)).flatMap(m => (m.terms?.lines || []).map(t => t.id)));
+    for (const l of o.draft?.lines || []) {
+      if (!shown.has(l.id)) continue;
+      const l2 = (n.draft?.lines || []).find(x => x.id === l.id);
+      if (!l2 || l2.kind !== l.kind || l2.need !== l.need || l2.row !== l.row) return 'A line the contractor was shown cannot be removed or re-pointed: mark it gone instead';
+      if (l.gone && l2.gone !== l.gone) return 'A removed line stays removed';
+    }
+    if (n.at !== o.at) return 'The labour order history can only be added to';
     const ol = o.log || [], nl = n.log || [];
     if (nl.length < ol.length || ol.some((e, i) => stable(e) !== stable(nl[i]))) return 'The labour order history can only be added to';
     if (o.cancel && n.cancel && COMM_RANK[n.cancel.comm] < COMM_RANK[o.cancel.comm]) return 'A cancellation cannot go back a step';
     if (o.cancel?.comm === 'sent' && !n.cancel) return 'A cancellation already sent cannot be withdrawn';
-    if (o.cancel?.ack && !n.cancel?.ack) return 'An acknowledged cancellation cannot be undone';
+    if (o.cancel?.ack && n.cancel?.ack !== o.cancel.ack) return 'An acknowledged cancellation cannot be undone';
+    if (o.cancel && n.cancel && o.cancel.comm === 'sent' && n.cancel.at !== o.cancel.at) return 'A cancellation already sent cannot be changed';
   }
   const rb = reviewOf(before), ra = planOf(after)?.review || [];
   if (ra.length < rb.length || rb.some((r, i) => stable(r) !== stable(ra[i]))) return 'Labour cost decisions can only be added to';
@@ -249,6 +282,7 @@ export function splitAddsUp(ev, rowId) {
 }
 
 /* ═════════════ 3. Order terms, the change matrix and confirmations (design §5, §7.1) ═════════════ */
+const svcDate = (ev, svcId) => { const s = svcId ? eventServices(ev).services.find(x => x.id === svcId) : null; return s?.date || ev?.date || ''; };
 const svcGuests = (ev, svcId) => { if (!svcId) return Number(ev?.guests) || 0; const s = eventServices(ev).services.find(x => x.id === svcId); return s ? Number(s.guests) || 0 : Number(ev?.guests) || 0; };
 /* What a line promises right now, from the draft and the live sheet and event (so a change made on 6.4.0 is caught too) */
 export function lineTerms(ev, order, line) {
@@ -258,23 +292,26 @@ export function lineTerms(ev, order, line) {
   }
   const r = rowById(ev, line.row);
   return { id: line.id, kind: 'cook', row: line.row, role: r?.role || '', date: r?.date || '', time: line.time || r?.time || '', meal: r?.meal || '', svc: r?.svc || '',
-    guests: svcGuests(ev, r?.svc), dishes: [...(r?.dishes || [])].sort(), items: r?.items || '', qty: line.qty ?? null };
+    svcDate: svcDate(ev, r?.svc), guests: svcGuests(ev, r?.svc), dishes: [...(r?.dishes || [])].sort(), items: r?.items || '', qty: line.qty ?? null };
 }
 export function currentTerms(ev, order) {
-  return { venue: ev?.venue || '', note: order.draft?.note || '', ingr: !!order.draft?.ingr, rates: !!order.draft?.rates,
+  return { venue: ev?.venue || '', evDate: ev?.date || '', note: order.draft?.note || '', ingr: !!order.draft?.ingr, rates: !!order.draft?.rates,
     lines: (order.draft?.lines || []).filter(l => lineActive(ev, order, l, true)).map(l => lineTerms(ev, order, l)) };
 }
 const SHIFT_INVALID = ['need', 'role', 'date', 'shift', 'time', 'ends'];
-const COOK_INVALID = ['row', 'role', 'date', 'time', 'meal', 'svc', 'guests', 'dishes', 'items', 'qty'];
+const COOK_INVALID = ['row', 'role', 'date', 'time', 'meal', 'svc', 'svcDate', 'guests', 'dishes', 'items', 'qty'];
+const COOK_OPTIONAL = new Set(['svcDate']);   // not in terms written before this field existed: compared only when recorded
 /* One line, then vs now: does a confirmation stay valid, and must the contractor be told? (§7.1) */
 export function compareLine(was, now, wasOrder = {}, nowOrder = {}) {
   if (!was) return { invalid: true, tell: true, changes: ['added'] };
   if (!now) return { invalid: true, tell: true, changes: ['gone'] };
   const fields = now.kind === 'cook' ? COOK_INVALID : SHIFT_INVALID;
-  const changes = fields.filter(k => stable(was[k] ?? '') !== stable(now[k] ?? ''));
+  const changes = fields.filter(k => !(COOK_OPTIONAL.has(k) && was[k] === undefined) && stable(was[k] ?? '') !== stable(now[k] ?? ''));
   let invalid = changes.length > 0;
   if (now.kind === 'shift' && was.qty !== now.qty) changes.push(now.qty > was.qty ? 'more' : 'fewer');   // never invalidates: counted up to qty
   if ((wasOrder.venue ?? '') !== (nowOrder.venue ?? '')) { changes.push('venue'); invalid = true; }
+  // The event moved: every line needs its days checked and confirming again, even if its own dates did not change
+  if (wasOrder.evDate && nowOrder.evDate && wasOrder.evDate !== nowOrder.evDate) { changes.push('event-moved'); invalid = true; }
   if (now.kind === 'cook' && !!wasOrder.ingr !== !!nowOrder.ingr) { changes.push('ingr'); invalid = true; }
   return { invalid, tell: changes.length > 0, changes };
 }
@@ -286,6 +323,25 @@ export function lineActive(ev, order, line, ignoreOrderCancel = false) {
   if (line.kind === 'shift') { const n = needById(ev, line.need); return !n || !n.cancel; }
   return true;
 }
+/* What is wrong with an order as a CURRENT commitment (CD-651-03). A rolled-back 6.4.0 may delete a sheet line or a
+   contractor, and the data must still load and keep its history; such a line is kept, flagged for review and never
+   counted as ordered or confirmed. `vendors` (optional): the contractor list, to spot a removed contractor. */
+export function lineProblem(ev, order, line, vendors = null) {
+  if (vendors && !vendors.some(v => v.id === order.venId)) return 'contractor-removed';
+  if (line.kind === 'shift' && !needById(ev, line.need)) return 'need-removed';
+  if (line.kind === 'cook' && !rowById(ev, line.row)) return 'line-removed';
+  return '';
+}
+/* The event (or a cook line's service) moved since the order was made or last reviewed: the days must be checked */
+export const eventMoved = (ev, order) => !!(order.forDate && ev?.date && order.forDate !== ev.date);
+export function orderProblems(ev, order, vendors = null) {
+  const out = [];
+  if (eventMoved(ev, order)) out.push({ line: null, problem: 'event-moved', from: order.forDate, to: ev.date });
+  for (const l of order.draft?.lines || []) { if (l.gone) continue; const p = lineProblem(ev, order, l, vendors); if (p) out.push({ line: l.id, problem: p }); }
+  return out;
+}
+// Counts toward readiness: active, with every reference present, on an order not waiting for the moved-event check
+const lineCounts = (ev, order, line, vendors) => lineActive(ev, order, line) && !lineProblem(ev, order, line, vendors) && !eventMoved(ev, order);
 /* A line's current confirmation, from the log (latest confirmed / declined entry). It is valid only while every
    confirmation-relevant term is unchanged since the message it answered. */
 export function lineConfirmation(ev, order, line) {
@@ -304,6 +360,7 @@ export function untoldChanges(ev, order) {
   const now = currentTerms(ev, order), out = [];
   if (now.note !== (msg.terms.note || '')) out.push({ line: null, changes: ['note'] });
   if (now.venue !== (msg.terms.venue || '')) out.push({ line: null, changes: ['venue'] });
+  if (msg.terms.evDate && now.evDate !== msg.terms.evDate) out.push({ line: null, changes: ['event-moved'] });
   if (now.ingr !== !!msg.terms.ingr && now.lines.some(l => l.kind === 'cook')) out.push({ line: null, changes: ['ingr'] });
   const ids = new Set([...msg.terms.lines.map(t => t.id), ...now.lines.map(t => t.id)]);
   for (const id of ids) {
@@ -314,13 +371,15 @@ export function untoldChanges(ev, order) {
   return out;
 }
 /* Order state (§5), in priority order */
-export function orderState(ev, order) {
+export function orderState(ev, order, vendors = null) {
   if (order.cancel) return { state: 'cancelled', comm: order.cancel.comm, ack: !!order.cancel.ack };
+  const problems = orderProblems(ev, order, vendors);
+  if (problems.length) return { state: 'review', problems };   // never counted, never silently moved or reconfirmed
   const msg = newestExposed(order);
   if (!msg) return { state: 'draft' };
   const untold = untoldChanges(ev, order);
   if (untold.length) return { state: 'untold', untold };
-  if (msg.status !== 'sent') return { state: msg.status };   // opened / copied: press send there
+  if (msg.status !== 'sent') return { state: msg.status };   // opened / copied: not yet told until marked sent
   const active = (order.draft.lines || []).filter(l => lineActive(ev, order, l));
   const conf = active.map(l => ({ l, c: lineConfirmation(ev, order, l) }));
   const ok = ({ l, c }) => c.state === 'valid' && (l.kind === 'cook' || (c.to ?? 0) >= l.qty);
@@ -329,20 +388,26 @@ export function orderState(ev, order) {
 }
 
 /* ═════════════ 4. Readiness per need (§6.1) and cook jobs (§6.3) ═════════════ */
-export function needReadiness(ev, need) {
-  const out = { need: need.id, required: need.req ?? null, cancelled: !!need.cancel, ordered: 0, confirmed: 0, offeredAbove: 0, short: null, overCommitted: 0, stillExpected: [], actual: 0, recorded: false, byContractor: {} };
+export function needReadiness(ev, need, vendors = null) {
+  const out = { need: need.id, required: need.req ?? null, cancelled: !!need.cancel, ordered: 0, confirmed: 0, offeredAbove: 0, short: null, overCommitted: 0,
+    stillExpected: [], ackPending: [], review: [], actual: 0, recorded: false, byContractor: {} };
   for (const order of ordersOf(ev)) for (const line of order.draft?.lines || []) {
     if (line.kind !== 'shift' || line.need !== need.id) continue;
-    const told = toldQty(order, line);
-    if (lineActive(ev, order, line)) {
+    const told = toldQty(order, line), counts = lineCounts(ev, order, line, vendors);
+    if (!line.gone && lineActive(ev, order, line) && !counts) out.review.push({ order: order.id, venId: order.venId, line: line.id, problem: lineProblem(ev, order, line, vendors) || 'event-moved' });
+    if (counts) {
       out.ordered += line.qty;
       const c = lineConfirmation(ev, order, line);
       const by = out.byContractor[order.venId] ||= { ordered: 0, confirmed: 0, actual: 0 };
       by.ordered += line.qty;
       if (c.state === 'valid') { const to = c.to ?? 0; out.confirmed += Math.min(to, line.qty); out.offeredAbove += Math.max(0, to - line.qty); by.confirmed += Math.min(to, line.qty); }
-      if (told > line.qty) out.stillExpected.push({ order: order.id, venId: order.venId, line: line.id, told, now: line.qty });
-    } else if (told > 0 && !(order.cancel?.comm === 'sent') && !toldGone(order, line)) {
-      out.stillExpected.push({ order: order.id, venId: order.venId, line: line.id, told, now: 0 });
+      // A reduction counts as told only once its message is marked sent: until then the contractor still expects more
+      if (told > line.qty) out.stillExpected.push({ order: order.id, venId: order.venId, line: line.id, told, now: line.qty, step: pendingStep(order) });
+    } else if (told > 0 && !toldGone(order, line)) {
+      // Cancelled (order, line or need) after the contractor was told: still expected until the news is marked sent
+      out.stillExpected.push({ order: order.id, venId: order.venId, line: line.id, told, now: 0, step: pendingStep(order) });
+    } else if (told > 0 && order.cancel?.comm === 'sent' && !order.cancel.ack) {
+      out.ackPending.push({ order: order.id, venId: order.venId, line: line.id, told });
     }
   }
   for (const a of attOf(ev).filter(a => a.need === need.id)) {
@@ -356,21 +421,32 @@ export function needReadiness(ev, need) {
   }
   return out;
 }
-// The number the contractor was last told for a line (newest exposed order / revision / reduction that names it)
+/* CD-651-01: the contractor knows only what was SENT. Opening WhatsApp or copying freezes a message (it may have left
+   the phone) but is not proof it was sent: the earlier sent figure stays the contractor's understanding until the owner
+   marks the newer message sent. `pendingStep`: where the news stands now (not yet prepared, prepared, opened, copied). */
+const sentMsgs = order => (order.messages || []).filter(m => m.status === 'sent');
 function toldQty(order, line) {
-  const m = exposedMsgs(order).filter(m => m.kind !== 'cancel').slice(-1)[0];
+  const m = sentMsgs(order).filter(m => m.kind !== 'cancel').slice(-1)[0];
   const t = m?.terms?.lines?.find(x => x.id === line.id);
   return t ? Number(t.qty) || 0 : 0;
 }
-// Told that a line is no longer needed: a later exposed message leaves it out, or a cancellation was sent
+// Told that a line is no longer needed: the newest SENT message is a cancellation (with the order's cancellation marked
+// sent), or a newer sent order message leaves the line out
 function toldGone(order, line) {
-  const m = exposedMsgs(order).slice(-1)[0];
-  return !!m && (m.kind === 'cancel' || !m.terms?.lines?.some(x => x.id === line.id));
+  const m = sentMsgs(order).slice(-1)[0];
+  if (!m) return false;
+  if (m.kind === 'cancel') return order.cancel?.comm === 'sent' || !order.cancel;
+  return !m.terms?.lines?.some(x => x.id === line.id);
 }
-export function cookJob(ev, rowId) {
+function pendingStep(order) {
+  const lastSent = sentMsgs(order).slice(-1)[0]?.v || 0;
+  const newer = (order.messages || []).filter(m => m.v > lastSent).slice(-1)[0];
+  return newer ? newer.status : 'not-prepared';
+}
+export function cookJob(ev, rowId, vendors = null) {
   let state = 'not-ordered', team = null, anyDeclined = false, anyAwaiting = false;
   for (const order of ordersOf(ev)) for (const line of order.draft?.lines || []) {
-    if (line.kind !== 'cook' || line.row !== rowId || !lineActive(ev, order, line)) continue;
+    if (line.kind !== 'cook' || line.row !== rowId || !lineCounts(ev, order, line, vendors)) continue;
     const c = lineConfirmation(ev, order, line);
     if (c.state === 'valid') { state = 'covered'; team = c.to ?? team; }
     else if (c.state === 'declined') anyDeclined = true; else anyAwaiting = true;
@@ -380,7 +456,7 @@ export function cookJob(ev, rowId) {
 }
 /* 6.4.0's `confirmed` flag on a cook line: true while at least one active order line for it has a valid acceptance.
    Recalculated from all orders in the same save; it never makes an expense. */
-export const cookConfirmedFlag = (ev, rowId) => cookJob(ev, rowId).state === 'covered';
+export const cookConfirmedFlag = (ev, rowId, vendors = null) => cookJob(ev, rowId, vendors).state === 'covered';
 
 /* ═════════════ 5. Timing (§6.4): injected clock ═════════════ */
 export function reportingMoment(date, time) {
@@ -388,20 +464,35 @@ export function reportingMoment(date, time) {
   const [y, m, d] = date.split('-').map(Number), [h, mi] = isTime(time) && time ? time.split(':').map(Number) : [0, 0];
   return new Date(y, m - 1, d, h, mi);
 }
-export function needTiming(ev, need, now) {
+/* CD-651-04: the deadline is the earliest reporting moment of anything still not covered: a contractor's line that is
+   not fully confirmed reports at its own time (line.time, else the need's); the part not yet ordered at the need's time.
+   Afterwards: 'after' once every reporting moment for the need (need and contractor lines) has passed. */
+const lineMoment = (need, line) => reportingMoment(need.date, line?.time || need.time || '');
+export function needTimingDetail(ev, need, now, vendors = null) {
   const at = reportingMoment(need.date, need.time || '');
-  if (!at) return 'later';
-  const hours = (at - now) / 3600000;
-  if (hours < 0) return 'after';
-  const r = needReadiness(ev, need), gap = !r.cancelled && (r.short === null || r.short > 0);
-  return hours <= 24 && gap ? 'urgent' : hours <= 48 && gap ? 'warning' : 'later';
+  if (!at || need.cancel) return { state: 'later', at: null };
+  const r = needReadiness(ev, need, vendors), gaps = [], all = [at];
+  for (const order of ordersOf(ev)) for (const line of order.draft?.lines || []) {
+    if (line.kind !== 'shift' || line.need !== need.id || !lineCounts(ev, order, line, vendors)) continue;
+    const m = lineMoment(need, line); all.push(m);
+    const c = lineConfirmation(ev, order, line);
+    if (!(c.state === 'valid' && (c.to ?? 0) >= line.qty)) gaps.push({ at: m, venId: order.venId, line: line.id });
+  }
+  if (r.required === null || r.required > r.ordered) gaps.push({ at, venId: '', line: null });   // not decided, or not yet ordered
+  if (all.every(m => m <= now)) return { state: 'after', at: new Date(Math.max(...all)) };
+  if (r.short === 0 && r.required !== null) return { state: 'later', at: null };
+  const next = gaps.filter(g => g.at > now).sort((a, b) => a.at - b.at)[0] || gaps.sort((a, b) => a.at - b.at)[0];
+  if (!next) return { state: 'later', at: null };
+  const hours = (next.at - now) / 3600000;
+  return { state: hours <= 24 ? 'urgent' : hours <= 48 ? 'warning' : 'later', at: next.at, venId: next.venId, line: next.line };
 }
+export const needTiming = (ev, need, now, vendors = null) => needTimingDetail(ev, need, now, vendors).state;
 
 /* ═════════════ 6. Labour cost check (§9, S-A to S-F) ═════════════
    Lists every labour cost item; each is resolved by data or by the owner's decision in labourPlan.review. A decision
    resolves its item only while the item's fingerprint is unchanged (S-F). Nothing here creates an expense. */
 const ALLOWED = { need: [], ord: [], rate: ['nocharge'], cook: ['nocharge'], bill: ['final', 'paiddirect', 'expected'], extras: ['included', 'na'],
-  pkgrate: ['extra'], pkgincl: ['extra'], pkgover: ['extra', 'included'], cxl: ['nocharge', 'final'], meals: ['na', 'final'], drift: ['final'] };
+  pkgrate: ['extra'], pkgincl: ['extra'], pkgover: ['extra', 'included'], cxl: ['nocharge', 'final'], meals: ['recorded', 'included', 'na'], drift: ['final'] };
 const latestDecision = (ev, key) => reviewOf(ev).filter(r => r.key === key).slice(-1)[0] || null;
 const labourExpensesOf = (ev, expenses) => {
   const ids = new Set(Object.values(ev?.labour?.expIds || {}));
@@ -427,12 +518,17 @@ export function labourCostCheck(ev, expenses = [], now = new Date()) {
   for (const n of needsOf(ev)) {
     const entries = att.filter(a => a.need === n.id);
     if (n.cancel && !entries.length) continue;   // called off before any work: nothing to record
-    if (!pastNeed(n)) continue;
+    const venMoment = v => { const ms = ordersOf(ev).filter(o => o.venId === v && !o.cancel).flatMap(o => (o.draft?.lines || []).filter(l => l.kind === 'shift' && l.need === n.id && !l.gone)).map(l => lineMoment(n, l)).filter(Boolean);
+      return ms.length ? new Date(Math.min(...ms)) : null; };
+    const anyPast = pastNeed(n) || ordersOf(ev).some(o => !o.cancel && (o.draft?.lines || []).some(l => l.kind === 'shift' && l.need === n.id && !l.gone && lineMoment(n, l) <= now));
+    if (!anyPast) continue;
+    if (pastNeed(n))
     add('need:' + n.id, 'need', entries.length > 0, 'Attendance not recorded', { need: n.id, basis: entries.map(a => [a.row, a.n]) });
     // 2. A contractor with an order or confirmation on this need, but no entry on any of their lines
     const vens = new Set();
     for (const o of ordersOf(ev)) if ((o.draft?.lines || []).some(l => l.kind === 'shift' && l.need === n.id && !l.gone) && !o.cancel) vens.add(o.venId);
     for (const v of vens) {
+      const when = venMoment(v); if (!when || when > now) continue;   // each contractor at their own reporting time
       const has = entries.some(a => (rowById(ev, a.row)?.venId || '') === v);
       add(`ord:${n.id}:${v}`, 'ord', has, 'Ordered from this contractor, attendance not recorded', { need: n.id, venId: v, basis: has });
     }
@@ -491,6 +587,7 @@ export function labourCostCheck(ev, expenses = [], now = new Date()) {
     }
   }
   // 9. Staff meals for labour
+  // Labour meals: bought and recorded separately, included in the event's own food costs, or not applicable (never auto-created)
   if ((reportingMoment(ev.date, '') || now) <= now) add('meals', 'meals', false, 'Meals for labour', { basis: null });
   // Lines a rolled-back 6.4.0 changed after 6.5.0 last wrote them: to review (§3.3)
   for (const d of datedDrift(ev)) add('drift:' + d.row, 'drift', false, d.gone ? 'A dated line was removed in an older version' : 'Changed in an older version: ' + d.fields.join(', '), { row: d.row, basis: [d.to || null, d.from || null] });

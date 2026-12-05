@@ -290,6 +290,128 @@ const { chromium } = require('playwright');
       ok(!L.correctContractorCheck(ev, [X('X1'), y], [{ x: X('X1'), left: 10800 }], 'B1', 'kb').ok);
     });
 
+    /* ── CD-651-01: the contractor knows only what was SENT ── */
+    const lastMsg = o => o.messages.slice(-1)[0];
+    const markSent = o => { lastMsg(o).status = 'sent'; log(o, { k: 'sent', v: lastMsg(o).v }); };
+    await test('CD-651-01 cancellation: still expected while prepared, opened or copied; acknowledgement pending once sent; nothing after', () => {
+      const ev = base(); const a = mkOrder('OA', 'ka', [{ id: 'LA', kind: 'shift', need: 'N3', qty: 20 }]); ev.labourOrders = [a]; confirm(a, 'LA', 20, expose(ev, a));
+      a.cancel = { at: T, reason: 'called off', comm: 'prepared' }; log(a, { k: 'cancel-prepared' });
+      const exp = () => R(ev, 'N3').stillExpected.map(x => [x.told, x.step]);
+      eq(exp(), [[20, 'not-prepared']], 'cancelled in the app only'); eq(R(ev, 'N3').confirmed, 0, 'no longer counted as confirmed');
+      expose(ev, a, 'cancel', 'prepared'); eq(exp(), [[20, 'prepared']]);
+      lastMsg(a).status = 'opened'; eq(exp(), [[20, 'opened']], 'WhatsApp opened but not sent: abandoned messages leave the commitment visible');
+      const b = clone(a); lastMsg(b).status = 'copied'; ev.labourOrders = [b]; eq(exp(), [[20, 'copied']], 'copied, not sent'); ev.labourOrders = [a];
+      throws(() => L.checkLabourOrders([{ ...a, cancel: { ...a.cancel, comm: 'sent' } }]), /only after its message is sent/);
+      markSent(a); a.cancel.comm = 'sent'; log(a, { k: 'cancel-sent' }); L.checkLabourOrders([a]);
+      eq([R(ev, 'N3').stillExpected, R(ev, 'N3').ackPending.map(x => x.told)], [[], [20]], 'sent: waiting for the acknowledgement');
+      a.cancel.ack = T; log(a, { k: 'cancel-ack' }); eq([R(ev, 'N3').stillExpected, R(ev, 'N3').ackPending], [[], []]);
+    });
+    await test('CD-651-01 reduction: an opened or copied reduction leaves "still expects 20"; marked sent, it is told', () => {
+      const ev = base(); const a = mkOrder('OA', 'ka', [{ id: 'LA', kind: 'shift', need: 'N3', qty: 20 }]); ev.labourOrders = [a]; confirm(a, 'LA', 20, expose(ev, a));
+      a.draft.lines[0].qty = 16; log(a, { k: 'qty', line: 'LA', from: 20, to: 16 });
+      eq(R(ev, 'N3').stillExpected.map(x => [x.told, x.now, x.step]), [[20, 16, 'not-prepared']]);
+      expose(ev, a, 'reduction', 'opened'); eq(R(ev, 'N3').stillExpected.map(x => x.step), ['opened']);
+      lastMsg(a).status = 'copied'; eq(R(ev, 'N3').stillExpected.map(x => x.step), ['copied']);
+      markSent(a); eq(R(ev, 'N3').stillExpected, []);
+    });
+    await test('CD-651-01 a cancelled need after telling: still expected until a revision leaving it out is sent', () => {
+      const ev = base(); const a = mkOrder('OA', 'ka', [{ id: 'LA', kind: 'shift', need: 'N3', qty: 20 }, { id: 'LB', kind: 'shift', need: 'N1', qty: 6 }]); ev.labourOrders = [a];
+      confirm(a, 'LA', 20, expose(ev, a)); need(ev, 'N3').cancel = { at: T };
+      expose(ev, a, 'revision', 'opened'); eq(R(ev, 'N3').stillExpected.map(x => [x.told, x.step]), [[20, 'opened']]);
+      markSent(a); eq(R(ev, 'N3').stillExpected, []);
+    });
+
+    /* ── CD-651-02: replies answer a message that contained the line; history facts never change ── */
+    const twoVersions = () => { const ev = base(); const a = mkOrder('OA', 'ka', [{ id: 'LB', kind: 'shift', need: 'N3', qty: 15 }]); ev.labourOrders = [a]; expose(ev, a);
+      a.draft.lines.push({ id: 'LG', kind: 'shift', need: 'N1', qty: 8 }); log(a, { k: 'added', line: 'LG' }); expose(ev, a, 'revision'); return { ev, a }; };
+    await test('CD-651-02 Ghati cannot be confirmed against v1 (Boys only); against v2 it can', () => {
+      const { a } = twoVersions(); const bad = clone(a); confirm(bad, 'LG', 8, 1); throws(() => L.checkLabourOrders([bad]), /for a line it contained/);
+      confirm(a, 'LG', 8, 2); L.checkLabourOrders([a]);
+    });
+    await test('CD-651-02 a reply can never answer a cancellation message', () => {
+      const { ev, a } = twoVersions(); a.cancel = { at: T, comm: 'prepared' }; const v = expose(ev, a, 'cancel'); a.messages.slice(-1)[0].terms.lines = []; log(a, { k: 'declined', line: 'LB', v });
+      throws(() => L.checkLabourOrders([a]), /for a line it contained/);
+    });
+    const badTerms = [['a line of another kind', t => { t.lines[0].kind = 'cook'; }], ['a line pointing at another need', t => { t.lines[0].need = 'N4'; }], ['0 people', t => { t.lines[0].qty = 0; }],
+      ['2.5 people', t => { t.lines[0].qty = 2.5; }], ['an impossible date', t => { t.lines[0].date = '2026-13-01'; }], ['an unknown shift', t => { t.lines[0].shift = 'z'; }],
+      ['a bad time', t => { t.lines[0].time = '9pm'; }], ['the same line twice', t => { t.lines.push({ ...t.lines[0] }); }], ['no lines in an order message', t => { t.lines = []; }],
+      ['an impossible event date', t => { t.evDate = '2026-02-30'; }]];
+    for (const [name, change] of badTerms) await test('CD-651-02 message terms refused: ' + name, () => { const { a } = twoVersions(); change(a.messages[1].terms); throws(() => L.checkLabourOrders([a]), /Invalid labour order message/); });
+    await test('CD-651-02 a message without its time is refused', () => { const { a } = twoVersions(); delete a.messages[0].at; throws(() => L.checkLabourOrders([a])); });
+    const histFacts = [['the time a shown message was made', o => { o.messages[0].at = '2026-12-02T10:00:00.000Z'; }],
+      ['the time a message was recorded as sent', o => { o.messages[0].sentAt = '2026-12-03T10:00:00.000Z'; }, o => { o.messages[0].sentAt = T; }],
+      ['a shown line re-pointed to another need', o => { o.draft.lines[0].need = 'N4'; }], ['a shown line removed from the draft', o => { o.draft.lines.shift(); }],
+      ['a removed line brought back', o => { o.draft.lines[0].gone = null; }, o => { o.draft.lines[0].gone = T; }],
+      ['a shown message removed', o => { o.messages.shift(); }], ['when the order was made', o => { o.at = '2026-12-05T10:00:00.000Z'; }],
+      ['when a cancellation was acknowledged', o => { o.cancel.ack = '2026-12-09T10:00:00.000Z'; }, o => { o.cancel = { at: T, comm: 'sent', ack: T }; }]];
+    for (const [name, change, setup] of histFacts) await test('CD-651-02 history refused: changing ' + name, () => {
+      const { ev } = twoVersions(); setup?.(ev.labourOrders[0]); const after = clone(ev); change(after.labourOrders[0]); ok(L.labourHistoryProblem(ev, after), 'should be refused');
+    });
+    await test('CD-651-02 forward steps stay allowed: opened → sent with its time recorded', () => {
+      const ev = base(); const a = mkOrder('OA', 'ka', [{ id: 'LA', kind: 'shift', need: 'N3', qty: 20 }]); ev.labourOrders = [a]; expose(ev, a, 'order', 'opened'); a.messages[0].openedAt = T;
+      const after = clone(ev); const m = after.labourOrders[0].messages[0]; m.status = 'sent'; m.sentAt = '2026-12-01T11:00:00.000Z'; log(after.labourOrders[0], { k: 'sent', v: 1 });
+      eq(L.labourHistoryProblem(ev, after), ''); L.checkLabourOrders(after.labourOrders);
+    });
+
+    /* ── CD-651-03: missing references and a moved event are kept, flagged and never counted ── */
+    await test('CD-651-03 a line whose need was removed (rollback) is kept, flagged and not counted', () => {
+      const ev = base(); const a = mkOrder('OA', 'ka', [{ id: 'LA', kind: 'shift', need: 'N3', qty: 20 }, { id: 'LB', kind: 'shift', need: 'N1', qty: 6 }]); ev.labourOrders = [a];
+      const v = expose(ev, a); confirm(a, 'LA', 20, v); confirm(a, 'LB', 6, v); ev.labourPlan.needs = ev.labourPlan.needs.filter(n => n.id !== 'N3');
+      eq(L.orderProblems(ev, a), [{ line: 'LA', problem: 'need-removed' }]); eq(L.orderState(ev, a).state, 'review'); L.checkLabourOrders([a]);
+      eq(R(ev, 'N1').confirmed, 6, 'the other line still counts');
+    });
+    await test('CD-651-03 a cook order whose sheet line was removed is not covered and needs review', () => {
+      const ev = base(); const c = mkOrder('OC', 'kc', [{ id: 'LC', kind: 'cook', row: 'CH', qty: null }]); ev.labourOrders = [c]; confirm(c, 'LC', 3, expose(ev, c));
+      ok(L.cookConfirmedFlag(ev, 'CH')); ev.labour.rows = ev.labour.rows.filter(r => r.id !== 'CH');
+      eq(L.orderState(ev, c).problems, [{ line: 'LC', problem: 'line-removed' }]); eq(L.cookJob(ev, 'CH').state, 'not-ordered');
+    });
+    await test('CD-651-03 a removed contractor\'s order is kept for history but not counted', () => {
+      const ev = base(); const a = mkOrder('OA', 'kz', [{ id: 'LA', kind: 'shift', need: 'N3', qty: 20 }]); ev.labourOrders = [a]; confirm(a, 'LA', 20, expose(ev, a));
+      const vendors = [{ id: 'ka' }, { id: 'kb' }]; const r = L.needReadiness(ev, need(ev, 'N3'), vendors);
+      eq([r.confirmed, r.short, r.review.map(x => x.problem)], [0, 20, ['contractor-removed']]); eq(L.needReadiness(ev, need(ev, 'N3')).confirmed, 20, 'without a contractor list nothing is assumed');
+    });
+    await test('CD-651-03 a moved event needs its days reviewed: confirmations stop counting, nothing moves by itself, then it must be told and reconfirmed', () => {
+      const ev = base(); const a = mkOrder('OA', 'ka', [{ id: 'LA', kind: 'shift', need: 'N3', qty: 20 }]); a.forDate = '2026-12-13'; ev.labourOrders = [a]; confirm(a, 'LA', 20, expose(ev, a));
+      eq(R(ev, 'N3').confirmed, 20); ev.date = '2026-12-14';
+      eq(L.orderState(ev, a).state, 'review'); eq(L.orderState(ev, a).problems[0].problem, 'event-moved'); eq([R(ev, 'N3').confirmed, R(ev, 'N3').review.map(x => x.problem)], [0, ['event-moved']]);
+      eq(need(ev, 'N3').date, '2026-12-13', 'the working date is not moved silently');
+      a.forDate = '2026-12-14'; log(a, { k: 'reviewed', note: 'days checked' }); L.checkLabourOrders([a]);
+      eq(L.orderState(ev, a).state, 'untold'); eq(L.lineConfirmation(ev, a, a.draft.lines[0]).state, 'changed', 'not silently reconfirmed');
+      const v2 = expose(ev, a, 'revision'); confirm(a, 'LA', 20, v2); eq([L.orderState(ev, a).state, R(ev, 'N3').confirmed], ['confirmed', 20]);
+    });
+    await test('CD-651-03 a cook\'s service moved to another day invalidates the acceptance', () => {
+      const ev = base(); ev.meals = ['dinner']; ev.services = [{ id: 'S1', meal: 'dinner', date: '2026-12-13' }]; ev.labour.rows.find(r => r.id === 'CH').svc = 'S1';
+      const c = mkOrder('OC', 'kc', [{ id: 'LC', kind: 'cook', row: 'CH', qty: null }]); ev.labourOrders = [c]; confirm(c, 'LC', 3, expose(ev, c)); ok(L.cookConfirmedFlag(ev, 'CH'));
+      ev.services[0].date = '2026-12-12'; ok(!L.cookConfirmedFlag(ev, 'CH'));
+    });
+
+    /* ── CD-651-04: each contractor's own reporting time drives the alert ── */
+    const twoTimes = (aConfirmed, bConfirmed) => { const ev = base(); need(ev, 'N2').req = 8;
+      const a = mkOrder('OA', 'ka', [{ id: 'LA', kind: 'shift', need: 'N2', qty: 4, time: '16:00' }]), b = mkOrder('OB', 'kb', [{ id: 'LB', kind: 'shift', need: 'N2', qty: 4 }]);
+      ev.labourOrders = [a, b]; const va = expose(ev, a), vb = expose(ev, b); if (aConfirmed) confirm(a, 'LA', 4, va); if (bConfirmed) confirm(b, 'LB', 4, vb); return ev; };
+    const at = (d, t) => L.reportingMoment(d, t), hrs = (m, h) => new Date(m - h * 3600000);
+    await test('CD-651-04 B (10 pm, not confirmed) is urgent 20 h before 10 pm; A (4 pm) is confirmed', () => {
+      const ev = twoTimes(true, false), d = L.needTimingDetail(ev, need(ev, 'N2'), hrs(at('2026-12-12', '22:00'), 20));
+      eq([d.state, d.venId, d.at.getHours()], ['urgent', 'kb', 22]);
+    });
+    await test('CD-651-04 A (4 pm, not confirmed) is urgent 24 h before 4 pm, though the need itself reports at 10 pm', () => {
+      const ev = twoTimes(false, true), d = L.needTimingDetail(ev, need(ev, 'N2'), hrs(at('2026-12-12', '16:00'), 24));
+      eq([d.state, d.venId, d.at.getHours()], ['urgent', 'ka', 16]);
+      eq(L.needTiming(ev, need(ev, 'N2'), hrs(at('2026-12-12', '16:00'), 30)), 'warning');
+    });
+    await test('CD-651-04 after 4 pm but before 10 pm it is not yet "after"; after both it is', () => {
+      const ev = twoTimes(true, true), n = need(ev, 'N2');
+      eq(L.needTiming(ev, n, at('2026-12-12', '18:00')), 'later'); eq(L.needTiming(ev, n, at('2026-12-13', '01:00')), 'after');
+    });
+    await test('CD-651-04 attendance reminders follow each contractor\'s own time: A is asked after 4 pm, B only after 10 pm', () => {
+      const ev = twoTimes(true, true), ks = now => L.labourCostCheck(ev, [], now).items.map(i => i.key).filter(k => /^(ord|need):N2(:|$)/.test(k));
+      eq(ks(at('2026-12-12', '18:00')), ['ord:N2:ka']); eq(ks(at('2026-12-13', '01:00')).sort(), ['need:N2', 'ord:N2:ka', 'ord:N2:kb']);
+    });
+    await test('labour meals: recorded separately, included in food costs or not applicable', () => {
+      const item = L.labourCostCheck(dated(), [], AFTER).items.find(i => i.key === 'meals');
+      for (const d of ['recorded', 'included']) L.decide(item, d); L.decide(item, 'na', 'No labour on site at meal times'); throws(() => L.decide(item, 'final'), /does not apply/);
+    });
+
     /* ── the database refuses an invalid plan or history, on save and on import; nothing is half-saved ── */
     await db.importAllData({ version: 'ffv2', photos: [], cPays: [], vPays: [], expenses: [], vendors: [{ id: 'ka', name: 'Sample A', cat: 'Labour' }], events: [] }, 'replace');
     await test('save: an event with a valid plan and orders is stored as written', async () => {
@@ -312,6 +434,18 @@ const { chromium } = require('playwright');
       const data = await db.exportAllData(); const before = JSON.stringify(data.events); delete data.manifest;
       data.events[0].labourOrders[0].draft.lines[0].qty = 0; let msg = ''; try { await db.importAllData(data, 'replace'); } catch (e) { msg = e.message; }
       ok(/Invalid labour order line/.test(msg), msg); eq(JSON.stringify((await db.exportAllData()).events), before);
+    });
+    await test('CD-651-02 save and import: a confirmation of a line its message did not contain is refused', async () => {
+      const cur = await db.getOne('events', 'E'); const bad = clone(cur); delete bad._rev; const o = bad.labourOrders[0];
+      o.draft.lines.push({ id: 'L9', kind: 'shift', need: 'N1', qty: 6 }); log(o, { k: 'confirmed', line: 'L9', v: 1, to: 6 });
+      let msg = ''; try { await db.putChecked('events', bad, cur); } catch (e) { msg = e.message; } ok(/for a line it contained/.test(msg), msg);
+      eq((await db.getOne('events', 'E')).labourOrders, cur.labourOrders, 'nothing saved');
+      const data = await db.exportAllData(); delete data.manifest; data.events[0] = bad; msg = '';
+      try { await db.importAllData(data, 'replace'); } catch (e) { msg = e.message; } ok(/for a line it contained/.test(msg), msg);
+    });
+    await test('CD-651-02 save: changing when a shown message was made is refused inside the save', async () => {
+      const cur = await db.getOne('events', 'E'); const bad = clone(cur); delete bad._rev; bad.labourOrders[0].messages[0].at = '2026-12-02T10:00:00.000Z';
+      let msg = ''; try { await db.putChecked('events', bad, cur); } catch (e) { msg = e.message; } ok(/cannot be changed/.test(msg), msg);
     });
     return out;
   });
