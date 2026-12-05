@@ -410,10 +410,14 @@ html[data-lang="both"] .seg .t-mr { display: none; } /* segment labels stay one 
 .chip { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-xs); font-weight: 600; padding: 3px 9px; border-radius: var(--r-full); white-space: nowrap; background: var(--surface-2); color: var(--text-2); }
 .chip { max-width: 100%; }
 .chip:has(.t-mr), .chip.wrap { white-space: normal; flex-wrap: wrap; }   /* 6.3.0: a long bilingual status wraps between words inside the screen; never inside a word */
-.chip.pos  { background: var(--pos-soft);  color: var(--pos); }
-.chip.due  { background: var(--due-soft);  color: var(--due); }
-.chip.neg  { background: var(--neg-soft);  color: var(--neg); }
-.chip.info { background: var(--info-soft); color: var(--info); }
+.chip.pos  { background-color: var(--pos-soft);  color: var(--pos); }
+.chip.due  { background-color: var(--due-soft);  color: var(--due); }
+.chip.neg  { background-color: var(--neg-soft);  color: var(--neg); }
+.chip.info { background-color: var(--info-soft); color: var(--info); }
+/* 6.4.1 (owner): a status you cannot tap must not look like a button. Buttons keep the round pill; a status is a
+   squarer tag with a dot in its own colour. A chip that is a button (order and purchase status) stays a pill. */
+.chip:not(button) { border-radius: 6px; padding-inline-start: 20px; background-image: radial-gradient(circle, currentColor 3px, transparent 3.5px);
+  background-repeat: no-repeat; background-size: 8px 8px; background-position: 8px 50%; }   /* the dot is painted, so it never takes a line of its own */
 .chip .t-mr { display: inline; margin: 0 0 0 4px; font-size: 1em; color: inherit; opacity: .85; }
 html[data-lang="mr"] .chip .t-mr { margin: 0; opacity: 1; }
 

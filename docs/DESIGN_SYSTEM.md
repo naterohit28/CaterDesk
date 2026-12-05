@@ -58,7 +58,7 @@ Scale: `--s1` 4 · `--s2` 8 · `--s3` 12 · `--s4` 16 · `--s5` 20 · `--s6` 24 
 
 ## 4. Shape, colour and depth
 
-- Radius: `--r-sm` 8 (small controls, thumbnails), `--r-md` 12 (inputs, buttons, tiles), `--r-lg` 16 (cards), `--r-xl` 22 (sheet top), `--r-full` (chips, compact actions).
+- Radius: `--r-sm` 8 (small controls, thumbnails), `--r-md` 12 (inputs, buttons, tiles), `--r-lg` 16 (cards), `--r-xl` 22 (sheet top), `--r-full` (compact actions, choice chips). A status you cannot tap (`.chip` that is not a button) is a squarer tag (6px) with a dot in its own colour, so it never looks like a button.
 - Borders are 1px `--line` (`--line-strong` for secondary buttons and chips). No thick accent borders on rounded cards.
 - Shadows: `--shadow-1` on cards, `--shadow-2` on sheets only.
 - Colour carries meaning only: `--pos` money in or settled, `--due` still to collect or pay, `--neg` loss, overdue or destructive, `--brand` the primary action and the selected tab. Costs and totals stay neutral (`--text`). Every colour has a light and a dark value; status is never shown by colour alone (a word or icon goes with it).
@@ -92,7 +92,7 @@ Button hierarchy: `.btn-primary` for the one main action of a screen or sheet; `
 - **Add bar** (`.fab-bar`): the page's Add action, full width in its own strip above the navigation. It never floats over meal tabs, rows or buttons, and the page keeps room below its last item.
 - **Paired fields** (`.f2` in forms, `.pair` in compact sheets such as labour): two fields side by side share one label row and one box row (subgrid), so the boxes line up within 1px even when one label takes two lines; each box can shrink (a date never spills into its neighbour). Checked by `tests/review-632.cjs` and the design test.
 - **Menu-review selectors** (`.md-sels`): each selector in its own field at the standard size (16px, 48px), with its full value under it when cut; two side by side only when both are at least 9.5rem wide, otherwise stacked.
-- **Chips** (`.chip` for status, `.f-chip` for choices): a long or bilingual chip wraps inside the screen.
+- **Chips** (`.chip` for status, `.f-chip` for choices): a long or bilingual chip wraps inside the screen. Round = you can tap it; a 6px tag with a dot = information only. A status chip that opens something (order or purchase status) is a `<button>` and keeps the pill.
 - **Notes** (`.note`): an icon, the text (`.note-text`), and an optional action that moves under the text when space is short.
 - **Expandable lines** (compact labour sheet, menu lists): one summary row each; tapping opens one at a time; missing details in `--due`.
 
