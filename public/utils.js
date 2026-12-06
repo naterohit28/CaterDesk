@@ -2107,6 +2107,11 @@ export function jobGuests(ev, r) {
    Spelled as said, word by word, never translated. A name is written in Devanagari only when every word in it is
    known; otherwise it is sent exactly as typed, so a name is never half-converted. Stored names never change. */
 const DEV_WORDS = {
+  // 6.6.1 (owner): rented items and setup ordered from vendors
+  chafing: 'चाफिंग', dish: 'डिश', dishes: 'डिश', counter: 'काउंटर', setup: 'सेटअप', tent: 'टेंट', table: 'टेबल', tables: 'टेबल', chair: 'चेयर', chairs: 'चेयर',
+  plate: 'प्लेट', plates: 'प्लेट', glass: 'ग्लास', glasses: 'ग्लास', spoon: 'चम्मच', spoons: 'चम्मच', bowl: 'बाउल', bowls: 'बाउल', tray: 'ट्रे', trays: 'ट्रे',
+  tope: 'टोप', kadhai: 'कढ़ाई', patila: 'पतीला', handi: 'हांडी', tawa: 'तवा', bhatti: 'भट्टी', burner: 'बर्नर', gas: 'गैस', cylinder: 'सिलेंडर', stall: 'स्टॉल',
+  cloth: 'कपड़ा', cover: 'कवर', covers: 'कवर', stand: 'स्टैंड', lights: 'लाइट', light: 'लाइट', sound: 'साउंड', decoration: 'डेकोरेशन', water: 'वॉटर', cooler: 'कूलर',
   // dishes, breads and rice
   paneer: 'पनीर', butter: 'बटर', masala: 'मसाला', masale: 'मसाले', dal: 'दाल', daal: 'दाल', tadka: 'तड़का', tadaka: 'तड़का', fry: 'फ्राय', fried: 'फ्राइड',
   jeera: 'जीरा', rice: 'राइस', pulao: 'पुलाव', pulav: 'पुलाव', biryani: 'बिरयानी', biriyani: 'बिरयानी', khichdi: 'खिचड़ी', bhaat: 'भात', bhat: 'भात',

@@ -397,7 +397,7 @@ const COUNTS = { GE: { e: 6, m: 8 }, GN: { n: 8 }, RJ: { n: 9 }, B1: { m: 18 }, 
     await p.fill('#lo-d-B1', EV_DATE); await p.selectOption('#lo-s-B1', 'm'); await p.fill('#lo-q-B1', '18'); await p.fill('#lo-t-B1', '08:00');
     await p.waitForTimeout(150);
     // Item 8 (CTO Stage 3 review): each working date heads its own lines; each line says worker type, how many, shift and reporting time
-    const msg = await p.locator('#lo-text').textContent();
+    const msg = await p.locator('#lo-text').inputValue();
     const block = day => { const i = msg.indexOf(day); assert.ok(i >= 0, day + ' heads its lines'); const rest = msg.slice(i + day.length); const j = rest.search(/\n(\w{3}, \d{2} \w{3}:|\n)/); return rest.slice(0, j < 0 ? undefined : j); };
     const d12 = block('Sat, 12 Dec:'), d13 = block('Sun, 13 Dec:'), d14 = block('Mon, 14 Dec:');
     assert.match(d12, /Ghati – 6 \(Evening, report 4:00 PM\)/i); assert.match(d12, /Ghati – 8 \(Night, report 10:00 PM, ends after midnight\)/i);

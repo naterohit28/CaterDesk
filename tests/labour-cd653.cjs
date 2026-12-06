@@ -286,13 +286,13 @@ const DATA = { version: 'ffv2', photos: [],
       const { _rev, ...r } = ev; await db.putChecked('events', { ...r, labourOrders: out.labourOrders, labourPlan: out.labourPlan }, ev); }, { GHATI, D12, D13 });
     await openSheet('E2'); await view('orders');
     await p.locator('#lab-v-orders [data-action="lab-send"][data-id="ka"]').click(); await p.waitForSelector('#lo-modal.active'); await p.waitForTimeout(300);
-    const en = await p.locator('#lo-text').textContent();
+    const en = await p.locator('#lo-text').inputValue();
     assert.match(en, /^Namaste! Fewer people needed\./);
     assert.match(dayBlock(en, 'Sun, 13 Dec:'), /• Ghati – 5 \(Morning, report 5:30 AM\)/);
     assert.match(dayBlock(en, 'Sat, 12 Dec:'), /• Ghati – 6 \(Evening, report 4:00 PM\)/);
     await p.selectOption('#lo-lang', 'mr'); await p.waitForTimeout(200);
-    const mr = await p.locator('#lo-text').textContent();
-    assert.match(mr, /^नमस्कार! कमी मजूर हवेत\./);
+    const mr = await p.locator('#lo-text').inputValue();
+    assert.match(mr, /^नमस्कार! कमी लोक हवेत\./);
     assert.match(mr, /घाटी – 5 \(सकाळ, हजर 5:30 AM\)/); assert.match(mr, /घाटी – 6 \(संध्याकाळ, हजर 4:00 PM\)/);
     assert.match(mr, /शनि, १२ डिसें:\n• घाटी – 6 \(संध्याकाळ[^\n]*\n• घाटी – 8 \(रात्र, हजर 10:00 PM, मध्यरात्रीनंतर संपेल\)\nरवि, १३ डिसें:\n• घाटी – 5 \(सकाळ, हजर 5:30 AM\)/, 'each day heads its own lines in Marathi too');
     await p.locator('#lo-wa').click(); await ask('Send on WhatsApp');
@@ -304,7 +304,7 @@ const DATA = { version: 'ffv2', photos: [],
     await p.locator('#lo-status [data-action="lo-cancel"]').click(); await p.waitForSelector('#ask-modal.active');
     await p.fill('#lo-cxl-why', 'Postponed'); await ask('Cancel order'); await ask('Send on WhatsApp');
     const msg = (await opened()).at(-1);
-    assert.match(msg, /^नमस्कार! मजूर ऑर्डर रद्द\./);
+    assert.match(msg, /^नमस्कार! स्टाफ बुकिंग रद्द\./);
     assert.match(msg, /• घाटी – 6 \(शनि, १२ डिसें, संध्याकाळ, हजर 4:00 PM\)/); assert.match(msg, /• घाटी – 8 \(शनि, १२ डिसें, रात्र, हजर 10:00 PM, मध्यरात्रीनंतर संपेल\)/); assert.match(msg, /• घाटी – 5 \(रवि, १३ डिसें, सकाळ, हजर 5:30 AM\)/);
     assert.doesNotMatch(msg, /Postponed/);
   });
@@ -316,7 +316,7 @@ const DATA = { version: 'ffv2', photos: [],
     await p.locator('#lo-status [data-action="lo-cancel"]').click(); await p.waitForSelector('#ask-modal.active');
     await p.fill('#lo-cxl-why', 'Event changed'); await ask('Cancel order'); await ask('Send on WhatsApp');
     const msg = (await opened()).at(-1);
-    assert.match(msg, /^Namaste! Labour order cancelled\./);
+    assert.match(msg, /^Namaste! Staff booking cancelled\./);
     assert.match(msg, /• Ghati – 2 \(Sat, 12 Dec, Evening, report 4:00 PM\)/); assert.match(msg, /• Ghati – 3 \(Sun, 13 Dec, Morning, report 6:00 AM\)/);
   });
 

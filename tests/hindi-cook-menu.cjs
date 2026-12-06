@@ -106,22 +106,22 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
     if (await p.locator('#ask-modal.active').count()) await p.locator('#ask-actions button').last().click();
     await p.locator('[data-action="lab-send"][data-id="rj"]').first().click(); await p.waitForSelector('#lo-modal.active');
     await p.selectOption('#lo-s-r1', 'm'); await p.selectOption('#lo-lang', 'hi'); await p.waitForTimeout(200);
-    const t = await p.locator('#lo-text').innerText();
-    assert.match(t, /^नमस्ते! मज़दूर ऑर्डर:/); assert.match(t, /• रोजिया मज़दूर – 6 \(सुबह\)/); assert.match(t, /कृपया उपलब्धता और संख्या बताएँ/);
+    const t = await p.locator('#lo-text').inputValue();
+    assert.match(t, /^नमस्ते! स्टाफ बुकिंग:/); assert.match(t, /• रोजिया टीम – 6 \(सुबह\)/); assert.match(t, /कृपया उपलब्धता और संख्या बताएँ/);
     await p.evaluate(() => { navigator.clipboard.writeText = async () => {}; });
     await p.locator('#lo-modal [data-action="lo-copy"]').click(); await p.waitForTimeout(800);
     const o = (await dump()).events.find(e => e.id === 'W').labourOrders?.find(x => x.venId === 'rj');
-    assert.equal(o?.lang, 'hi'); assert.equal(o.messages.at(-1).lang, 'hi'); assert.match(o.messages.at(-1).text, /रोजिया मज़दूर/);
+    assert.equal(o?.lang, 'hi'); assert.equal(o.messages.at(-1).lang, 'hi'); assert.match(o.messages.at(-1).text, /रोजिया टीम/);
   });
 
   await test('a cook labour order in Hindi names their dishes in Devanagari; the saved dish names stay as typed', async () => {
     await p.locator('#lo-modal [data-action="close-modal"]').click(); await p.waitForTimeout(400);
     await p.locator('[data-action="lab-send"][data-id="sp"]').first().click(); await p.waitForSelector('#lo-modal.active');
     await p.selectOption('#lo-lang', 'hi'); await p.waitForTimeout(200);
-    const t = await p.locator('#lo-text').innerText();
+    const t = await p.locator('#lo-text').inputValue();
     assert.match(t, /• स्पेशल रसोइया – 2 लोग · रात का खाना · वेज बिरयानी · 5:00 PM/i);
     await p.selectOption('#lo-lang', 'en'); await p.waitForTimeout(200);
-    assert.match(await p.locator('#lo-text').innerText(), /• Specialist Cook – 2 people · Dinner · Veg Biryani/);
+    assert.match(await p.locator('#lo-text').inputValue(), /• Specialist Cook – 2 people · Dinner · Veg Biryani/);
     assert.deepEqual((await dump()).events.find(e => e.id === 'W').labour.rows.find(r => r.id === 'r4').dishes, ['Veg Biryani']);
     await p.locator('#lo-modal [data-action="close-modal"]').click(); await p.waitForTimeout(300);
   });

@@ -29,7 +29,7 @@ import * as LO from './labour-orders.js';
 import { DRIVE_CLIENT_ID, DRIVE_ORIGINS } from './drive-config.js';
 
 // Shown in Settings; bump with each release so the phone can confirm which code it runs
-const APP_BUILD = '6.6.0';
+const APP_BUILD = '6.6.1';
 
 /* ── STATE ───────────────────────────────────────── */
 // drafts: bills snapped but not filled in yet. Stored in the expenses store with
@@ -363,6 +363,7 @@ function saveExpSnapshot() {
    the app so it works offline. Each release adds one entry (version, release date, English and Marathi). No popup after
    updates: only an entry marked `intro` (a notable change) shows a small card on Home once, which can be dismissed. */
 const WHATS_NEW = [
+  { v: '6.6.1', date: '2026-12-06', intro: true, en: 'Booking staff is quicker: before the event, the order now takes the people and shift from the labour sheet, so you do not type them again (numbers of who came or what is paid are never used), and the separate “Asked for” box is gone. You can change the words of the WhatsApp message before sending. Changing the message language now gives a new message in that language. Messages say “Staff booking” and “team” instead of “labour”. Extras and other items (counter setup, rented utensils…) can now be ordered from their vendor on WhatsApp, in English, Marathi or Hindi.', mr: 'स्टाफ बुकिंग सोपे: कार्यक्रमाआधी किती जण आणि शिफ्ट आता मजूर यादीतूनच घेतले जातात (आलेले किंवा पैसे दिलेले आकडे कधीच नाहीत), पुन्हा टाइप करायची गरज नाही; वेगळा “मागितले” बॉक्स काढला. WhatsApp संदेशाचे शब्द पाठवण्याआधी बदलता येतात. भाषा बदलली की त्या भाषेत नवीन संदेश तयार होतो. संदेशात “मजूर” ऐवजी “स्टाफ बुकिंग” आणि “टीम”. अतिरिक्त आणि इतर वस्तू (काउंटर सेटअप, भाड्याची भांडी…) आता विक्रेत्याकडून WhatsApp वर मागवा, इंग्रजी, मराठी किंवा हिंदीत.' },
   { v: '6.6.0', date: '2026-12-06', intro: true, en: 'Hindi is now one of the app languages (Settings → Language); English, Marathi, both and Hinglish stay. Labour orders and menus can be sent in English, Marathi or Hindi, with dish names written in Hindi or Marathi letters. On the labour card, “+ Cook” adds a cook, and each cook has its own Send menu and Order buttons: the main cook gets the whole menu, a specialist cook only their dishes.', mr: 'ॲपमध्ये आता हिंदी भाषाही (सेटिंग → भाषा); इंग्रजी, मराठी, दोन्ही आणि Hinglish तसेच राहतात. मजूर ऑर्डर आणि मेनू इंग्रजी, मराठी किंवा हिंदीत पाठवा; पदार्थांची नावे देवनागरीत. मजूर कार्डवर “+ आचारी” ने आचारी जोडा; प्रत्येक आचाऱ्याला स्वतःचे मेनू पाठवा आणि ऑर्डर बटण: मुख्य आचाऱ्याला पूर्ण मेनू, स्पेशल आचाऱ्याला फक्त त्याचे पदार्थ.' },
   { v: '6.5.0', date: '2026-12-06', intro: true, en: 'Labour for each event, from planning to paying. Plan how many workers you need for each day and shift, including the day before and loading after midnight. Send each contractor their own order and keep their replies. Record who actually came, day by day. Before an event’s costs are final, check each contractor’s bill, transport, extra work, packages and any charge for cancelled work. Home shows labour that needs attention in the next 48 hours. The quick labour sheet for a small event works exactly as before.', mr: 'प्रत्येक कार्यक्रमाची मजुरी, नियोजनापासून पैसे देईपर्यंत. प्रत्येक दिवस आणि शिफ्टसाठी किती मजूर हवे ते ठरवा, आदल्या दिवसाचे काम आणि मध्यरात्रीनंतरची लोडिंगही. प्रत्येक ठेकेदाराला त्याची स्वतःची ऑर्डर पाठवा आणि त्याची उत्तरे जपून ठेवा. कोण प्रत्यक्ष आले ते दिवसानुसार नोंदवा. कार्यक्रमाचा खर्च अंतिम करण्याआधी प्रत्येक ठेकेदाराचे बिल, वाहतूक, जादा काम, पॅकेज आणि रद्द कामाचे शुल्क तपासा. पुढच्या ४८ तासांत लक्ष द्यायची मजुरी होम स्क्रीनवर दिसते. लहान कार्यक्रमाची झटपट मजूर यादी पूर्वीसारखीच चालते.' },
   { v: '6.4.0', date: '2026-12-05', intro: true, en: 'Labour orders: on an event\'s labour card, tap Order beside a contractor to see their order before it goes. One message per contractor with only their workers, the number of people needed (not who came), shift, reporting time, cooking work and your instructions. Rates stay out unless you switch them on. Messages to vendors and contractors now start with just Namaste, without their saved name.', mr: 'मजूर ऑर्डर: कार्यक्रमाच्या मजूर कार्डवर ठेकेदारासमोर ऑर्डर दाबा; पाठवण्याआधी ऑर्डर दिसते. प्रत्येक ठेकेदाराला त्याच्याच मजुरांची एक ऑर्डर: किती जण हवे (किती आले नाही), शिफ्ट, हजर वेळ, स्वयंपाकाचे काम आणि तुमच्या सूचना. दर तुम्ही चालू केल्याशिवाय जात नाहीत. विक्रेते व ठेकेदारांना संदेश आता फक्त नमस्कारने सुरू होतो, जतन केलेल्या नावाशिवाय.' },
@@ -1573,7 +1574,7 @@ function labourCard(ev) {
       </div>` : ''}
       <div class="row" style="min-height:48px"><div class="row-body title-sm">${tr(`Total · ${shifts} shift${shifts === 1 ? '' : 's'}`, `एकूण · ${shifts} शिफ्ट`)}</div><div class="amt-md">${fmtCurrency(bill || lines)}</div></div>
       ${loVens(ev).length ? `<div class="row" style="min-height:44px" data-lab-orders><div class="row-body"><div class="title-sm">${tr('Labour orders', 'मजूर ऑर्डर')}</div>
-        <div class="meta">${tr('One WhatsApp order per contractor, with only their workers. Asks for people needed, not who came.', 'प्रत्येक ठेकेदाराला त्याचीच ऑर्डर. किती जण हवे ते विचारते.')}</div></div></div>` : ''}
+        <div class="meta">${tr('One WhatsApp booking per contractor, with only their workers. People and shifts come from the sheet: check them before sending.', 'प्रत्येक ठेकेदाराला त्याचीच बुकिंग. किती जण व शिफ्ट यादीतून येतात: पाठवण्याआधी तपासा.')}</div></div></div>` : ''}
       ${labVens.length ? `<div id="lab-send">${labVens.map(id => { const d = labDue(ev, id);
         return `<div class="row" style="flex-wrap:wrap;gap:var(--s2);min-height:52px" data-lab-contractor="${esc(id)}">
           <div class="row-body" style="flex-basis:100%"><div class="title-sm" data-nl style="overflow-wrap:anywhere">${esc(venName(id))}</div>
@@ -1708,7 +1709,17 @@ function loNewDraft(ev, venId) {
   }
   for (const r of loRows(ev, venId)) {
     if (rows[r.id]) { if (!rows[r.id].cook) rows[r.id].role = r.role; continue; }
-    rows[r.id] = isJob(r) ? { on: !o, cook: true } : { on: !o, qty: Number(r.asked) > 0 ? String(r.asked) : '', shift: '', time: '', role: r.role, src: r.id };
+    if (isJob(r)) { rows[r.id] = { on: !o, cook: true }; continue; }
+    /* 6.6.1 (owner): the order starts from what the sheet already says, so nothing is typed twice. People: "Asked for",
+       else the shift's own count; Shift: each shift with a count (a second shift on the same day gets its own line).
+       The counts are read only while they are still a plan: never once attendance by day is kept for the line, a cost
+       is recorded for its worker type, or the event has started (then they are who came and what is payable, not what to book). */
+    const asked = Number(r.asked) > 0 ? String(r.asked) : '', paid = (D.expenses || []).some(x => x.evId === ev.id && x.cat === 'Labour' && x.head === r.role);   // any contractor: a line moved to another keeps its past
+    const plan = !(LO.isDated(ev, r.id) || paid || (ev.date && ev.date <= today()));
+    const shifts = plan ? SHIFT_ORDER.filter(s => Number(r.counts?.[s]) > 0) : [];
+    const qtyFor = s => asked && shifts.length < 2 ? asked : s ? String(r.counts[s]) : asked;
+    rows[r.id] = { on: !o, qty: qtyFor(shifts[0]), shift: shifts[0] || '', time: '', role: r.role, src: r.id };
+    for (const s of shifts.slice(1)) rows[`${r.id}#s${s}`] = { on: !o, qty: qtyFor(s), shift: s, time: '', role: r.role, src: r.id, date: '' };
   }
   return { date, note: o?.draft.note || '', rates: !!o?.draft.rates, ingr: !!o?.draft.ingr, lang: o?.lang || 'en', rows };
 }
@@ -1751,24 +1762,24 @@ const loTotal = rows => new Set(rows.map(r => r.role)).size === rows.length;
 /* Message words in the order's language (Marathi messages, design §7.3). Worker types and shifts use the sheet's own
    two names ("Boys – बॉईज"): the English half in English, the Marathi half in Marathi. */
 const LO_WORDS = {
-  en: { order: 'Labour order', cook: 'Cooking labour order', revision: 'Updated labour order (this replaces the earlier one)',
-    reduction: 'Fewer people needed. Updated labour order (this replaces the earlier one)', date: 'Date', venue: 'Venue', at: 'At the venue',
-    need: 'Labour required', total: 'Total', people: n => `${n} ${n === 1 ? 'person' : 'people'}`, report: 'report', per: 'per shift',
+  en: { order: 'Staff booking', cook: 'Cooking team booking', revision: 'Updated staff booking (this replaces the earlier one)',
+    reduction: 'Fewer people needed. Updated staff booking (this replaces the earlier one)', date: 'Date', venue: 'Venue', at: 'At the venue',
+    need: 'Team needed', total: 'Total', people: n => `${n} ${n === 1 ? 'person' : 'people'}`, report: 'report', per: 'per shift',
     cooking: 'Cooking work', team: 'team size: please tell us how many', guests: 'guests', agreed: 'agreed', transport: 'with transport',
     ingr: 'Ingredients: provided by us', note: 'Instructions', late: 'ends after midnight', gone: 'No longer needed', close: 'Please confirm availability and numbers. Thank you!',
-    cancelled: 'Labour order cancelled', dont: 'Please do not send', sorry: 'Sorry for the trouble. Please reply so we know you got this. Thank you!', hi: 'Namaste!' },
-  mr: { order: 'मजूर ऑर्डर', cook: 'स्वयंपाक मजूर ऑर्डर', revision: 'बदललेली मजूर ऑर्डर (आधीच्या ऐवजी)',
-    reduction: 'कमी मजूर हवेत. बदललेली मजूर ऑर्डर (आधीच्या ऐवजी)', date: 'दिनांक', venue: 'ठिकाण', at: 'ठिकाणी',
-    need: 'लागणारे मजूर', total: 'एकूण', people: n => `${n} जण`, report: 'हजर', per: 'प्रति शिफ्ट',
+    cancelled: 'Staff booking cancelled', dont: 'Please do not send', sorry: 'Sorry for the trouble. Please reply so we know you got this. Thank you!', hi: 'Namaste!' },
+  mr: { order: 'स्टाफ बुकिंग', cook: 'स्वयंपाक टीम बुकिंग', revision: 'बदललेले स्टाफ बुकिंग (आधीच्या ऐवजी)',
+    reduction: 'कमी लोक हवेत. बदललेले स्टाफ बुकिंग (आधीच्या ऐवजी)', date: 'दिनांक', venue: 'ठिकाण', at: 'ठिकाणी',
+    need: 'लागणारी टीम', total: 'एकूण', people: n => `${n} जण`, report: 'हजर', per: 'प्रति शिफ्ट',
     cooking: 'स्वयंपाक काम', team: 'किती जण: कृपया कळवा', guests: 'पाहुणे', agreed: 'ठरलेले', transport: 'वाहतुकीसह',
     ingr: 'सामान: आमच्याकडून', note: 'सूचना', late: 'मध्यरात्रीनंतर संपेल', gone: 'आता नको', close: 'कृपया उपलब्धता व संख्या कळवा. धन्यवाद!',
-    cancelled: 'मजूर ऑर्डर रद्द', dont: 'कृपया पाठवू नका', sorry: 'त्रासाबद्दल क्षमस्व. मिळाल्याचे कळवा. धन्यवाद!', hi: 'नमस्कार!' },
-  hi: { order: 'मज़दूर ऑर्डर', cook: 'रसोई मज़दूर ऑर्डर', revision: 'बदला हुआ मज़दूर ऑर्डर (पहले वाले की जगह)',
-    reduction: 'कम मज़दूर चाहिए. बदला हुआ मज़दूर ऑर्डर (पहले वाले की जगह)', date: 'तारीख', venue: 'जगह', at: 'जगह पर',
-    need: 'ज़रूरी मज़दूर', total: 'कुल', people: n => `${n} लोग`, report: 'हाज़िर', per: 'प्रति शिफ्ट',
+    cancelled: 'स्टाफ बुकिंग रद्द', dont: 'कृपया पाठवू नका', sorry: 'त्रासाबद्दल क्षमस्व. मिळाल्याचे कळवा. धन्यवाद!', hi: 'नमस्कार!' },
+  hi: { order: 'स्टाफ बुकिंग', cook: 'रसोई टीम बुकिंग', revision: 'बदली हुई स्टाफ बुकिंग (पहले वाली की जगह)',
+    reduction: 'कम लोग चाहिए. बदली हुई स्टाफ बुकिंग (पहले वाली की जगह)', date: 'तारीख', venue: 'जगह', at: 'जगह पर',
+    need: 'ज़रूरी टीम', total: 'कुल', people: n => `${n} लोग`, report: 'हाज़िर', per: 'प्रति शिफ्ट',
     cooking: 'रसोई का काम', team: 'कितने लोग: कृपया बताएँ', guests: 'मेहमान', agreed: 'तय', transport: 'भाड़े के साथ',
     ingr: 'सामान: हमारी तरफ़ से', note: 'निर्देश', late: 'आधी रात के बाद खत्म', gone: 'अब नहीं चाहिए', close: 'कृपया उपलब्धता और संख्या बताएँ. धन्यवाद!',
-    cancelled: 'मज़दूर ऑर्डर रद्द', dont: 'कृपया न भेजें', sorry: 'तकलीफ़ के लिए माफ़ी. मिलने पर जवाब दें. धन्यवाद!', hi: 'नमस्ते!' } };
+    cancelled: 'स्टाफ बुकिंग रद्द', dont: 'कृपया न भेजें', sorry: 'तकलीफ़ के लिए माफ़ी. मिलने पर जवाब दें. धन्यवाद!', hi: 'नमस्ते!' } };
 /* Hindi names for the sheet's worker types, shifts and meals (6.6.0). A name not listed (one typed or added later)
    is written in English. */
 const HI_NAMES = { 'Rojiya Labour': 'रोजिया मज़दूर', 'Boys': 'बॉयज़', 'Ghati': 'घाटी', 'Cook': 'रसोइया', 'Chinese Cook': 'चाइनीज़ रसोइया',
@@ -1777,7 +1788,9 @@ const HI_NAMES = { 'Rojiya Labour': 'रोजिया मज़दूर', 'Bo
   'Supervisor': 'सुपरवाइज़र', 'Manager': 'मैनेजर', 'House Keeping': 'हाउसकीपिंग', 'Security': 'सिक्योरिटी', 'Valet': 'वैले पार्किंग',
   'Loading / Unloading Labour': 'लोडिंग / अनलोडिंग मज़दूर', 'Morning': 'सुबह', 'Evening': 'शाम', 'Night': 'रात', 'Full day': 'पूरा दिन',
   'Loading': 'लोडिंग', 'Late': 'लेट', 'Breakfast': 'नाश्ता', 'Lunch': 'दोपहर का खाना', 'High tea': 'हाई टी', 'Dinner': 'रात का खाना', 'Late night': 'देर रात' };
-const loHalf = (pair, lang) => { const [en, mr] = String(pair || '').split(' – '); return lang === 'mr' && mr ? mr : lang === 'hi' ? HI_NAMES[en] || en : en; };
+// 6.6.1 (owner): messages never call people "labour": "Rojiya Labour" is sent as "Rojiya team" (मजूर / मज़दूर → टीम)
+const noLabour = t => String(t).replace(/\bLabour\b/g, 'team').replace(/\blabour\b/g, 'team').replace(/मज़दूर|मजूर/g, 'टीम');
+const loHalf = (pair, lang) => { const [en, mr] = String(pair || '').split(' – '); return noLabour(lang === 'mr' && mr ? mr : lang === 'hi' ? HI_NAMES[en] || en : en); };
 const loLang = l => ['mr', 'hi'].includes(l) ? l : 'en';
 // The message for the shown draft: the same words the preview shows are the words saved and sent
 /* CD-653-05 (CTO Stage 3 review): when the order as it would be saved is known (`saved` = { ev, order }), every shift
@@ -1867,6 +1880,21 @@ function loForm(ev) {
   }
   return { venId: loState.venId, lang: d.lang, note: d.note, rates: d.rates, ingr: d.ingr, lines };
 }
+/* 6.6.1 (owner): the message can be edited before it goes. The owner's own words are sent and saved as the message;
+   the numbers CaterDesk keeps (people, day, shift) still come from the boxes. null = CaterDesk's own words. */
+function loOwnText() {
+  const t = loDraft?.text;
+  if (t == null) return null;
+  if (!t.trim()) throw new Error(tr('The message is empty: write it, or tap Use CaterDesk’s words', 'संदेश रिकामा आहे'));
+  return nameFreeGreeting(t.trim());   // saved exactly as it leaves the phone (never a name after Namaste)
+}
+/* Nothing new in the order, but the contractor should get it again: in another language, or in the owner's edited
+   words. Sent as the same kind as before (an order stays an order; anything later is an update). */
+function loResend(o, own) {
+  const m = LO.lastShown(o);
+  if (!m || m.kind === 'cancel' || o.cancel) return '';
+  return m.lang !== o.lang || (own != null && own !== m.text) ? (m.kind === 'order' ? 'order' : 'revision') : '';
+}
 // Worker types the contractor was shown and that this message drops (a reduction or revision says so in words)
 function loGone(ev, order) {
   const m = (order.messages || []).filter(x => x.kind !== 'cancel' && ['opened', 'copied', 'sent'].includes(x.status)).at(-1);
@@ -1879,9 +1907,9 @@ function loGone(ev, order) {
 function loPlan(ev, now = loNow()) {
   const saved = LO.saveOrderDraft(ev, loForm(ev), uid, now);
   let next = { ...ev, labourOrders: saved.labourOrders, labourPlan: saved.labourPlan };
-  const o = next.labourOrders.find(x => x.id === saved.orderId), kind = LO.messageKind(next, o);
+  const o = next.labourOrders.find(x => x.id === saved.orderId), own = loOwnText(), kind = LO.messageKind(next, o) || loResend(o, own);
   if (!kind) return { orderId: o.id, kind: '', fields: { labourOrders: saved.labourOrders, labourPlan: saved.labourPlan } };
-  const text = labourOrderText(next, loState.venId, loDraft, kind, kind === 'order' ? [] : loGone(next, o), { ev: next, order: o });
+  const text = own ?? labourOrderText(next, loState.venId, loDraft, kind, kind === 'order' ? [] : loGone(next, o), { ev: next, order: o });
   const m = LO.prepareMessage(next, o.id, text, now, kind);
   return { orderId: o.id, kind, v: m.v, text, fields: { labourOrders: m.labourOrders, labourPlan: saved.labourPlan } };
 }
@@ -1983,12 +2011,12 @@ function renderLabourOrder(rebuild) {
           ${r ? `<div class="meta">${stageChip(r)} ${esc([heads(r) ? `${heads(r)} ${heads(r) === 1 ? 'person' : 'people'}` : '', jobWhat(r)].filter(Boolean).join(' · '))}${heads(r) ? '' : ` <span data-lo-team>${tr('team size: contractor tells us', 'किती जण: ठेकेदार सांगेल')}</span>`}</div>` : ''}
           ${live ? on : ''}${loLineHtml(ev, live, x.lineId)}</div></div>` : `
       <div class="lo-line" data-lo-line="${esc(k)}">
-        <div class="title-sm" data-nl>${esc(short(x.role))}${!r ? ` <span class="meta">${tr('· not on your sheet for this contractor', '· या ठेकेदाराच्या यादीत नाही')}</span>` : Number(r.asked) > 0 ? '' : ` <span class="meta">${tr('· not asked yet on the sheet', '· यादीत मागितले नाही')}</span>`}</div>
+        <div class="title-sm" data-nl>${esc(short(x.role))}${!r ? ` <span class="meta">${tr('· not on your sheet for this contractor', '· या ठेकेदाराच्या यादीत नाही')}</span>` : Number(r.asked) > 0 || Object.values(r.counts || {}).some(n => Number(n) > 0) ? '' : ` <span class="meta">${tr('· no numbers on the sheet yet', '· यादीत संख्या नाही')}</span>`}</div>
         ${live && !(k.includes('#') && !x.lineId) ? on : ''}
         <div class="lo-day">
           <div class="field" style="margin:0"><label for="lo-d-${esc(k)}">${tr('Day', 'दिवस')}</label><input type="date" id="lo-d-${esc(k)}" data-lo-k="date" value="${esc(loDay(x))}"></div>
           <button type="button" class="btn-sm" data-action="lo-add-day" data-id="${esc(k)}">${tr('+ Another day', '+ दुसरा दिवस')}</button>
-          ${k.includes('#') && !x.lineId ? `<button type="button" class="btn-sm" data-action="lo-rm-day" data-id="${esc(k)}">${tr('Remove this day', 'हा दिवस काढा')}</button>` : ''}
+          ${k.includes('#') && !x.lineId ? `<button type="button" class="btn-sm" data-action="lo-rm-day" data-id="${esc(k)}">${k.includes('#s') ? tr('Remove this shift', 'ही शिफ्ट काढा') : tr('Remove this day', 'हा दिवस काढा')}</button>` : ''}
         </div>
         <div class="lo-grid">
           <div class="field" style="margin:0"><label for="lo-q-${esc(k)}">${tr('People', 'किती जण')}</label><input type="number" id="lo-q-${esc(k)}" data-lo-k="qty" min="1" max="${LO_MAX}" step="1" inputmode="numeric" value="${esc(x.qty || '')}"></div>
@@ -2009,13 +2037,25 @@ function renderLabourOrder(rebuild) {
   let kind = live && LO.wasShown(live) ? 'revision' : 'order', gone = [], as = null;
   if (!Object.keys(loErrors(ev)).length) {
     try { const saved = LO.saveOrderDraft(ev, loForm(ev), uid, loNow()), next = { ...ev, ...saved }, o = next.labourOrders.find(x => x.id === saved.orderId);
-      as = { ev: next, order: o }; kind = LO.messageKind(next, o); if (kind && kind !== 'order') gone = loGone(next, o); } catch { /* shown when saving */ }
+      as = { ev: next, order: o }; let own = null; try { own = loOwnText(); } catch { own = ''; }
+      kind = LO.messageKind(next, o) || loResend(o, own); if (kind && kind !== 'order') gone = loGone(next, o); } catch { /* shown when saving */ }
   }
   const pending = live && (live.messages || []).filter(m => m.kind !== 'cancel').at(-1);
-  q('lo-text').textContent = kind ? labourOrderText(ev, loState.venId, loDraft, kind, gone, as)
+  const auto = kind ? labourOrderText(ev, loState.venId, loDraft, kind, gone, as)
     : pending ? pending.text : labourOrderText(ev, loState.venId, loDraft);
+  const box = q('lo-text');
+  loDraft.auto = auto;
+  if (loDraft.text == null) { if (box.value !== auto) box.value = auto; loDraft.base = auto; }
+  else if (box.value !== loDraft.text) box.value = loDraft.text;
+  loEditedHint(auto);
   q('lo-nothing').hidden = !!kind || !live;
   loMsg('');
+}
+// Edited words: say so, warn when the order changed after the edit, and offer CaterDesk's own words back
+function loEditedHint(auto) {
+  const el = q('lo-edited'), on = loDraft?.text != null;
+  el.hidden = !on; if (!on) return;
+  el.innerHTML = `<span>${loDraft.base !== auto ? `<span class="due" data-lo-stale>${tr('The order changed after you edited the message: check the words.', 'संदेश बदलल्यानंतर ऑर्डर बदलली: शब्द तपासा.')}</span> ` : ''}${tr('You changed the words. The people, day and shift CaterDesk keeps come from the boxes above.', 'तुम्ही शब्द बदलले. संख्या, दिवस, शिफ्ट वरील बॉक्समधूनच धरले जातात.')}</span> <button type="button" class="btn-sm" data-action="lo-reset-text">${tr('Use CaterDesk’s words', 'CaterDesk चे शब्द वापरा')}</button>`;
 }
 // The sheet's own message line: hidden whenever it has nothing to say, like every other error slot (an empty visible
 // error box counts as an error state for screen readers and the form checks)
@@ -2026,6 +2066,8 @@ function loReady() {
   const err = loErrors(ev);
   if (!loKeys(ev).some(k => loDraft.rows[k]?.on)) { loMsg(tr('Tick at least one line for this order', 'किमान एक ओळ निवडा')); return false; }
   if (Object.keys(err).length) { showFieldErrors(err); loMsg(tr('Fix the marked boxes first', 'खूण केलेले बॉक्स दुरुस्त करा')); return false; }
+  // 6.6.1: words edited before the order changed are not sent until looked at again
+  if (loDraft.text != null && loDraft.base !== loDraft.auto) { loMsg(tr('The order changed after you edited the message: check the words, or tap Use CaterDesk’s words', 'संदेश बदलल्यानंतर ऑर्डर बदलली: शब्द तपासा')); return false; }
   return true;
 }
 // WhatsApp opened (a fresh tap) or not: the message is frozen as opened, never counted as sent
@@ -2046,6 +2088,7 @@ async function loOfferWa(orderId, v) {
 }
 async function sendLabourOrder() {
   if (!loReady()) return;
+  if (loDraft.text != null && !await confirmEditedWords('staff')) return;
   const ev = loEv(), live = LO.openOrderFor(ev, loState.venId);
   let plan;
   try { plan = loPlan(ev); } catch (e) { loMsg(esc(e.message)); return; }
@@ -2060,6 +2103,7 @@ async function sendLabourOrder() {
 // Copy: saves the order with its message and copies those words in the same tap; copied is frozen, not sent
 async function copyLabourOrder() {
   if (!loReady()) return;
+  if (loDraft.text != null && !await confirmEditedWords('staff')) return;
   const ev = loEv(), live = LO.openOrderFor(ev, loState.venId);
   let plan;
   try { plan = loPlan(ev); } catch (e) { loMsg(esc(e.message)); return; }
@@ -2232,7 +2276,7 @@ function renderLabRows() {
       ${usualBtn(r, i)}
       ${jobSwitch(r, i)}
       ${labVenBox(r, i)}
-      <div class="field" style="margin:0 0 var(--s2)"><label>Asked for (people) – मागितले</label><input type="number" data-k="asked" min="0" step="1" inputmode="numeric" placeholder="optional" value="${r.asked || ''}"></div>
+      ${/* 6.6.1 (owner): people are booked shift by shift, so a separate "Asked for" box is gone; a line saved with one keeps it */ ''}${Number(r.asked) > 0 ? `<div class="field" style="margin:0 0 var(--s2)"><label>Asked for (people) – मागितले</label><input type="number" data-k="asked" min="0" step="1" inputmode="numeric" placeholder="optional" value="${r.asked || ''}"></div>` : ''}
       <div class="label" style="margin-bottom:6px">${tr('How many came in each shift', 'प्रत्येक शिफ्टमध्ये किती आले')}</div>
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s2)">${Object.entries(SHIFTS).map(([k, l]) => `
         <div class="field" style="margin:0"><label>${esc(l.split(' – ')[0])}</label><input type="number" data-k="c-${k}" min="0" step="0.5" inputmode="decimal" placeholder="0" value="${r.counts?.[k] || ''}"${labDatedRow(r) ? ' disabled' : ''}></div>`).join('')}
@@ -3141,29 +3185,76 @@ function openBuyModal({ key = '', id = '', free = null }) {
   buyMore = [...mates.map(x => ({ id: x.id, name: x.item, src: x.src, svc: x.svc || '', qty: x.qty, unit: x.unit, on: true, extra: !!x.extra })),
     ...(p && p.status === 'delivered' ? [] : buyRows(ev).filter(r => !ordered.has(r.key) && r.key !== key).map(r => ({ key: r.key, name: r.name, src: r.src, svc: r.svc, label: r.label, qty: '', unit: 'pcs', on: false })))];
   q('buy-item').dataset.free = free ? '1' : '';
+  // 6.6.1: an order of other items started from the event (counter, rented utensils…) names its first item here
+  q('buy-name-f').hidden = !(free && !free.items[0].name); q('buy-name').value = '';
+  buyEdit = null;
+  const lastLang = [...(p ? buyGroup(ev, p) : [])].flatMap(x => x.messages || []).at(-1)?.lang;
+  q('buy-lang').value = BUY_WORDS[lastLang] ? lastLang : 'en';
   if (free) {   // v6.0-E: items said in words, not on the menu: an order of "other items", checked before saving
     const [first, ...rest] = free.items;
     q('buy-qty').value = first.qty; q('buy-unit').value = BUY_UNITS.some(([u]) => u === first.unit) ? first.unit : 'pcs';
     if (free.venId && [...q('buy-ven').options].some(o => o.value === free.venId)) { q('buy-ven').value = free.venId; q('buy-ven').dataset.prev = free.venId; }
     buyMore = [...rest.map(x => ({ free: true, name: x.name, src: 'buy', svc: '', qty: x.qty, unit: BUY_UNITS.some(([u]) => u === x.unit) ? x.unit : 'pcs', on: true })), ...buyMore];
   }
+  if (free) { q('buy-mtitle').innerHTML = free.title || esc(item); q('buy-what').innerHTML = tr('Other item, not on the menu', 'मेनूबाहेरची वस्तू'); }
+  if (free?.date) q('buy-date').value = free.date;
+  if (free?.time) q('buy-time').value = free.time;
   renderBuyMore();
-  clearFieldErrors(); openSheet('buy-modal');
+  clearFieldErrors(); openSheet('buy-modal'); renderBuyText();
 }
-function buyMessage(ev, p, ven, group = [p]) {
-  const all = eventServices(ev).services, s = p.svc ? all.find(x => x.id === p.svc) : null, meal = s?.meal ? svcLabel(ev, s, all) : '';
-  const what = group.length > 1 ? `Items:\n${group.map((x, i) => `${i + 1}. ${x.item} – ${qtyText(x)}`).join('\n')}\n` : `Item: ${p.item}\nQuantity: ${qtyText(p)}\n`;
+/* 6.6.1 (owner): purchase and item orders (counters, rented utensils, anything from a supplier) in English, Marathi or
+   Hindi, item names in Devanagari when every word is known; the English message is unchanged */
+const BUY_WORDS = {
+  en: { po: 'Purchase order', items: 'Items', item: 'Item', qty: 'Quantity', date: 'Date', by: 'Deliver by', venue: 'Venue', at: 'At the venue', note: 'Note', contact: 'Contact', close: 'Please confirm. Thank you!', hi: 'Namaste!' },
+  mr: { po: 'खरेदी ऑर्डर', items: 'वस्तू', item: 'वस्तू', qty: 'संख्या', date: 'दिनांक', by: 'कधीपर्यंत', venue: 'ठिकाण', at: 'ठिकाणी', note: 'सूचना', contact: 'संपर्क', close: 'कृपया पक्के कळवा. धन्यवाद!', hi: 'नमस्कार!' },
+  hi: { po: 'खरीद ऑर्डर', items: 'सामान', item: 'सामान', qty: 'मात्रा', date: 'तारीख', by: 'कब तक', venue: 'जगह', at: 'जगह पर', note: 'नोट', contact: 'संपर्क', close: 'कृपया पक्का करें. धन्यवाद!', hi: 'नमस्ते!' } };
+const UNIT_L = { mr: Object.fromEntries(BUY_UNITS.map(([k, l]) => [k, l.split(' – ')[1]])),
+  hi: { pcs: 'नग', kg: 'किलो', litre: 'लीटर', packet: 'पैकेट', bottle: 'बोतल', carton: 'कार्टन', tub: 'टब', box: 'बॉक्स', dozen: 'दर्जन', ladi: 'लड़ी' } };
+const qtyTextL = (p, L) => L === 'en' || !UNIT_L[L]?.[p.unit] ? qtyText(p) : `${p.qty} ${UNIT_L[L][p.unit]}`;
+function buyMessage(ev, p, ven, group = [p], L = 'en') {
+  const W = BUY_WORDS[L] || BUY_WORDS.en; if (!BUY_WORDS[L]) L = 'en';
+  const all = eventServices(ev).services, s = p.svc ? all.find(x => x.id === p.svc) : null, meal = s?.meal ? (L === 'en' ? svcLabel(ev, s, all) : cmMeal(s.meal, L)) : '';
+  const nm = x => devName(x.item, L);
+  const what = group.length > 1 ? `${W.items}:\n${group.map((x, i) => `${i + 1}. ${nm(x)} – ${qtyTextL(x, L)}`).join('\n')}\n` : `${W.item}: ${nm(p)}\n${W.qty}: ${qtyTextL(p, L)}\n`;
   // One fact per line, in the order a supplier needs them; venue notes and your contact only when you have entered them
   const venue = venueNotes(ev), me = getProfile(), contact = [me.contact || me.name, me.phone].filter(Boolean).join(', ');
-  return `Namaste! Purchase order:\n${what}`
-    + `Date: ${fmtDate(p.date)}${meal ? ' (' + meal + ')' : ''}\nDeliver by: ${fmtTime(p.time) || '-'}\nVenue: ${placeOf(ev, true) || '-'}\n`
-    + (venue ? `At the venue: ${venue}\n` : '') + (p.notes ? `Note: ${p.notes}\n` : '') + (contact ? `Contact: ${contact}\n` : '') + `\nPlease confirm. Thank you!`;
+  return `${W.hi} ${W.po}:\n${what}`
+    + `${W.date}: ${p.date ? fmtDate(p.date) : '-'}${meal ? ' (' + meal + ')' : ''}\n${W.by}: ${fmtTime(p.time) || '-'}\n${W.venue}: ${placeOf(ev, true) || '-'}\n`
+    + (venue ? `${W.at}: ${venue}\n` : '') + (p.notes ? `${W.note}: ${p.notes}\n` : '') + (contact ? `${W.contact}: ${contact}\n` : '') + `\n${W.close}`;
+}
+/* The purchase sheet's message (6.6.1): CaterDesk’s words from the boxes, or the owner's edited words. An edit made before
+   the boxes changed must be looked at again (typed into, or replaced by CaterDesk’s words) before it can be sent. */
+let buyEdit = null, buyAuto = '';
+const buyItemName = () => q('buy-item').dataset.free && !q('buy-name-f').hidden ? qv('buy-name').trim() : qv('buy-item');
+function buyGroupDraft(ev) {
+  const id = qv('buy-id'), p = { id, item: buyItemName(), qty: Number(qv('buy-qty')) || '?', unit: qv('buy-unit'), date: qv('buy-date'), time: qv('buy-time'), notes: qv('buy-notes').trim(), svc: qv('buy-svc') };
+  const mates = buyMore.filter(m => m.on).map(m => ({ id: m.id || '', item: String(m.name || '').trim() || '?', qty: Number(m.qty) || '?', unit: UNIT_NAME[m.unit] ? m.unit : 'pcs' }));
+  const pos = x => { const i = (ev.purchases || []).findIndex(y => y.id && y.id === x.id); return i < 0 ? 1e6 : i; };
+  return { p, group: [p, ...mates].map((x, i) => [x, i]).sort((a, b) => pos(a[0]) - pos(b[0]) || a[1] - b[1]).map(([x]) => x) };
+}
+function renderBuyText() {
+  const ev = D.events.find(e => e.id === curRef); if (!ev || !q('buy-modal').classList.contains('active')) return;
+  const { p, group } = buyGroupDraft(ev);
+  buyAuto = buyMessage(ev, p, D.vendors.find(v => v.id === qv('buy-ven')), group, qv('buy-lang'));
+  const box = q('buy-text');
+  if (!buyEdit) { if (box.value !== buyAuto) box.value = buyAuto; }
+  else if (box.value !== buyEdit.text) box.value = buyEdit.text;
+  const el = q('buy-edited'); el.hidden = !buyEdit;
+  if (buyEdit) el.innerHTML = `<span>${buyEdit.base !== buyAuto ? `<span class="due" data-buy-stale>${tr('The order changed after you edited the message: check the words, or use CaterDesk\'s words.', 'संदेश बदलल्यानंतर ऑर्डर बदलली: शब्द तपासा.')}</span> ` : ''}${tr('You changed the words. The items, quantities, date and time CaterDesk keeps come from the boxes above.', 'तुम्ही शब्द बदलले. वस्तू, संख्या, दिनांक, वेळ वरील बॉक्समधूनच धरले जातात.')}</span> <button type="button" class="btn-sm" data-action="buy-reset-text">${tr('Use CaterDesk\'s words', 'CaterDesk चे शब्द वापरा')}</button>`;
+}
+// Before sharing words the owner wrote: once, a plain check that they agree with the order (nothing is sent without it)
+async function confirmEditedWords(kind) {
+  return !!await askSheet({ title: 'You changed the words – शब्द बदलले',
+    message: kind === 'staff' ? 'CaterDesk keeps the people, days, shifts and reporting times from the boxes, not from your words. Check that your message says the same before it goes.'
+      : 'CaterDesk keeps the items, quantities, date and delivery time from the boxes, not from your words. Check that your message says the same before it goes.',
+    actions: [{ label: 'They match – send – जुळते, पाठवा', value: true, style: 'btn-primary' }], cancel: 'Check again – पुन्हा तपासा' });
 }
 async function sendBuy() {
   const ev = D.events.find(e => e.id === curRef); if (!ev) return;
   const venId = qv('buy-ven'), qty = Number(qv('buy-qty')), unit = qv('buy-unit'), date = qv('buy-date'), est = qv('buy-est');
   const errs = {};
   if (!venId) errs['buy-ven'] = 'Choose a supplier – पुरवठादार निवडा';
+  if (!buyItemName()) errs['buy-name'] = 'Write the item – वस्तू लिहा';
   if (!(qty > 0) || Math.round(qty * 1000) !== qty * 1000) errs['buy-qty'] = 'Enter the quantity – संख्या लिहा';
   if (!UNIT_NAME[unit]) errs['buy-unit'] = 'Choose a unit – एकक निवडा';
   if (!date) errs['buy-date'] = 'Delivery date – दिनांक';
@@ -3171,14 +3262,17 @@ async function sendBuy() {
   if (est !== '' && !(Number(est) >= 0 && Math.round(Number(est) * 100) === Number(est) * 100)) errs['buy-est'] = 'An amount in ₹ (up to 2 decimals) – रक्कम';
   const more = buyMore.filter(m => m.on);
   if (more.some(m => !String(m.name || '').trim() || !(Number(m.qty) > 0) || Math.round(Number(m.qty) * 1000) !== Number(m.qty) * 1000)) errs['buy-more'] = 'Each added item needs its name and quantity – नाव व संख्या लिहा';
+  if (buyEdit && !buyEdit.text.trim()) errs['buy-text'] = 'The message is empty: write it, or tap Use CaterDesk\'s words – संदेश रिकामा';
+  else if (buyEdit && buyEdit.base !== buyAuto) errs['buy-text'] = 'The order changed after you edited the message: check the words, or tap Use CaterDesk\'s words – शब्द तपासा';
   if (Object.keys(errs).length) { showFieldErrors(errs); return; }
+  if (buyEdit && !await confirmEditedWords('items')) return;
   const ven = D.vendors.find(v => v.id === venId), phoneOk = !!phoneDigits(ven?.phone);
   const id = qv('buy-id') || uid('PO'), old = (ev.purchases || []).find(x => x.id === id);
   const all = eventServices(ev).services, s = qv('buy-svc') ? all.find(x => x.id === qv('buy-svc')) : null;
   const now = new Date().toISOString();
   const status = !old || old.status === 'cancelled' ? 'prepared' : old.status;   // saved first, sent second (offerWhatsApp)
-  const p = { ...(old || {}), id, item: qv('buy-item'), src: qv('buy-src'), venId, qty, unit, date, forDate: forTarget(ev, qv('buy-svc')), status, at: now, ...(q('buy-item').dataset.free ? { extra: true } : {}),
-    basis: { item: qv('buy-item'), src: qv('buy-src'), meal: s?.meal || '' } };
+  const p = { ...(old || {}), id, item: buyItemName(), src: qv('buy-src'), venId, qty, unit, date, forDate: forTarget(ev, qv('buy-svc')), status, at: now, ...(q('buy-item').dataset.free ? { extra: true } : {}),
+    basis: { item: buyItemName(), src: qv('buy-src'), meal: s?.meal || '' } };
   if (qv('buy-svc')) p.svc = qv('buy-svc'); else delete p.svc;
   for (const [k, v] of [['time', qv('buy-time')], ['notes', qv('buy-notes').trim()]]) if (v) p[k] = v; else delete p[k];
   if (est !== '') p.estCost = Number(est); else delete p.estCost;
@@ -3194,10 +3288,17 @@ async function sendBuy() {
     return { x, was }; });
   const dropped = old?.grp ? ev.purchases.filter(x => x.grp === old.grp && x.id !== id && x.status !== 'cancelled' && !mates.some(m => m.x.id === x.id)).map(x => x.id) : [];
   const pos = x => { const i = (ev.purchases || []).findIndex(y => y.id === x.id); return i < 0 ? 1e6 : i; };   // the order's items in the order they were added
-  const msg = buyMessage(ev, p, ven, [p, ...mates.map(m => m.x)].map((x, i) => [x, i]).sort((a, b) => pos(a[0]) - pos(b[0]) || a[1] - b[1]).map(([x]) => x));
+  const L = BUY_WORDS[qv('buy-lang')] ? qv('buy-lang') : 'en';
+  const msg = buyEdit ? nameFreeGreeting(buyEdit.text.trim()) : buyMessage(ev, p, ven, [p, ...mates.map(m => m.x)].map((x, i) => [x, i]).sort((a, b) => pos(a[0]) - pos(b[0]) || a[1] - b[1]).map(([x]) => x), L);
+  // 6.6.1: new words alone (another language, the owner's edit) with the same supplier, items, quantities, date, time and
+  // note keep the order's status; a real change is not sent or confirmed yet, as before
+  const same = (x, was) => !!was && ['venId', 'item', 'qty', 'unit', 'date', 'time', 'notes'].every(k => (x[k] ?? '') === (was[k] ?? ''));
+  // One message for the whole order: one changed, added or removed item makes it a real change for every item on it
+  const wordsOnly = same(p, old) && mates.every(m => same(m.x, m.was)) && !dropped.length;
   const stamp = (x, was) => { const v = addOrderMessage(was?.messages, msg, false, now); x.messages = v.messages;
+    if (x.messages?.length && x.messages.at(-1).text === msg) x.messages[x.messages.length - 1] = { ...x.messages.at(-1), lang: L };
     // A changed instruction is not sent or confirmed yet; a menu-change warning stays until it is marked sent
-    if (v.changed && was && ['sent', 'confirmed', 'opened'].includes(was.status)) x.status = 'prepared'; };
+    if (v.changed && was && ['sent', 'confirmed', 'opened'].includes(was.status) && !wordsOnly) x.status = 'prepared'; };
   stamp(p, old); for (const m of mates) stamp(m.x, m.was);
   const saved = new Map([[p.id, p], ...mates.map(m => [m.x.id, m.x])]);
   const next = [...(ev.purchases || []).map(x => saved.get(x.id) || (dropped.includes(x.id) ? (({ grp: _g, ...y }) => y)(x) : x)), ...[...saved.values()].filter(x => !(ev.purchases || []).some(y => y.id === x.id))];
@@ -5667,12 +5768,28 @@ function extrasCard(ev) {
   if (ev.outsourced && !xs.length) return '';
   const totalP = extrasTotalP(ev);
   return `<div class="sec"><span class="sec-title">${tr('Extras for the client', 'ग्राहकासाठी अतिरिक्त')}</span>
-      <button type="button" class="btn-sm" data-action="extra-add">${icon('plus', 16)}${tr('Add extra', 'जोडा')}</button></div>
-    ${xs.length ? `<div class="card list" id="extras-list">${xs.map(x => `<div class="row" role="button" tabindex="0" data-action="extra-edit" data-id="${esc(x.id)}">
+      <span style="display:flex;gap:var(--s2);flex-wrap:wrap"><button type="button" class="btn-sm" data-action="items-order">${icon('message', 16)}${tr('Order items', 'वस्तू ऑर्डर')}</button>
+      <button type="button" class="btn-sm" data-action="extra-add">${icon('plus', 16)}${tr('Add extra', 'जोडा')}</button></span></div>
+    ${xs.length ? `<div class="card list" id="extras-list">${xs.map(x => { const po = extraPurchase(ev, x);
+      return `<div class="row${x.charge === 'included' && !po ? '' : ' lab-cook-row'}" role="button" tabindex="0" data-action="extra-edit" data-id="${esc(x.id)}">
         <div class="row-body"><div class="title-sm trunc" data-nl>${esc(x.name)}</div><div class="meta t-flow" data-nl>${extraRowText(x)}</div>${x.note ? `<div class="meta" data-nl>${esc(x.note)}</div>` : ''}</div>
-        <div class="amt-sm">${x.charge === 'included' ? `<span class="meta">${tr('Included', 'पॅकेजमध्ये')}</span>` : fmtCurrency(extraAmountP(x) / 100)}</div></div>`).join('')}
+        <div class="amt-sm">${x.charge === 'included' ? `<span class="meta">${tr('Included', 'पॅकेजमध्ये')}</span>` : fmtCurrency(extraAmountP(x) / 100)}</div></div>
+      <div class="lab-cook-btns xt-order" data-xt-order="${esc(x.id)}" style="padding-left:var(--s4)">${po ? `<span class="meta" data-nl>${esc(D.vendors.find(v => v.id === po.venId)?.name || '')} · ${esc(qtyText(po))}</span> ${buyChip(po)}`
+        : `<button type="button" class="btn-sm" data-action="extra-order" data-id="${esc(x.id)}">${icon('message', 16)}${tr('Order from a vendor', 'विक्रेत्याकडून मागवा')}</button>`}</div>`; }).join('')}
       <div class="row" style="min-height:44px"><div class="row-body"><div class="title-sm">${tr('Extras total', 'एकूण अतिरिक्त')}</div></div><div class="amt-sm" data-extras-sum>${fmtCurrency(totalP / 100)}</div></div></div>`
     : `<div class="card pad"><div class="meta">${tr('Counter setup, a bhatji package, nadaswaram, thamboolam… anything charged besides the meals. What you pay for them stays an ordinary expense.', 'जेवणाशिवाय आकारलेले: काउंटर सेटअप, भटजी, नादस्वरम, तांबूलम… त्यांचा खर्च नेहमीसारखा खर्चात.')}</div></div>`}`;
+}
+/* 6.6.1 (owner): an extra (counter setup, rented utensils, a tent…) is ordered from its vendor with the same purchase order
+   as anything bought: one WhatsApp message, in English, Marathi or Hindi, editable, saved before it goes. Its order is the
+   latest one for an item of the same name not taken off the menu (stored purchases are unchanged: no new field). */
+const extraPurchase = (ev, x) => [...(ev.purchases || [])].reverse().find(p => p.extra && p.status !== 'cancelled' && p.item.trim().toLowerCase() === String(x.name).trim().toLowerCase()) || null;
+function orderExtra(id) {
+  const ev = D.events.find(e => e.id === curRef), x = (ev?.extras || []).find(e => e.id === id); if (!x) return;
+  const unit = BUY_UNITS.find(([k, l]) => [k, ...l.split(' – ')].some(w => w.toLowerCase() === String(x.unit || '').trim().toLowerCase()))?.[0] || 'pcs';
+  const s = x.meal ? eventServices(ev).services.find(z => z.meal === x.meal) : null;
+  const last = [...D.events].flatMap(e => e.purchases || []).filter(p => p.extra && p.item.trim().toLowerCase() === x.name.trim().toLowerCase() && p.venId).at(-1);
+  openBuyModal({ free: { items: [{ name: x.name, qty: x.charge === 'piece' && x.qty > 0 ? x.qty : 1, unit }], venId: last?.venId || '',
+    title: `${esc(x.name)} · ${tr('order', 'ऑर्डर')}`, date: s?.date || ev.date, time: x.time || s?.time || '' } });
 }
 let xtState = null;
 function setXtCharge(k) {
@@ -6948,7 +7065,8 @@ document.addEventListener('click', queueSyncRequired, true);
    - Two events at the same venue on the same day add their start time when it tells them apart, else their name.
    - No venue recorded: the event name and date, as before. */
 const placeOf = (e, full = false) => {
-  const venue = String(e?.venue || '').trim(), loc = String(e?.locality || '').trim();
+  // 6.6.1 (owner): a comma typed at the end of the venue or area no longer doubles up ("Jawahar Nagar,, Goregaon")
+  const tidy = v => String(v || '').trim().replace(/[\s,]+$/, ''), venue = tidy(e?.venue), loc = tidy(e?.locality);
   if (!venue) return loc;
   return loc && !venue.toLocaleLowerCase().includes(loc.toLocaleLowerCase()) && (full || venue.length + loc.length <= 40) ? `${venue}, ${loc}` : venue;
 };
@@ -8926,6 +9044,7 @@ function bindAllEvents() {
       case 'lab-view':     setLabView(id); break;
       case 'lo-wa':        sendLabourOrder(); break;
       case 'lo-copy':      copyLabourOrder(); break;
+      case 'lo-reset-text': if (loDraft) { delete loDraft.text; renderLabourOrder(false); } break;
       case 'lo-sent':      loMarkSent(id); break;
       case 'lo-reply':     loReply(id); break;
       case 'lo-give':      loGive(id); break;
@@ -8954,6 +9073,8 @@ function bindAllEvents() {
       case 'fs-open':  openFunctionSheet(); break;
       case 'extra-add':  openExtra(); break;
       case 'extra-edit': openExtra(id); break;
+      case 'extra-order': orderExtra(id); break;
+      case 'items-order': openBuyModal({ free: { items: [{ name: '', qty: '', unit: 'pcs' }], title: tr('Order items', 'वस्तू ऑर्डर') } }); break;
       case 'close-open': openClosure(); break;
       case 'close-print': printClosure(); break;
       case 'close-share': shareClosure(); break;
@@ -9061,6 +9182,7 @@ function bindAllEvents() {
   ['fs-timings', 'fs-setup'].forEach(id => q(id).addEventListener('input', renderFunctionSheet));
   // Labour order sheet: every box changes only the unsaved draft (saved by Save & send or Copy)
   q('lo-modal').addEventListener('input', e => { if (!loDraft) return; const t = e.target, line = t.closest('[data-lo-line]');
+    if (t.id === 'lo-text') { loDraft.text = t.value; loDraft.base = loDraft.auto; renderLabourOrder(false); return; }   // typing = looked at against the order as it is now
     if (line && t.dataset.loK) loDraft.rows[line.dataset.loLine] = { ...loDraft.rows[line.dataset.loLine], [t.dataset.loK]: t.type === 'checkbox' ? t.checked : t.value };
     else if (t.id === 'lo-who' || t.closest('#ask-modal')) return; else if (t.id === 'lo-date') { loDraft.date = t.value; renderLabourOrder(true); return; } else if (t.id === 'lo-note') loDraft.note = t.value;
     else if (t.id === 'lo-rates') loDraft.rates = t.checked; else if (t.id === 'lo-ingr') loDraft.ingr = t.checked; else if (t.id === 'lo-lang') loDraft.lang = loLang(t.value);
@@ -9238,6 +9360,11 @@ function bindAllEvents() {
     if (k === 'on') m.on = e.target.checked; else { m[k] = e.target.value; if (k === 'qty' && e.target.value) { m.on = true; row.querySelector('[data-bk="on"]').checked = true; } } });
   q('btn-buy-other').addEventListener('click', () => { buyMore.push({ free: true, name: '', src: 'buy', svc: qv('buy-svc'), qty: '', unit: 'pcs', on: true }); renderBuyMore(); q('buy-more').querySelector('[data-bm]:last-child [data-bk="name"]')?.focus(); });
   q('btn-cancel-buy').addEventListener('click', cancelBuyFromSheet);
+  // 6.6.1: the message follows every box; typing in it keeps the owner's words (looked at against the order as it is now)
+  ['input', 'change', 'click'].forEach(t => q('buy-modal').addEventListener(t, e => {
+    if (e.target.id === 'buy-text') { if (t === 'input') { buyEdit = { text: e.target.value, base: buyAuto }; renderBuyText(); } return; }
+    if (e.target.closest?.('[data-action="buy-reset-text"]')) { buyEdit = null; clearFieldErrors(); }
+    requestAnimationFrame(renderBuyText); }));
   q('btn-cancel-ord').addEventListener('click', () => runSave('order', cancelOrderFromSheet));
   q('btn-save-exp').addEventListener('click', () => runSave('expense', () => saveExpense()));
   q('btn-save-exp-next').addEventListener('click', () => runSave('expense', () => saveExpense({ next: true })));
