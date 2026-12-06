@@ -29,7 +29,7 @@ import * as LO from './labour-orders.js';
 import { DRIVE_CLIENT_ID, DRIVE_ORIGINS } from './drive-config.js';
 
 // Shown in Settings; bump with each release so the phone can confirm which code it runs
-const APP_BUILD = '6.6.1';
+const APP_BUILD = '6.6.2';
 
 /* ── STATE ───────────────────────────────────────── */
 // drafts: bills snapped but not filled in yet. Stored in the expenses store with
@@ -363,6 +363,7 @@ function saveExpSnapshot() {
    the app so it works offline. Each release adds one entry (version, release date, English and Marathi). No popup after
    updates: only an entry marked `intro` (a notable change) shows a small card on Home once, which can be dismissed. */
 const WHATS_NEW = [
+  { v: '6.6.2', date: '2026-12-06', intro: true, en: 'You can now check and change the words of every WhatsApp message before it goes: orders to vendors and contractors, reminders, the cook’s menu, dues, receipts, payment reminders, and the quote, menu, function sheet and closing report you share (the saved copy stays as it is). If you change a box after editing the words, tap Keep my words or Use CaterDesk’s words; your words are no longer lost. For extras like a counter setup, write the quantity in your own words (e.g. Hall setup). Menus you give a cook are kept: see them under Send menu.', mr: 'आता प्रत्येक WhatsApp संदेशाचे शब्द पाठवण्याआधी तपासून बदलता येतात: विक्रेते व ठेकेदारांना ऑर्डर, आठवण, आचाऱ्याचा मेनू, देणी, पावती, पेमेंट आठवण, आणि तुम्ही पाठवलेले कोटेशन, मेनू, फंक्शन शीट व अहवाल (जतन केलेली प्रत तशीच राहते). शब्द बदलल्यानंतर बॉक्स बदलला तर “माझे शब्द ठेवा” किंवा “CaterDesk चे शब्द वापरा” दाबा; तुमचे शब्द आता हरवत नाहीत. काउंटर सेटअपसारख्या अतिरिक्त वस्तूंसाठी संख्या तुमच्या शब्दांत लिहा (उदा. हॉल सेटअप). आचाऱ्याला दिलेले मेनू जतन होतात: मेनू पाठवा मध्ये पाहा.' },
   { v: '6.6.1', date: '2026-12-06', intro: true, en: 'Booking staff is quicker: before the event, the order now takes the people and shift from the labour sheet, so you do not type them again (numbers of who came or what is paid are never used), and the separate “Asked for” box is gone. You can change the words of the WhatsApp message before sending. Changing the message language now gives a new message in that language. Messages say “Staff booking” and “team” instead of “labour”. Extras and other items (counter setup, rented utensils…) can now be ordered from their vendor on WhatsApp, in English, Marathi or Hindi.', mr: 'स्टाफ बुकिंग सोपे: कार्यक्रमाआधी किती जण आणि शिफ्ट आता मजूर यादीतूनच घेतले जातात (आलेले किंवा पैसे दिलेले आकडे कधीच नाहीत), पुन्हा टाइप करायची गरज नाही; वेगळा “मागितले” बॉक्स काढला. WhatsApp संदेशाचे शब्द पाठवण्याआधी बदलता येतात. भाषा बदलली की त्या भाषेत नवीन संदेश तयार होतो. संदेशात “मजूर” ऐवजी “स्टाफ बुकिंग” आणि “टीम”. अतिरिक्त आणि इतर वस्तू (काउंटर सेटअप, भाड्याची भांडी…) आता विक्रेत्याकडून WhatsApp वर मागवा, इंग्रजी, मराठी किंवा हिंदीत.' },
   { v: '6.6.0', date: '2026-12-06', intro: true, en: 'Hindi is now one of the app languages (Settings → Language); English, Marathi, both and Hinglish stay. Labour orders and menus can be sent in English, Marathi or Hindi, with dish names written in Hindi or Marathi letters. On the labour card, “+ Cook” adds a cook, and each cook has its own Send menu and Order buttons: the main cook gets the whole menu, a specialist cook only their dishes.', mr: 'ॲपमध्ये आता हिंदी भाषाही (सेटिंग → भाषा); इंग्रजी, मराठी, दोन्ही आणि Hinglish तसेच राहतात. मजूर ऑर्डर आणि मेनू इंग्रजी, मराठी किंवा हिंदीत पाठवा; पदार्थांची नावे देवनागरीत. मजूर कार्डवर “+ आचारी” ने आचारी जोडा; प्रत्येक आचाऱ्याला स्वतःचे मेनू पाठवा आणि ऑर्डर बटण: मुख्य आचाऱ्याला पूर्ण मेनू, स्पेशल आचाऱ्याला फक्त त्याचे पदार्थ.' },
   { v: '6.5.0', date: '2026-12-06', intro: true, en: 'Labour for each event, from planning to paying. Plan how many workers you need for each day and shift, including the day before and loading after midnight. Send each contractor their own order and keep their replies. Record who actually came, day by day. Before an event’s costs are final, check each contractor’s bill, transport, extra work, packages and any charge for cancelled work. Home shows labour that needs attention in the next 48 hours. The quick labour sheet for a small event works exactly as before.', mr: 'प्रत्येक कार्यक्रमाची मजुरी, नियोजनापासून पैसे देईपर्यंत. प्रत्येक दिवस आणि शिफ्टसाठी किती मजूर हवे ते ठरवा, आदल्या दिवसाचे काम आणि मध्यरात्रीनंतरची लोडिंगही. प्रत्येक ठेकेदाराला त्याची स्वतःची ऑर्डर पाठवा आणि त्याची उत्तरे जपून ठेवा. कोण प्रत्यक्ष आले ते दिवसानुसार नोंदवा. कार्यक्रमाचा खर्च अंतिम करण्याआधी प्रत्येक ठेकेदाराचे बिल, वाहतूक, जादा काम, पॅकेज आणि रद्द कामाचे शुल्क तपासा. पुढच्या ४८ तासांत लक्ष द्यायची मजुरी होम स्क्रीनवर दिसते. लहान कार्यक्रमाची झटपट मजूर यादी पूर्वीसारखीच चालते.' },
@@ -1651,12 +1652,26 @@ function renderCookMenu() {
   if (!own) cmState.whole = true;
   q('cm-what').querySelectorAll('[data-cm-what]').forEach(b => { b.setAttribute('aria-pressed', String((b.dataset.cmWhat === 'whole') === cmState.whole)); b.disabled = b.dataset.cmWhat === 'mine' && !own; });
   q('cm-preview').textContent = cookMenuText(ev, cmState.row, cmState.whole, cmState.lang, cmState.rows);
+  // 6.6.2 (owner): what was given to this cook is kept, so you can see later what you asked for
+  const sent = (ev.sentLog || []).filter(x => x.kind === 'menu' && x.row === cmState.row.id).reverse(), at = t => `${fmtDate(localDay(t))} ${localTime(t)}`;
+  q('cm-sent').hidden = !sent.length;
+  q('cm-sent').innerHTML = sent.length ? `<details><summary class="meta" style="cursor:pointer;min-height:44px;display:flex;align-items:center">${tr(`Menus given to this cook (${sent.length})`, `या आचाऱ्याला दिलेले मेनू (${sent.length})`)}</summary>`
+    + sent.map(x => `<div class="meta" style="margin-top:var(--s2)">${esc(at(x.at))} · ${x.how === 'copy' ? tr('copied', 'कॉपी') : tr('opened in WhatsApp', 'व्हॉट्सॲपमध्ये उघडला')}</div><pre class="md-preview" data-nl>${esc(x.text)}</pre>`).join('') + '</details>' : '';
 }
-function sendCookMenu(how) {
+// A message given to a vendor or contractor outside an order (a cook's menu): kept on the event, newest last
+async function logSent(evId, entry) {
+  const ev = D.events.find(e => e.id === evId); if (!ev) return;
+  try { await patchEvent(evId, { sentLog: [...(ev.sentLog || []), { id: uid('SM'), at: new Date().toISOString(), ...entry }].slice(-300) }); }
+  catch (e) { showToast('WhatsApp opened, but its copy could not be saved in CaterDesk. – प्रत जतन झाली नाही', 'error'); }
+}
+async function sendCookMenu(how) {
   if (!cmState) return;
-  const text = q('cm-preview').textContent, ven = D.vendors.find(v => v.id === cmState.row.venId), phone = phoneDigits(ven?.phone);
-  if (how === 'copy') { copyText(text); return; }
-  window.open(phone ? `https://wa.me/${phone}?text=${encodeURIComponent(text)}` : `https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+  const st = cmState, text = q('cm-preview').textContent, ven = D.vendors.find(v => v.id === st.row.venId), phone = phoneDigits(ven?.phone);
+  const keep = words => ({ kind: 'menu', row: st.row.id, ...(st.row.venId ? { venId: st.row.venId } : {}), lang: st.lang, text: words });
+  if (how === 'copy') { copyText(text); await logSent(st.evId, { ...keep(text), how: 'copy' }); renderCookMenu(); return; }
+  const r = await composeWa({ title: 'Send menu – मेनू पाठवा', text, phone: phone || '' });
+  if (r === 'wa' || r === 'blocked') { if (r === 'wa') await logSent(st.evId, { ...keep(composeWa.last), how: 'wa' }); else showToast('WhatsApp did not open. Try again. – व्हॉट्सॲप उघडले नाही', 'error'); }
+  renderCookMenu();
 }
 
 // A line's contractor box: this worker type's contractors first, then the others, then + New (5.1.0)
@@ -2052,10 +2067,18 @@ function renderLabourOrder(rebuild) {
   loMsg('');
 }
 // Edited words: say so, warn when the order changed after the edit, and offer CaterDesk's own words back
+/* 6.6.2 (owner): edited words in an order sheet. When a box changes after the edit, the owner checks the words and
+   either keeps them ("Keep my words") or takes CaterDesk's again; the edit is never thrown away without asking. */
+function wordsHint(kind, stale, whatKept) {
+  return `<span>${stale ? `<span class="due" data-${kind}-stale>${tr('A box changed after you edited the message: check the words, then tap Keep my words or Use CaterDesk’s words.', 'संदेश बदलल्यानंतर बॉक्स बदलला: शब्द तपासा, मग माझे शब्द ठेवा किंवा CaterDesk चे शब्द वापरा.')}</span> ` : ''}${tr(`You changed the words. ${whatKept[0]}`, `तुम्ही शब्द बदलले. ${whatKept[1]}`)}</span>`
+    + (stale ? ` <button type="button" class="btn-sm" data-action="${kind}-keep-text">${tr('Keep my words', 'माझे शब्द ठेवा')}</button>` : '')
+    + ` <button type="button" class="btn-sm" data-action="${kind}-reset-text">${tr('Use CaterDesk’s words', 'CaterDesk चे शब्द वापरा')}</button>`;
+}
+const WORDS_STALE_ERR = 'A box changed after you edited the message: tap Keep my words or Use CaterDesk’s words first – शब्द तपासा';
 function loEditedHint(auto) {
   const el = q('lo-edited'), on = loDraft?.text != null;
   el.hidden = !on; if (!on) return;
-  el.innerHTML = `<span>${loDraft.base !== auto ? `<span class="due" data-lo-stale>${tr('The order changed after you edited the message: check the words.', 'संदेश बदलल्यानंतर ऑर्डर बदलली: शब्द तपासा.')}</span> ` : ''}${tr('You changed the words. The people, day and shift CaterDesk keeps come from the boxes above.', 'तुम्ही शब्द बदलले. संख्या, दिवस, शिफ्ट वरील बॉक्समधूनच धरले जातात.')}</span> <button type="button" class="btn-sm" data-action="lo-reset-text">${tr('Use CaterDesk’s words', 'CaterDesk चे शब्द वापरा')}</button>`;
+  el.innerHTML = wordsHint('lo', loDraft.base !== auto, ['The people, day and shift CaterDesk keeps come from the boxes above.', 'संख्या, दिवस, शिफ्ट वरील बॉक्समधूनच धरले जातात.']);
 }
 // The sheet's own message line: hidden whenever it has nothing to say, like every other error slot (an empty visible
 // error box counts as an error state for screen readers and the form checks)
@@ -2067,7 +2090,7 @@ function loReady() {
   if (!loKeys(ev).some(k => loDraft.rows[k]?.on)) { loMsg(tr('Tick at least one line for this order', 'किमान एक ओळ निवडा')); return false; }
   if (Object.keys(err).length) { showFieldErrors(err); loMsg(tr('Fix the marked boxes first', 'खूण केलेले बॉक्स दुरुस्त करा')); return false; }
   // 6.6.1: words edited before the order changed are not sent until looked at again
-  if (loDraft.text != null && loDraft.base !== loDraft.auto) { loMsg(tr('The order changed after you edited the message: check the words, or tap Use CaterDesk’s words', 'संदेश बदलल्यानंतर ऑर्डर बदलली: शब्द तपासा')); return false; }
+  if (loDraft.text != null && loDraft.base !== loDraft.auto) { loMsg(esc(WORDS_STALE_ERR)); return false; }
   return true;
 }
 // WhatsApp opened (a fresh tap) or not: the message is frozen as opened, never counted as sent
@@ -3155,7 +3178,8 @@ function buyStatus(p) {
   if (p.status !== 'delivered') return st;
   return purchaseBillOf(p) ? { en: 'Delivered · billed', mr: 'आले · बिल', tone: 'pos' } : { en: 'Delivered · bill not in', mr: 'आले · बिल नाही', tone: 'due' };
 }
-const qtyText = p => `${p.qty} ${UNIT_NAME[p.unit] || p.unit}`;
+// 6.6.2: an extra or other item (a counter setup, a hall set) can carry its quantity in the owner's words
+const qtyText = p => p.qtyText || `${p.qty} ${UNIT_NAME[p.unit] || p.unit}`;
 // Purchases already given to a supplier whose item later left the menu, moved to another meal or changed sourcing
 function purchasesHit(before, after) {
   const was = new Map(buyRows(before).map(r => [r.key, r])), now = new Map(buyRows(after).map(r => [r.key, r]));
@@ -3187,6 +3211,7 @@ function openBuyModal({ key = '', id = '', free = null }) {
   q('buy-item').dataset.free = free ? '1' : '';
   // 6.6.1: an order of other items started from the event (counter, rented utensils…) names its first item here
   q('buy-name-f').hidden = !(free && !free.items[0].name); q('buy-name').value = '';
+  q('buy-qtext-f').hidden = !(free || p?.extra); q('buy-qtext').value = p?.qtyText || '';
   buyEdit = null;
   const lastLang = [...(p ? buyGroup(ev, p) : [])].flatMap(x => x.messages || []).at(-1)?.lang;
   q('buy-lang').value = BUY_WORDS[lastLang] ? lastLang : 'en';
@@ -3210,7 +3235,7 @@ const BUY_WORDS = {
   hi: { po: 'खरीद ऑर्डर', items: 'सामान', item: 'सामान', qty: 'मात्रा', date: 'तारीख', by: 'कब तक', venue: 'जगह', at: 'जगह पर', note: 'नोट', contact: 'संपर्क', close: 'कृपया पक्का करें. धन्यवाद!', hi: 'नमस्ते!' } };
 const UNIT_L = { mr: Object.fromEntries(BUY_UNITS.map(([k, l]) => [k, l.split(' – ')[1]])),
   hi: { pcs: 'नग', kg: 'किलो', litre: 'लीटर', packet: 'पैकेट', bottle: 'बोतल', carton: 'कार्टन', tub: 'टब', box: 'बॉक्स', dozen: 'दर्जन', ladi: 'लड़ी' } };
-const qtyTextL = (p, L) => L === 'en' || !UNIT_L[L]?.[p.unit] ? qtyText(p) : `${p.qty} ${UNIT_L[L][p.unit]}`;
+const qtyTextL = (p, L) => p.qtyText || L === 'en' || !UNIT_L[L]?.[p.unit] ? qtyText(p) : `${p.qty} ${UNIT_L[L][p.unit]}`;
 function buyMessage(ev, p, ven, group = [p], L = 'en') {
   const W = BUY_WORDS[L] || BUY_WORDS.en; if (!BUY_WORDS[L]) L = 'en';
   const all = eventServices(ev).services, s = p.svc ? all.find(x => x.id === p.svc) : null, meal = s?.meal ? (L === 'en' ? svcLabel(ev, s, all) : cmMeal(s.meal, L)) : '';
@@ -3226,8 +3251,9 @@ function buyMessage(ev, p, ven, group = [p], L = 'en') {
    the boxes changed must be looked at again (typed into, or replaced by CaterDesk’s words) before it can be sent. */
 let buyEdit = null, buyAuto = '';
 const buyItemName = () => q('buy-item').dataset.free && !q('buy-name-f').hidden ? qv('buy-name').trim() : qv('buy-item');
+const buyQtyWords = () => q('buy-qtext-f').hidden ? '' : qv('buy-qtext').trim().slice(0, 60);
 function buyGroupDraft(ev) {
-  const id = qv('buy-id'), p = { id, item: buyItemName(), qty: Number(qv('buy-qty')) || '?', unit: qv('buy-unit'), date: qv('buy-date'), time: qv('buy-time'), notes: qv('buy-notes').trim(), svc: qv('buy-svc') };
+  const qt = buyQtyWords(), id = qv('buy-id'), p = { id, item: buyItemName(), ...(qt ? { qtyText: qt } : {}), qty: Number(qv('buy-qty')) || (qt ? 1 : '?'), unit: qv('buy-unit'), date: qv('buy-date'), time: qv('buy-time'), notes: qv('buy-notes').trim(), svc: qv('buy-svc') };
   const mates = buyMore.filter(m => m.on).map(m => ({ id: m.id || '', item: String(m.name || '').trim() || '?', qty: Number(m.qty) || '?', unit: UNIT_NAME[m.unit] ? m.unit : 'pcs' }));
   const pos = x => { const i = (ev.purchases || []).findIndex(y => y.id && y.id === x.id); return i < 0 ? 1e6 : i; };
   return { p, group: [p, ...mates].map((x, i) => [x, i]).sort((a, b) => pos(a[0]) - pos(b[0]) || a[1] - b[1]).map(([x]) => x) };
@@ -3240,22 +3266,23 @@ function renderBuyText() {
   if (!buyEdit) { if (box.value !== buyAuto) box.value = buyAuto; }
   else if (box.value !== buyEdit.text) box.value = buyEdit.text;
   const el = q('buy-edited'); el.hidden = !buyEdit;
-  if (buyEdit) el.innerHTML = `<span>${buyEdit.base !== buyAuto ? `<span class="due" data-buy-stale>${tr('The order changed after you edited the message: check the words, or use CaterDesk\'s words.', 'संदेश बदलल्यानंतर ऑर्डर बदलली: शब्द तपासा.')}</span> ` : ''}${tr('You changed the words. The items, quantities, date and time CaterDesk keeps come from the boxes above.', 'तुम्ही शब्द बदलले. वस्तू, संख्या, दिनांक, वेळ वरील बॉक्समधूनच धरले जातात.')}</span> <button type="button" class="btn-sm" data-action="buy-reset-text">${tr('Use CaterDesk\'s words', 'CaterDesk चे शब्द वापरा')}</button>`;
+  if (buyEdit) el.innerHTML = wordsHint('buy', buyEdit.base !== buyAuto, ['The items, quantities, date and time CaterDesk keeps come from the boxes above.', 'वस्तू, संख्या, दिनांक, वेळ वरील बॉक्समधूनच धरले जातात.']);
 }
 // Before sharing words the owner wrote: once, a plain check that they agree with the order (nothing is sent without it)
 async function confirmEditedWords(kind) {
   return !!await askSheet({ title: 'You changed the words – शब्द बदलले',
     message: kind === 'staff' ? 'CaterDesk keeps the people, days, shifts and reporting times from the boxes, not from your words. Check that your message says the same before it goes.'
+      : kind === 'order' ? 'CaterDesk keeps the plates, date and ready-by time from the boxes, not from your words. Check that your message says the same before it goes.'
       : 'CaterDesk keeps the items, quantities, date and delivery time from the boxes, not from your words. Check that your message says the same before it goes.',
     actions: [{ label: 'They match – send – जुळते, पाठवा', value: true, style: 'btn-primary' }], cancel: 'Check again – पुन्हा तपासा' });
 }
 async function sendBuy() {
   const ev = D.events.find(e => e.id === curRef); if (!ev) return;
-  const venId = qv('buy-ven'), qty = Number(qv('buy-qty')), unit = qv('buy-unit'), date = qv('buy-date'), est = qv('buy-est');
+  const qtyWords = buyQtyWords(), venId = qv('buy-ven'), qty = qtyWords && !qv('buy-qty') ? 1 : Number(qv('buy-qty')), unit = qtyWords && !qv('buy-qty') ? 'pcs' : qv('buy-unit'), date = qv('buy-date'), est = qv('buy-est');
   const errs = {};
   if (!venId) errs['buy-ven'] = 'Choose a supplier – पुरवठादार निवडा';
   if (!buyItemName()) errs['buy-name'] = 'Write the item – वस्तू लिहा';
-  if (!(qty > 0) || Math.round(qty * 1000) !== qty * 1000) errs['buy-qty'] = 'Enter the quantity – संख्या लिहा';
+  if (!(qty > 0) || Math.round(qty * 1000) !== qty * 1000) errs['buy-qty'] = q('buy-qtext-f').hidden ? 'Enter the quantity – संख्या लिहा' : 'Enter the quantity, or write it in words below – संख्या लिहा';
   if (!UNIT_NAME[unit]) errs['buy-unit'] = 'Choose a unit – एकक निवडा';
   if (!date) errs['buy-date'] = 'Delivery date – दिनांक';
   if (!/^\d{2}:\d{2}$/.test(qv('buy-time'))) errs['buy-time-t'] = 'Deliver by: type a time like 7:30 or 7:05 and tap AM or PM – वेळ लिहा';
@@ -3263,7 +3290,7 @@ async function sendBuy() {
   const more = buyMore.filter(m => m.on);
   if (more.some(m => !String(m.name || '').trim() || !(Number(m.qty) > 0) || Math.round(Number(m.qty) * 1000) !== Number(m.qty) * 1000)) errs['buy-more'] = 'Each added item needs its name and quantity – नाव व संख्या लिहा';
   if (buyEdit && !buyEdit.text.trim()) errs['buy-text'] = 'The message is empty: write it, or tap Use CaterDesk\'s words – संदेश रिकामा';
-  else if (buyEdit && buyEdit.base !== buyAuto) errs['buy-text'] = 'The order changed after you edited the message: check the words, or tap Use CaterDesk\'s words – शब्द तपासा';
+  else if (buyEdit && buyEdit.base !== buyAuto) errs['buy-text'] = WORDS_STALE_ERR;
   if (Object.keys(errs).length) { showFieldErrors(errs); return; }
   if (buyEdit && !await confirmEditedWords('items')) return;
   const ven = D.vendors.find(v => v.id === venId), phoneOk = !!phoneDigits(ven?.phone);
@@ -3274,7 +3301,7 @@ async function sendBuy() {
   const p = { ...(old || {}), id, item: buyItemName(), src: qv('buy-src'), venId, qty, unit, date, forDate: forTarget(ev, qv('buy-svc')), status, at: now, ...(q('buy-item').dataset.free ? { extra: true } : {}),
     basis: { item: buyItemName(), src: qv('buy-src'), meal: s?.meal || '' } };
   if (qv('buy-svc')) p.svc = qv('buy-svc'); else delete p.svc;
-  for (const [k, v] of [['time', qv('buy-time')], ['notes', qv('buy-notes').trim()]]) if (v) p[k] = v; else delete p[k];
+  for (const [k, v] of [['time', qv('buy-time')], ['notes', qv('buy-notes').trim()], ['qtyText', qtyWords]]) if (v) p[k] = v; else delete p[k];
   if (est !== '') p.estCost = Number(est); else delete p.estCost;
   // The other items in this order: same supplier, delivery and instructions; each its own quantity
   const grp = more.length ? old?.grp || id : old?.grp;
@@ -3292,7 +3319,7 @@ async function sendBuy() {
   const msg = buyEdit ? nameFreeGreeting(buyEdit.text.trim()) : buyMessage(ev, p, ven, [p, ...mates.map(m => m.x)].map((x, i) => [x, i]).sort((a, b) => pos(a[0]) - pos(b[0]) || a[1] - b[1]).map(([x]) => x), L);
   // 6.6.1: new words alone (another language, the owner's edit) with the same supplier, items, quantities, date, time and
   // note keep the order's status; a real change is not sent or confirmed yet, as before
-  const same = (x, was) => !!was && ['venId', 'item', 'qty', 'unit', 'date', 'time', 'notes'].every(k => (x[k] ?? '') === (was[k] ?? ''));
+  const same = (x, was) => !!was && ['venId', 'item', 'qty', 'unit', 'qtyText', 'date', 'time', 'notes'].every(k => (x[k] ?? '') === (was[k] ?? ''));
   // One message for the whole order: one changed, added or removed item makes it a real change for every item on it
   const wordsOnly = same(p, old) && mates.every(m => same(m.x, m.was)) && !dropped.length;
   const stamp = (x, was) => { const v = addOrderMessage(was?.messages, msg, false, now); x.messages = v.messages;
@@ -3342,7 +3369,9 @@ async function buyAction(id) {
   if (next === 'remind') {
     const phone = phoneDigits(ven?.phone);
     if (!phone) { showToast(`${ven?.name || 'This supplier'} has no phone number – add it to send a reminder on WhatsApp.`, 'error'); return; }
-    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(`Namaste! A reminder for this purchase:\nItem: ${p.item}\nQuantity: ${qtyText(p)}\nDate: ${fmtDate(p.date)}\nDeliver by: ${fmtTime(p.time) || '-'}\nVenue: ${placeOf(ev, true) || '-'}\n\nPlease confirm everything is on track. Thank you!`)}`, '_blank', 'noopener');
+    { const r = await composeWa({ title: 'Reminder – आठवण', text: `Namaste! A reminder for this purchase:\nItem: ${p.item}\nQuantity: ${qtyText(p)}\nDate: ${fmtDate(p.date)}\nDeliver by: ${fmtTime(p.time) || '-'}\nVenue: ${placeOf(ev, true) || '-'}\n\nPlease confirm everything is on track. Thank you!`, phone });
+      if (r === 'blocked') showToast('WhatsApp did not open. Try again. – व्हॉट्सॲप उघडले नाही', 'error');
+      if (r !== 'wa') return; }
     await patchEvent(ev.id, { purchases: ev.purchases.map(x => x.id === id ? { ...x, reminded: [...(x.reminded || []), new Date().toISOString()].slice(-20) } : x) });
     refreshCurrent(); return;
   }
@@ -3562,8 +3591,22 @@ function openOrderModal({ head, svc = '', orderId }) {
   q('ord-price').value = o?.price || '';
   q('ord-price').closest('.field').hidden = !!ev.outsourced;   // an outsourced event's charge is recorded when it is booked
   q('btn-cancel-ord').hidden = !o;
+  ordEdit = null;
   clearFieldErrors();
-  openSheet('ord-modal');
+  openSheet('ord-modal'); renderOrdText();
+}
+/* 6.6.2 (owner): the vendor order's message is shown and can be changed before it is saved and sent, like item orders
+   and staff bookings. The plates, date and time CaterDesk keeps still come from the boxes. */
+let ordEdit = null, ordWords = '';
+const ordDraft = () => ({ head: qv('ord-head'), venId: qv('ord-ven'), plates: Number(qv('ord-plates')) || '', date: qv('ord-date'), time: qv('ord-time'), notes: qv('ord-notes'), ...(qv('ord-svc') ? { svc: qv('ord-svc') } : {}) });
+function renderOrdText() {
+  const ev = D.events.find(e => e.id === curRef); if (!ev || !q('ord-modal').classList.contains('active')) return;
+  ordWords = orderMessage(ev, ordDraft(), D.vendors.find(v => v.id === qv('ord-ven')));
+  const box = q('ord-text');
+  if (!ordEdit) { if (box.value !== ordWords) box.value = ordWords; }
+  else if (box.value !== ordEdit.text) box.value = ordEdit.text;
+  const el = q('ord-edited'); el.hidden = !ordEdit;
+  if (ordEdit) el.innerHTML = wordsHint('ord', ordEdit.base !== ordWords, ['The plates, date and time CaterDesk keeps come from the boxes above.', 'ताटे, दिनांक, वेळ वरील बॉक्समधूनच धरले जातात.']);
 }
 
 let ordAuto = '';   // plates last filled from the plan, so a number typed by hand is never replaced; null once typed by hand
@@ -3657,6 +3700,9 @@ function orderBelowMinimum(ev) {
    WhatsApp from that tap (a phone blocks a window opened after an await; full-event test #7). Only you mark it sent. */
 async function sendOrder(mode = 'send') {
   const ev = D.events.find(e => e.id === curRef); if (!ev) return;
+  renderOrdText();
+  if (ordEdit && !ordEdit.text.trim()) { showFieldErrors({ 'ord-text': 'The message is empty: write it, or tap Use CaterDesk’s words – संदेश रिकामा' }); return; }
+  if (ordEdit && ordEdit.base !== ordWords) { showFieldErrors({ 'ord-text': WORDS_STALE_ERR }); return; }
   const venId = qv('ord-ven');
   if (!venId) { showFieldErrors({ 'ord-ven': 'Choose a vendor – विक्रेता निवडा' }); return; }
   const ven = D.vendors.find(v => v.id === venId);
@@ -3671,6 +3717,7 @@ async function sendOrder(mode = 'send') {
   if (priceTxt && !(/^\d+(\.\d{1,2})?$/.test(priceTxt) && price < 1e9)) { showFieldErrors({ 'ord-price': 'Price: an amount in rupees, or leave it empty – किंमत' }); return; }
   const below = orderBelowMinimum(ev);
   if (below && !qv('ord-notes')) { showFieldErrors({ 'ord-notes': `Below the vendor minimum of ${minimum}: add a note why – कारण लिहा` }); return; }
+  if (ordEdit && !await confirmEditedWords('order')) return;
   const id = qv('ord-id') || uid('OR');
   const old = (ev.orders || []).find(x => x.id === id);
   const phoneOk = mode === 'send' && !!phoneDigits(ven?.phone);
@@ -3686,7 +3733,7 @@ async function sendOrder(mode = 'send') {
   const g = orderGuests(ev, o.head, o.svc); if (g.guests && !ev.outsourced) o.basis = { guests: g.guests, from: g.from }; else delete o.basis;
   // Keep every different message sent for this order (G-26); the latest version starts as opened/prepared
   const now = new Date().toISOString();
-  const versioned = addOrderMessage(old?.messages, orderMessage(ev, o, ven), false, now);
+  const versioned = addOrderMessage(old?.messages, ordEdit ? nameFreeGreeting(ordEdit.text.trim()) : orderMessage(ev, o, ven), false, now);
   o.messages = versioned.messages;
   // A new instruction is not yet sent or confirmed. An order from before message versions (no recorded messages) can't
   // be shown to be unchanged, so a resend of it is treated the same way.
@@ -3718,6 +3765,41 @@ function openWa(phone, text) {
   if (w) try { w.opener = null; } catch { /* another origin */ }
   return w ? 'wa' : 'blocked';
 }
+/* 6.6.2 (owner): every message to a vendor, contractor or client can be read and changed before WhatsApp opens. One
+   sheet: the words CaterDesk wrote, editable; a note when they were changed; "Use CaterDesk’s words" puts them back.
+   send: the Send tap opens WhatsApp inside that tap (a phone blocks it after a wait) and nothing is saved.
+   save: for a message CaterDesk keeps (a guest-count request), the tap returns the words to be saved first; WhatsApp
+   then opens from the next sheet, so a failed save opens nothing. Returns 'wa' / 'blocked' (send), the words (save),
+   'empty', or null when closed. share: a document (quote, menu, function sheet, closing report) goes to the phone's share
+   list where there is one ('shared'), else to WhatsApp. Changing the words changes only what is sent, never the saved record. */
+function composeWa({ title, text, phone = '', mode = 'send', label, note = '', share = '' }) {
+  const html = (note ? `<p class="meta" style="white-space:pre-line;margin:0">${esc(note)}</p>` : '') + `<div class="field" style="margin:var(--s3) 0 0;white-space:normal"><label for="wa-words">${tr('Message – you can change the words', 'संदेश – शब्द बदलू शकता')}</label>`
+    + `<textarea id="wa-words" rows="9" style="white-space:pre-wrap">${esc(text)}</textarea></div>`
+    + `<div class="meta" id="wa-edited" hidden style="white-space:normal;margin-top:var(--s2)"><span>${tr('You changed the words: check names, numbers, dates and times before sending.', 'तुम्ही शब्द बदलले: नावे, आकडे, दिनांक व वेळ तपासा.')}</span> `
+    + `<button type="button" class="btn-sm" id="wa-reset">${tr('Use CaterDesk’s words', 'CaterDesk चे शब्द वापरा')}</button></div>`;
+  const words = () => { const v = q('wa-words')?.value || ''; return v === text ? text : v.trim(); };   // unchanged: exactly what CaterDesk wrote
+  const out = askSheet({ title, html, cancel: 'Cancel – रद्द करा',
+    actions: [mode === 'save'
+      ? { label: label || 'Save – जतन', style: 'btn-primary', run: () => words() || 'empty' }
+      : { label: label || 'Send on WhatsApp – पाठवा', style: 'btn-wa', run: () => { const w = words(); if (!w) return 'empty'; composeWa.last = nameFreeGreeting(w);
+          if (share && navigator.share) { navigator.share({ title: share, text: w }).catch(() => {}); return 'shared'; }   // inside the tap
+          return openWa(phone, w); } }] });
+  const box = q('wa-words'), hint = q('wa-edited');
+  box.addEventListener('input', () => { hint.hidden = box.value === text; });
+  q('wa-reset').addEventListener('click', () => { box.value = text; hint.hidden = true; box.focus(); });
+  return out.then(r => { if (r === 'empty') showToast('The message is empty: nothing was sent. – संदेश रिकामा', 'error'); return r; });
+}
+// A WhatsApp link with words (dues, receipts, reminders, rate questions): the words are checked in the sheet first
+function composeFromLink(href, title = 'Check the message – संदेश तपासा') {
+  let u; try { u = new URL(href); } catch { return false; }
+  if (u.hostname !== 'wa.me' || !u.searchParams.get('text')) return false;
+  composeWa({ title, text: u.searchParams.get('text'), phone: u.pathname.replace(/\D/g, '') });
+  return true;
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest?.('a[href^="https://wa.me/"]'); if (!a || e.defaultPrevented) return;
+  if (composeFromLink(a.href)) { e.preventDefault(); e.stopPropagation(); }
+}, true);
 async function offerWhatsApp(evId, list, recId, what) {
   const ev = D.events.find(e => e.id === evId), r = ev?.[list]?.find(x => x.id === recId);
   const ven = D.vendors.find(v => v.id === r?.venId), phone = phoneDigits(ven?.phone);
@@ -3901,7 +3983,9 @@ async function remindOrder(evId, orderId) {
   const ev = D.events.find(e => e.id === evId), o = ev?.orders?.find(x => x.id === orderId); if (!o) return;
   const ven = D.vendors.find(v => v.id === o.venId), phone = phoneDigits(ven?.phone);
   if (!phone) { showToast(`${ven?.name || 'This vendor'} has no phone number – add it to send a reminder on WhatsApp.`, 'error'); return; }
-  window.open(`https://wa.me/${phone}?text=${encodeURIComponent(reminderMessage(ev, o, ven))}`, '_blank', 'noopener');
+  const r = await composeWa({ title: 'Reminder – आठवण', text: reminderMessage(ev, o, ven), phone });
+  if (r === 'blocked') showToast('WhatsApp did not open. Try again. – व्हॉट्सॲप उघडले नाही', 'error');
+  if (r !== 'wa') return;   // only a reminder that went to WhatsApp is noted
   await patchEvent(ev.id, { orders: ev.orders.map(x => x.id === orderId ? { ...x, reminded: [...(x.reminded || []), new Date().toISOString()].slice(-20) } : x) });
   showToast(`WhatsApp opened with a reminder for ${ven.name}. Tap Confirmed when they reply – उत्तर आल्यावर पक्के करा`);
   refreshCurrent();
@@ -4194,8 +4278,8 @@ async function quoteAction(action) {
     const d = await saveQuoteDraft(); if (!d) return;
     refreshCurrent(); renderQuote();
     const text = quoteText(D.events.find(e => e.id === ev.id), d), phone = phoneDigits(ev.mobile);
-    await askSheet({ title: `Quote v${d.v} saved – जतन`, message: text + '\n\nSharing does not mark it sent: tap "I have sent it" after you send it.',
-      actions: [{ label: 'Open WhatsApp – पाठवा', style: 'btn-wa', run: () => window.open(phone ? `https://wa.me/${phone}?text=${encodeURIComponent(text)}` : `https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener') }] });
+    await composeWa({ title: `Quote v${d.v} saved – जतन`, text, phone, label: 'Open WhatsApp – पाठवा',
+      note: 'Sharing does not mark it sent: tap "I have sent it" after you send it. Changing the words here does not change the saved quote.' });
     return;
   }
   if (action === 'quote-sent') {
@@ -4711,8 +4795,9 @@ function shareMenuDoc() {
   const ev = D.events.find(e => e.id === curRef); if (!ev) return;
   const cm = clientMenu(ev, qv('md-ver')); if (!cm) return;
   const text = `Menu for ${ev.name} – ${evWhere(ev)}\n\n${clientMenuText(cm)}`, phone = phoneDigits(ev.mobile);
-  window.open(phone ? `https://wa.me/${phone}?text=${encodeURIComponent(text)}` : `https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
-  showToast('WhatsApp opened. Tap "I have sent it" after you send it, to keep a copy – पाठवल्यावर नोंदवा');
+  composeWa({ title: 'Send the menu – मेनू पाठवा', text, phone, note: 'Changing the words here does not change the saved menu.' }).then(r => {
+    if (r === 'wa') showToast('WhatsApp opened. Tap "I have sent it" after you send it, to keep a copy – पाठवल्यावर नोंदवा');
+  });
 }
 async function markMenuDocSent() {
   const ev = D.events.find(e => e.id === curRef); if (!ev) return;
@@ -5241,8 +5326,10 @@ async function countAction(action, id) {
     await saveGuestCounts(c => { c.counts.push({ at: now, n, ...(had != null ? { reason: note, correctionOf: c.counts.at(-1).at } : note ? { note } : {}) }); });
   } else if (action === 'count-request') {
     const ev = D.events.find(e => e.id === curRef), s = guestCountStatus(ev, countMeal); if (!s.unrequested) return;
-    const text = extraPlatesMessage(ev, countMeal, s, s.unrequested);
     const phone = phoneDigits(ev.countPolicy?.repPhone) || phoneDigits(ev.mobile);
+    // 6.6.2: the words are checked (and can be changed) before the request is saved; the saved words are the ones sent
+    const text = await composeWa({ title: 'Request extra plates – जास्त ताटांची विनंती', text: extraPlatesMessage(ev, countMeal, s, s.unrequested), mode: 'save', label: 'Save request – विनंती नोंदवा' });
+    if (!text || text === 'empty') return;
     // Saved first: a message is never sent for a request that wasn't recorded
     const saved = await saveGuestCounts(c => { c.requests.push({ id: uid('XR'), at: now, qty: s.unrequested, rate: c.rate, countAt: c.counts.at(-1).at, status: 'requested', text }); });
     if (!saved) return;
@@ -5743,8 +5830,7 @@ function printClosure() {
 function shareClosure() {
   const ev = D.events.find(e => e.id === curRef); if (!ev) return;
   const text = closureText(closureOf(ev));
-  if (navigator.share) navigator.share({ title: `Closing report – ${ev.name}`, text }).catch(() => {});   // inside the tap
-  else window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+  composeWa({ title: 'Share the closing report – अहवाल पाठवा', text, share: `Closing report – ${ev.name}`, label: 'Share – पाठवा', note: 'Changing the words here does not change the report.' });
 }
 async function copyClosure() {
   const ev = D.events.find(e => e.id === curRef); if (!ev) return;
@@ -6095,8 +6181,7 @@ async function saveFunctionSheet(quiet) {
 function shareFunctionSheet() {
   const ev = D.events.find(e => e.id === curRef); if (!ev) return;
   const text = functionSheetText(ev, fsDraft(), fsView);
-  if (navigator.share) navigator.share({ title: `Function sheet – ${ev.name}`, text }).catch(() => {});   // inside the tap
-  else window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+  composeWa({ title: 'Share the function sheet – पाठवा', text, share: `Function sheet – ${ev.name}`, label: 'Share – पाठवा', note: 'Changing the words here does not change the saved sheet.' });
   saveFunctionSheet(true);
 }
 // Pictures: shared as image files where the phone allows it, else saved one by one; made offline on the phone
@@ -8173,7 +8258,7 @@ async function saveCPay() {
   closeModals();
   const ev = D.events.find(e => e.id === evId);
   showToast('Payment saved – देयक जोडले', 'success',
-    phoneDigits(ev?.mobile) ? { label: 'Send receipt – पावती', run: () => window.open(receiptLink(ev, record), '_blank', 'noopener') } : null);
+    phoneDigits(ev?.mobile) ? { label: 'Send receipt – पावती', run: () => composeFromLink(receiptLink(ev, record), 'Send receipt – पावती') } : null);
   if (phoneDigits(ev?.mobile)) setTimeout(hideToast, 8000);
   refreshCurrent();
 }
@@ -9045,6 +9130,7 @@ function bindAllEvents() {
       case 'lo-wa':        sendLabourOrder(); break;
       case 'lo-copy':      copyLabourOrder(); break;
       case 'lo-reset-text': if (loDraft) { delete loDraft.text; renderLabourOrder(false); } break;
+      case 'lo-keep-text': if (loDraft?.text != null) { loDraft.base = loDraft.auto; loMsg(''); renderLabourOrder(false); } break;
       case 'lo-sent':      loMarkSent(id); break;
       case 'lo-reply':     loReply(id); break;
       case 'lo-give':      loGive(id); break;
@@ -9345,6 +9431,11 @@ function bindAllEvents() {
   q('btn-cm-wa').addEventListener('click', () => sendCookMenu('wa'));
   q('btn-cm-copy').addEventListener('click', () => sendCookMenu('copy'));
   q('btn-send-ord').addEventListener('click', () => runSave('order', () => sendOrder('send')));
+  ['input', 'change', 'click'].forEach(t => q('ord-modal').addEventListener(t, e => {
+    if (e.target.id === 'ord-text') { if (t === 'input') { ordEdit = { text: e.target.value, base: ordWords }; renderOrdText(); } return; }
+    if (e.target.closest?.('[data-action="ord-reset-text"]')) { ordEdit = null; clearFieldErrors(); }
+    if (e.target.closest?.('[data-action="ord-keep-text"]') && ordEdit) { ordEdit = { ...ordEdit, base: ordWords }; clearFieldErrors(); }
+    requestAnimationFrame(renderOrdText); }));
   q('btn-save-ord').addEventListener('click', () => runSave('order', () => sendOrder('save')));
   q('btn-send-buy').addEventListener('click', () => runSave('purchase', sendBuy));
   q('btn-save-qev').addEventListener('click', () => runSave('qevent', saveQuickEvent));
@@ -9364,6 +9455,7 @@ function bindAllEvents() {
   ['input', 'change', 'click'].forEach(t => q('buy-modal').addEventListener(t, e => {
     if (e.target.id === 'buy-text') { if (t === 'input') { buyEdit = { text: e.target.value, base: buyAuto }; renderBuyText(); } return; }
     if (e.target.closest?.('[data-action="buy-reset-text"]')) { buyEdit = null; clearFieldErrors(); }
+    if (e.target.closest?.('[data-action="buy-keep-text"]') && buyEdit) { buyEdit = { ...buyEdit, base: buyAuto }; clearFieldErrors(); }
     requestAnimationFrame(renderBuyText); }));
   q('btn-cancel-ord').addEventListener('click', () => runSave('order', cancelOrderFromSheet));
   q('btn-save-exp').addEventListener('click', () => runSave('expense', () => saveExpense()));

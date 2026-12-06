@@ -55,7 +55,7 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [], expenses: [],
 
   await test('asking approval opens WhatsApp to the representative with the agreed figures, and stays "requested"', async () => {
     await openCounts(); await p.fill('#count-n', '560'); await p.locator('[data-action="count-save"]').click(); await p.waitForTimeout(400);
-    await p.locator('[data-action="count-request"]').click(); await p.waitForSelector('#ask-modal.active');
+    await p.locator('[data-action="count-request"]').click(); await p.waitForSelector('#wa-words'); await p.locator('#ask-actions button').first().click(); await p.waitForSelector('#ask-actions button:has-text("Open WhatsApp")');
     assert.deepEqual(await p.evaluate(() => window.__opens), [], 'nothing is opened before the request is saved');
     assert.equal((await ev()).guestCounts.dinner.requests[0].status, 'requested', 'saved first');
     await p.locator('#ask-actions button', { hasText: 'Open WhatsApp' }).click(); await p.waitForTimeout(300);
@@ -91,7 +91,7 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [], expenses: [],
       /🧑‍🍳 Dosa: Masala Dosa — Sample Dosa Counter · 375 plates · Confirmed/, /🍳 Our kitchen: Paneer Masala/, /\*STAFF\* Boys 12/,
       /\*SETUP\*\n- Electricity: Generator required\n- Setting: Open air\n- 6 counters, sweets table/, /\*NOTES\*\nJain food on one counter/, /\*CONTACTS\*\nSample Dosa Counter 9000000001$/]) assert.match(t, re);
     assert.doesNotMatch(t, /₹|400000|4,00,000|800/, 'internal sheet carries no prices or bill');
-    await p.locator('[data-action="fs-share"]').click(); await p.waitForTimeout(400);
+    await p.locator('[data-action="fs-share"]').click(); await p.waitForSelector('#wa-words'); await p.locator('#ask-actions .btn-wa').click(); await p.waitForTimeout(400);
     const shared = await p.evaluate(() => window.__shared);
     assert.equal(shared.length, 1); assert.equal(shared[0].text, t, 'shared exactly what is shown');
     assert.deepEqual((await ev()).functionSheet, { timings: 'team reaches 4 pm, dinner 8–11 pm', setup: '6 counters, sweets table' });

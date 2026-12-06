@@ -122,12 +122,12 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
     await p.locator('[data-action="quote-save"]').click(); await p.waitForTimeout(500);
     assert.deepEqual((await ev('E')).quotes.at(-1).lines.find(l => l.label === 'Nadaswaram'), { kind: 'item', xid: (await ev('E')).extras.find(x => x.name === 'Nadaswaram').id, label: 'Nadaswaram', qty: 2, rate: 12500, amt: 25000 });
     await p.locator('[data-action="quote-share"]').click(); await p.waitForSelector('#ask-modal.active');
-    const shared = await p.locator('#ask-msg').innerText();
+    const shared = await p.locator('#wa-words').inputValue();
     assert.match(shared, /Thamboolam: 300 bags × ₹40\.50 = ₹12,150/); assert.match(shared, /Nadaswaram: 2 × ₹12,500 = ₹25,000/);
     await p.locator('#ask-modal [data-action="close-modal"], #ask-actions .btn-secondary').first().click().catch(() => {}); await p.waitForTimeout(300);
     if (await p.locator('#ask-modal.active').count()) await p.keyboard.press('Escape');
     await p.locator('#quote-rates').uncheck(); await p.locator('[data-action="quote-share"]').click(); await p.waitForSelector('#ask-modal.active');
-    const plain = await p.locator('#ask-msg').innerText();
+    const plain = await p.locator('#wa-words').inputValue();
     assert.match(plain, /Thamboolam: ₹12,150/); assert.doesNotMatch(plain, /300 bags × /);
   });
 

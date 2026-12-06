@@ -555,6 +555,11 @@ export async function prepareImport(payload) {
       if (row.outsourced !== undefined && typeof row.outsourced !== 'boolean') throw new Error('Invalid outsourced flag');
       if (row.meals !== undefined && (!Array.isArray(row.meals) || row.meals.some(m => !['breakfast', 'lunch', 'hightea', 'dinner', 'latenight'].includes(m)))) throw new Error('Invalid meals');
       if (name === 'events') { checkLabourPlan(row.labourPlan); checkLabourOrders(row.labourOrders); }   // v6.5.0
+      // 6.6.2: messages given to a vendor or contractor outside an order (a cook's menu), kept for reference
+      if (row.sentLog !== undefined && (name !== 'events' || !Array.isArray(row.sentLog) || row.sentLog.length > 300 || row.sentLog.some(x => !x || typeof x.id !== 'string' || !x.id || x.id.length > 40
+        || typeof x.at !== 'string' || x.at.length > 40 || x.kind !== 'menu' || typeof x.text !== 'string' || x.text.length > 8000 || !['wa', 'copy'].includes(x.how)
+        || (x.row !== undefined && (typeof x.row !== 'string' || x.row.length > 40)) || (x.venId !== undefined && (typeof x.venId !== 'string' || x.venId.length > 40))
+        || (x.lang !== undefined && !['en', 'mr', 'hi'].includes(x.lang))))) throw new Error('Invalid sent messages');
       if (row.labour !== undefined && (typeof row.labour !== 'object' || !Array.isArray(row.labour?.rows)
         || row.labour.rows.some(r => r?.venId !== undefined && (typeof r.venId !== 'string' || !r.venId || r.venId.length > 40))
         || row.labour.rows.some(r => r?.asked !== undefined && (!Number.isSafeInteger(r.asked) || r.asked < 0 || r.asked > 10000))
@@ -640,7 +645,8 @@ export async function prepareImport(payload) {
           || (p.estCost !== undefined && (amount(p.estCost, 'estimated cost'), false)) || !['prepared', 'opened', 'sent', 'confirmed', 'delivered', 'cancelled'].includes(p.status)
           || (p.changed !== undefined && p.changed !== true) || (p.messages !== undefined && (!Array.isArray(p.messages) || p.messages.some(m => !m || typeof m.text !== 'string' || !['prepared', 'opened', 'sent', 'confirmed'].includes(m.status))))
           || (p.reminded !== undefined && (!Array.isArray(p.reminded) || p.reminded.length > 20 || p.reminded.some(t => typeof t !== 'string' || t.length > 40)))
-          || (p.grp !== undefined && (typeof p.grp !== 'string' || !p.grp || p.grp.length > 40)) || (p.extra !== undefined && p.extra !== true)))) throw new Error('Invalid purchase');   // grp, extra: 5.5.0
+          || (p.grp !== undefined && (typeof p.grp !== 'string' || !p.grp || p.grp.length > 40)) || (p.extra !== undefined && p.extra !== true)
+          || (p.qtyText !== undefined && (typeof p.qtyText !== 'string' || !p.qtyText.trim() || p.qtyText.length > 60))))) throw new Error('Invalid purchase');   // grp, extra: 5.5.0; qtyText: 6.6.2
       if (row.additional !== undefined && typeof row.additional !== 'boolean') throw new Error('Invalid extra flag');
       if (name === 'events' && row.quick !== undefined && row.quick !== true) throw new Error('Invalid quick event flag');   // 5.6.0
       if (row.linkRepair !== undefined && (name !== 'expenses' || !row.linkRepair || typeof row.linkRepair !== 'object' || typeof row.linkRepair.at !== 'string' || row.linkRepair.at.length > 40
@@ -765,7 +771,7 @@ export async function importAllData(payload, mode = 'replace', { migration = fal
     });
   }));
 }
-export const APP_VERSION = '6.6.1';
+export const APP_VERSION = '6.6.2';
 const COUNT_METHOD_IDS = ['tokens', 'tally', 'gate', 'coupons', 'joint', 'other'];
 // v4.18.0 kept menus in their own store (database version 5): copy them into meta once and empty that store
 export async function migrateLegacyMenus() {

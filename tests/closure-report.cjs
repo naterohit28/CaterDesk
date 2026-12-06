@@ -62,7 +62,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], vPays: [{ id: 'vp1', venId: '
       /FOR REFERENCE – NOT COUNTED IN THIS EVENT\n- Sample Grocer: ₹10,000 owed in total \(all events\)[^]*Common stock, not given to any event: ₹4,000$/]) assert.match(t, re, t);
     assert.equal(await p.locator('#close-note .due-note').count(), 1);
     await p.evaluate(() => { window.__shared = []; navigator.share = x => { window.__shared.push(x); return Promise.resolve(); }; });
-    await p.locator('[data-action="close-share"]').click(); await p.waitForTimeout(300);
+    await p.locator('[data-action="close-share"]').click(); await p.waitForSelector('#wa-words'); await p.locator('#ask-actions .btn-wa').click(); await p.waitForTimeout(300);
     assert.equal((await p.evaluate(() => window.__shared[0]?.text)), t, 'shares exactly what is shown');
   });
 
