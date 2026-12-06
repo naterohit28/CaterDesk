@@ -9,8 +9,8 @@ import { eventServices, toPaise, labourDuplicates } from './utils.js';
 
 export const SHIFT_KEYS = ['m', 'e', 'n', 'f', 'l', 't'];
 export const EXTRA_KINDS = ['travel', 'fee', 'other'];
-export const REVIEW_D = ['final', 'na', 'nocharge', 'included', 'expected', 'paiddirect', 'extra', 'recorded', 'distinct'];
-export const REASON_NEEDED = ['na', 'nocharge', 'expected', 'paiddirect', 'distinct'];
+export const REVIEW_D = ['final', 'na', 'nocharge', 'included', 'expected', 'paiddirect', 'extra', 'recorded', 'distinct', 'undated'];
+export const REASON_NEEDED = ['na', 'nocharge', 'expected', 'paiddirect', 'distinct', 'undated'];
 export const LOG_KINDS = ['created', 'qty', 'time', 'added', 'gone', 'exposed', 'sent', 'confirmed', 'declined',
   'transfer-out', 'transfer-in', 'cancel-prepared', 'cancel-sent', 'cancel-ack', 'reopened', 'reviewed', 'removal-ack'];
 export const MSG_KINDS = ['order', 'revision', 'reduction', 'cancel'];
@@ -594,13 +594,25 @@ export const needTiming = (ev, need, now, vendors = null) => needTimingDetail(ev
 export const EXTRA_CATS = ['travel', 'loading', 'overtime', 'fee', 'other'];
 const NO_LINE_CATS = ['loading', 'overtime'];   // no sheet line of their own: recorded on an "other work" line, or decided
 const EXTRA_EN = { travel: 'Transport', loading: 'Loading and unloading', overtime: 'Overtime', fee: 'Mukadam or contractor fee', other: 'Other work' };
-const ALLOWED = { need: [], ord: [], rate: ['nocharge'], cook: ['nocharge'], bill: ['final', 'paiddirect', 'expected', 'nocharge'], extra: ['included', 'na', 'recorded'],
-  pkg: [], pkgrate: ['extra'], pkgincl: ['extra'], pkgover: ['extra', 'included'], cxl: ['nocharge', 'final'], meals: ['recorded', 'included', 'na'], drift: ['final'], dup: ['distinct'] };
+const ALLOWED = { need: [], ord: [], rate: ['nocharge'], cook: ['nocharge'], exp: ['expected', 'nocharge'], bill: ['final', 'paiddirect', 'expected', 'nocharge'], extra: ['included', 'na', 'recorded', 'expected'],
+  pkg: [], pkgrate: ['extra'], pkgincl: ['extra'], pkgover: ['extra', 'included'], cxl: ['nocharge', 'expected', 'recorded', 'included'], meals: ['recorded', 'included', 'na'], drift: ['undated'], dup: ['distinct'] };
 const latestDecision = (ev, key) => reviewOf(ev).filter(r => r.key === key).slice(-1)[0] || null;
 const labourExpensesOf = (ev, expenses) => {
   const ids = new Set(Object.values(ev?.labour?.expIds || {}));
   return expenses.filter(x => x.evId === ev.id && !x.draft && (ids.has(x.id) || x.cat === 'Labour'));
 };
+/* CD-654-01: the recorded expense behind a priced sheet line. The sheet's own expense for the line's key (the
+   authoritative labExpKey, or an older sheet's key), saved, with an amount; else an expense typed by hand for the
+   same item and contractor (a shared-bill part counts with its own amount). Never another contractor's or another
+   item's expense. */
+const lineEvidence = (ev, expenses, r) => {
+  const live = expenses.filter(x => x.evId === ev.id && !x.draft && toPaise(x.amt) > 0), key = labExpKey(r), id = expIdOf(ev, key, r);
+  const sheet = id ? live.filter(x => x.id === id) : [];
+  if (sheet.length) return sheet;
+  const sheetIds = new Set(Object.values(ev?.labour?.expIds || {})), [cat, head] = key.split('|');
+  return live.filter(x => !sheetIds.has(x.id) && x.cat === cat && x.head === head && (x.venId || '') === (r.venId || ''));
+};
+const evidenceFp = xs => xs.map(x => [x.id, toPaise(x.amt), x.cat, x.head || '', x.venId || '', x.split?.total ?? null]).sort();
 const venCostP = (ev, expenses, venId) => labourExpensesOf(ev, expenses).filter(x => (x.venId || '') === venId).reduce((s, x) => s + toPaise(x.amt), 0);
 /* Why each package does not count (package id → reason); a package not listed is valid */
 export function packageProblems(ev) {
@@ -637,6 +649,7 @@ export function labourCostCheck(ev, expenses = [], now = new Date()) {
   const add = (key, kind, data, en, extra = {}) => items.push({ key, kind, data, en, fp: extra.fp ?? fingerprint([key, extra.basis ?? null]), ...extra });
   const covered = new Set(good.flatMap(p => p.covers.map(c => c.need + '|' + c.row)));
   const pastNeed = n => { const at = reportingMoment(n.date, n.time || ''); return at && at <= now; };
+  const held = (reportingMoment(ev.date, '') || now) <= now;
   // 1. A need whose reporting moment has passed with no attendance entry at all, order or not (S-E)
   for (const n of needsOf(ev)) {
     const entries = att.filter(a => a.need === n.id);
@@ -644,7 +657,9 @@ export function labourCostCheck(ev, expenses = [], now = new Date()) {
     const venMoment = v => { const ms = ordersOf(ev).filter(o => o.venId === v && !o.cancel).flatMap(o => (o.draft?.lines || []).filter(l => l.kind === 'shift' && l.need === n.id && !l.gone)).map(l => lineMoment(n, l)).filter(Boolean);
       return ms.length ? new Date(Math.min(...ms)) : null; };
     const anyPast = pastNeed(n) || ordersOf(ev).some(o => !o.cancel && (o.draft?.lines || []).some(l => l.kind === 'shift' && l.need === n.id && !l.gone && lineMoment(n, l) <= now));
-    if (!anyPast) continue;
+    // CD-654-02: once the event has started, work still to come (the overnight shift, next-day loading) stays open until
+    // its attendance is recorded or it is called off, so the event cannot be called complete before that work is done
+    if (!anyPast) { if (held && !n.cancel) add('need:' + n.id, 'need', entries.length > 0, 'Work still to come: record its attendance, or call it off', { need: n.id, later: true, basis: entries.map(a => [a.row, a.n]) }); continue; }
     if (pastNeed(n))
     add('need:' + n.id, 'need', entries.length > 0, 'Attendance not recorded', { need: n.id, basis: entries.map(a => [a.row, a.n]) });
     // 2. A contractor with an order or confirmation on this need, but no entry on any of their lines
@@ -671,6 +686,17 @@ export function labourCostCheck(ev, expenses = [], now = new Date()) {
     if (!due || Number(r.rate) > 0 || Number(r.final) > 0 || !(Number(r.people) > 0 || r.confirmed || (r.dishes || []).length || r.items)) continue;
     add('cook:' + r.id, 'cook', false, 'Cook job with no charge', { row: r.id, venId: r.venId || '', basis: [r.role, r.venId || '', r.people || 0] });
   }
+  // 4b. CD-654-01: a priced line is a cost only once its expense is recorded. One item per expense key with a charge and
+  //     no recorded expense (deleted, never saved, a package price not saved): Bill expected later, or an explained No charge.
+  const charged = r => isExtraRow(r) ? Number(r.count) > 0 && Number(r.rate) > 0 : isJobRow(r) ? Number(r.rate) > 0 || Number(r.final) > 0
+    : Number(r.rate) > 0 && (att.some(a => a.row === r.id && a.n > 0) || rowHeads(r) > 0);
+  const byKey = new Map(); for (const r of rows.filter(charged)) { const k = labExpKey(r); if (!byKey.has(k)) byKey.set(k, []); byKey.get(k).push(r); }
+  const hasEvidence = new Map([...byKey].map(([k, rs]) => [k, lineEvidence(ev, expenses, rs[0]).length > 0]));
+  for (const [k, rs] of byKey) if (!hasEvidence.get(k))
+    add('exp:' + k, 'exp', false, 'Priced, but no expense recorded', { venId: rs[0].venId || '', row: rs[0].id, basis: [k, rs.map(r => [r.id, r.rate || 0, r.final || 0, r.count || 0, rowHeads(r)])] });
+  // A line counts as recorded with its expense: priced lines by the check above; a line with no amount on the sheet only
+  // when an expense for that item and contractor was recorded (by hand, or an older sheet's expense it kept)
+  const recordedLine = r => !!r && (charged(r) ? hasEvidence.get(labExpKey(r)) : lineEvidence(ev, expenses, r).length > 0);
   // 5 & 6. Per contractor with labour on the event: the final amount (G) and each kind of extra (D)
   const vens = new Set();
   for (const r of rows) if (isExtraRow(r) ? Number(r.count) > 0 : rowHeads(r) > 0 || (isJobRow(r) && (Number(r.rate) > 0 || Number(r.final) > 0))) vens.add(r.venId || '');
@@ -679,12 +705,17 @@ export function labourCostCheck(ev, expenses = [], now = new Date()) {
     const fp = contractorFp(ev, expenses, v), recP = venCostP(ev, expenses, v);
     add('bill:' + (v || '-'), 'bill', false, v ? 'Final amount from this contractor' : 'Final amount for workers paid directly',
       { venId: v, fp, recorded: recP / 100, allow: recP > 0 ? ['final', 'paiddirect', 'expected', 'nocharge'] : ['expected', 'nocharge'] });
-    const lines = k => rows.filter(r => isExtraRow(r) && (r.venId || '') === v && r.extra === k && Number(r.count) > 0).map(r => [r.id, r.count, r.rate || 0]);
+    // CD-654-01: an extra line counts only with its expense recorded (a rate and the sheet's or a hand-typed expense, or
+    // this contractor's bill total recorded); a count with no amount, or a deleted expense, leaves the extra open.
+    const billed = Number(ev.labour?.billTotal) > 0 && venCostP(ev, expenses, v) > 0;
+    const extraRows = k => rows.filter(r => isExtraRow(r) && (r.venId || '') === v && r.extra === k && Number(r.count) > 0);
+    const lines = k => extraRows(k).map(r => [r.id, r.count, r.rate || 0, recordedLine(r) || billed]);
     const other = lines('other');
     for (const k of EXTRA_CATS) {
-      const own = NO_LINE_CATS.includes(k) ? [] : lines(k), inPkg = good.some(p => p.venId === v && (p.incl || []).includes(k));
-      add(`extra:${k}:${v || '-'}`, 'extra', own.length > 0 || inPkg, EXTRA_EN[k], { venId: v, cat: k, inPkg,
-        allow: NO_LINE_CATS.includes(k) && other.length ? ['included', 'na', 'recorded'] : ['included', 'na'],
+      const own = NO_LINE_CATS.includes(k) ? [] : lines(k);
+      const inPkg = good.some(p => p.venId === v && (p.incl || []).includes(k) && recordedLine(rowById(ev, p.row)));   // the package's price recorded
+      add(`extra:${k}:${v || '-'}`, 'extra', (own.length > 0 && own.every(l => l[3])) || inPkg, EXTRA_EN[k], { venId: v, cat: k, inPkg,
+        allow: NO_LINE_CATS.includes(k) && other.length ? ['included', 'na', 'recorded', 'expected'] : ['included', 'na', 'expected'],
         basis: [k, own, inPkg, NO_LINE_CATS.includes(k) ? other : null] });
     }
   }
@@ -709,15 +740,25 @@ export function labourCostCheck(ev, expenses = [], now = new Date()) {
   }
   // 8. Work cancelled after the contractor was told: any charge? (S-A: cancelling never deletes cost). "Charge recorded"
   //    needs that contractor's cost on the event. The fingerprint holds the cancellation, the messages shown and attendance.
+  // CD-654-04: a charge is Recorded separately or Included in an existing expense only by naming that contractor's
+  // expenses on this event (their amounts are in the fingerprint: a change or deletion reopens it), else No charge or
+  // Bill expected later. Some other cost of that contractor is not proof the charge was counted.
   const sentOf = o => exposedMsgs(o).map(m => [m.v, m.kind, m.status]);
+  const venLinkable = v => expenses.filter(x => !x.draft && (x.venId || '') === v && toPaise(x.amt) > 0).map(x => x.id);
+  const linkedFp = ids => (ids || []).map(id => { const x = expenses.find(y => y.id === id && !y.draft); return x ? evidenceFp([x])[0] : [id, null]; });
+  const cxlItem = (key, o, en, basis, extra = {}) => { const linkable = venLinkable(o.venId);
+    add(key, 'cxl', false, en, { venId: o.venId, linkable, link: ['recorded', 'included'], allow: ['nocharge', 'expected', ...(linkable.length ? ['recorded', 'included'] : [])],
+      fpFor: dec => fingerprint([key, basis, ['recorded', 'included'].includes(dec?.d) ? linkedFp(dec.exp) : null]), ...extra }); };
+  const everTold = (o, l) => sentMsgs(o).some(m => m.kind !== 'cancel' && m.terms?.lines?.some(x => x.id === l.id && Number(x.qty) > 0));
   const attOn = (v, needIds) => att.filter(a => needIds.includes(a.need) && (rowById(ev, a.row)?.venId || '') === v).map(a => [a.need, a.row, a.n]);
   for (const o of ordersOf(ev)) {
-    const told = exposedMsgs(o).some(m => m.kind !== 'cancel'), allow = venCostP(ev, expenses, o.venId) > 0 ? ['nocharge', 'final'] : ['nocharge'];
+    const told = exposedMsgs(o).some(m => m.kind !== 'cancel');
     const needIds = (o.draft?.lines || []).filter(l => l.kind === 'shift').map(l => l.need);
-    if (o.cancel && told) add('cxl:' + o.id, 'cxl', false, 'Cancelled after the contractor was told: any charge?', { venId: o.venId, allow, basis: [o.cancel.at, sentOf(o), attOn(o.venId, needIds)] });
+    if (o.cancel && told) cxlItem('cxl:' + o.id, o, 'Cancelled after the contractor was told: any charge?', [o.cancel.at, sentOf(o), attOn(o.venId, needIds)]);
     else if (!o.cancel && told) for (const l of o.draft?.lines || []) {
       const n = l.kind === 'shift' ? needById(ev, l.need) : null;
-      if (n?.cancel && toldQty(o, l) > 0) add(`cxl:${o.id}:${l.id}`, 'cxl', false, 'Shift cancelled after the contractor was told: any charge?', { venId: o.venId, need: n.id, allow, basis: [n.cancel.at, toldQty(o, l), sentOf(o), attOn(o.venId, [n.id])] });
+      if (n?.cancel && toldQty(o, l) > 0) cxlItem(`cxl:${o.id}:${l.id}`, o, 'Shift cancelled after the contractor was told: any charge?', [n.cancel.at, toldQty(o, l), sentOf(o), attOn(o.venId, [n.id])], { need: n.id });
+      else if (l.gone && everTold(o, l)) cxlItem(`cxl:${o.id}:${l.id}`, o, 'Removed from the order after the contractor was told: any charge?', [l.gone, sentOf(o), l.kind === 'shift' ? attOn(o.venId, [l.need]) : null], l.kind === 'shift' ? { need: l.need } : {});
     }
   }
   // 9. Labour meals: recorded separately (linked to their expenses), included in the event's food costs, or not applicable
@@ -726,7 +767,7 @@ export function labourCostCheck(ev, expenses = [], now = new Date()) {
     const food = evExp.filter(x => x.cat === 'Raw Material').map(x => [x.id, toPaise(x.amt)]).sort();
     const linkable = evExp.filter(x => x.cat !== 'Labour').map(x => x.id);
     const linked = ids => (ids || []).map(id => { const x = evExp.find(y => y.id === id); return x ? [id, toPaise(x.amt), x.cat, x.head || ''] : [id, null]; });
-    add('meals', 'meals', false, 'Meals for labour', { linkable, allow: ['na', ...(food.length ? ['included'] : []), ...(linkable.length ? ['recorded'] : [])],
+    add('meals', 'meals', false, 'Meals for labour', { linkable, link: ['recorded'], allow: ['na', ...(food.length ? ['included'] : []), ...(linkable.length ? ['recorded'] : [])],
       fpFor: dec => fingerprint(['meals', dec?.d === 'recorded' ? linked(dec.exp) : dec?.d === 'included' ? food : null]) });
   }
   // 10. A hand-typed expense the labour sheet may already cover (G-14): explained, or marked additional on the expense
@@ -734,7 +775,7 @@ export function labourCostCheck(ev, expenses = [], now = new Date()) {
   for (const x of labourDuplicates(ev, expenses, keys))
     add('dup:' + x.id, 'dup', false, 'May duplicate the labour sheet', { venId: x.venId || '', exp: x.id, basis: [x.id, toPaise(x.amt), x.cat, x.head || '', x.venId || ''] });
   // Lines a rolled-back 6.4.0 changed after 6.5.0 last wrote them: to review (§3.3)
-  for (const d of datedDrift(ev)) add('drift:' + d.row, 'drift', false, d.gone ? 'A dated line was removed in an older version' : 'Changed in an older version: ' + d.fields.join(', '), { row: d.row, basis: [d.to || null, d.from || null] });
+  for (const d of datedDrift(ev)) add('drift:' + d.row, 'drift', false, d.gone ? 'A dated line was removed in an older version' : 'Changed in an older version: ' + d.fields.join(', '), { row: d.row, undated: true, basis: [d.to || null, d.from || null] });
 
   // Resolve each item: data, or the latest decision for its key, still allowed now, with the same fingerprint (S-F)
   const seen = new Set();
@@ -753,8 +794,9 @@ export function decide(item, d, reason = '', at = new Date().toISOString(), { ex
   if (!(item.allow || ALLOWED[item.kind] || []).includes(d)) throw new Error('This decision does not apply here');
   if (REASON_NEEDED.includes(d) && !String(reason).trim()) throw new Error('Please give a reason');
   const ids = [...new Set(exp)];
-  if (item.kind === 'meals' && d === 'recorded' && (!ids.length || ids.some(id => !(item.linkable || []).includes(id)))) throw new Error('Choose the expenses the labour meals were recorded under');
-  const rec = { key: item.key, d, reason: String(reason).trim().slice(0, 200), at, ...(item.kind === 'meals' && d === 'recorded' ? { exp: ids } : {}) };
+  const linked = (item.link || []).includes(d);
+  if (linked && (!ids.length || ids.some(id => !(item.linkable || []).includes(id)))) throw new Error(item.kind === 'meals' ? 'Choose the expenses the labour meals were recorded under' : 'Choose the expenses the charge is recorded in');
+  const rec = { key: item.key, d, reason: String(reason).trim().slice(0, 200), at, ...(linked ? { exp: ids } : {}) };
   return { ...rec, fp: item.fpFor ? item.fpFor(rec) : item.fp };
 }
 /* For reconciliation (Stage 4: joined into reconBlockers and reconciledIds): an event with a v6.5.0 labour plan or orders
@@ -762,8 +804,11 @@ export function decide(item, d, reason = '', at = new Date().toISOString(), { ex
 export function labourBlockers(ev, expenses, now = new Date()) { return labourSummary(ev, expenses, now).blockers; }
 function blockersOf(chk) {
   if (!chk.applies || !chk.open.length) return [];
-  const pending = chk.pending.length, rest = chk.open.length - pending;
+  // CD-654-02: shifts still to come after the event started block reconciliation under their own words; Home's pending
+  // work does not list an event for them alone (it is not a cost to check yet)
+  const pending = chk.pending.length, later = chk.open.filter(i => i.later).length, rest = chk.open.length - pending - later;
   return [...(rest ? [{ en: `${rest} labour cost item${rest > 1 ? 's' : ''} to resolve`, mr: `मजुरीच्या खर्चाच्या ${rest} बाबी बाकी`, labour: true }] : []),
+    ...(later ? [{ en: `Labour work still to come (${later} shift${later > 1 ? 's' : ''})`, mr: `मजुरीचे काम अजून बाकी (${later})`, later: true, labour: true }] : []),
     ...(pending ? [{ en: 'Costs pending – labour bill expected', mr: 'खर्च बाकी – मजुरीचे बिल यायचे आहे', pending: true, labour: true }] : [])];
 }
 /* What a reconciliation of the labour costs rested on: each item, whether it was resolved, and the decision that did it.

@@ -197,7 +197,7 @@ const DATA = { version: 'ffv2', photos: [], vPays: [], cPays: [],
   await test('G: "Final amount confirmed" is offered only with that contractor\'s cost recorded; paid directly is not a way to omit it', async () => {
     const c = await check('F1');
     assert.deepEqual(c.allow['bill:ka'], ['final', 'paiddirect', 'expected', 'nocharge']); assert.deepEqual(c.allow['bill:kd'], ['expected', 'nocharge']);
-    assert.deepEqual(c.allow['cxl:' + orders.fd], ['nocharge'], 'no charge recorded for kd, so "charge recorded" is not offered');
+    assert.deepEqual(c.allow['cxl:' + orders.fd], ['nocharge', 'expected'], 'no expense of kd to name, so "recorded" / "included" are not offered (CD-654-04)');
     await openSheet('F1'); await view('costs');
     const btns = await p.locator('#lab-check [data-chk="bill:kd"] [data-chk-d]').evaluateAll(b => b.map(x => x.dataset.chkD));
     assert.deepEqual(btns, ['expected', 'nocharge']);
@@ -227,8 +227,8 @@ const DATA = { version: 'ffv2', photos: [], vPays: [], cPays: [],
     assert.ok(!c.open.includes('extra:travel:kd'), 'kd\'s transport is now recorded');
     for (const k of ['fee', 'loading', 'other', 'overtime']) assert.ok(c.open.includes(`extra:${k}:kd`), k + ' still open');
     assert.deepEqual(c.allow['bill:kd'], ['final', 'paiddirect', 'expected', 'nocharge'], 'kd now has a cost recorded');
-    assert.deepEqual(c.allow['extra:loading:ka'], ['included', 'na', 'recorded'], 'ka has an other-work line it can be recorded on');
-    assert.deepEqual(c.allow['extra:loading:kb'], ['included', 'na'], 'kb has none');
+    assert.deepEqual(c.allow['extra:loading:ka'], ['included', 'na', 'recorded', 'expected'], 'ka has an other-work line it can be recorded on');
+    assert.deepEqual(c.allow['extra:loading:kb'], ['included', 'na', 'expected'], 'kb has none');
   });
   await test('packages: an invalid package stops covering its lines and reopens them; put right, the check is as before', async () => {
     const before = (await check('F1')).open;
@@ -346,8 +346,11 @@ const DATA = { version: 'ffv2', photos: [], vPays: [], cPays: [],
       const v = put(LO.prepareMessage(e, r.orderId, 'Namaste! Labour order: sample', t)).v; put(LO.exposeMessage(e, r.orderId, v, 'opened', t)); put(LO.markSent(e, r.orderId, v, t));
       put(LO.cancelOrder(e, r.orderId, 'Event changed', t)); await db.putChecked('events', e, ev); return r.orderId; }, { GHATI });
     assert.deepEqual((await dump()).expenses.filter(v => v.evId === 'F1').map(({ _rev, ...v }) => v), before, 'no expense removed or changed');
-    const c = await check('F1'); assert.ok(c.open.includes('cxl:' + oid)); assert.deepEqual(c.allow['cxl:' + oid], ['nocharge', 'final'], 'ka has cost recorded: "Charge recorded" is offered');
-    await decideIn('F1', [['cxl:' + oid, 'final']]); assert.ok(!(await check('F1')).open.includes('cxl:' + oid));
+    const c = await check('F1'); assert.ok(c.open.includes('cxl:' + oid)); assert.deepEqual(c.allow['cxl:' + oid], ['nocharge', 'expected', 'recorded', 'included'], 'ka has expenses to name: recorded / included are offered (CD-654-04)');
+    await assert.rejects(decideIn('F1', [['cxl:' + oid, 'final']]), /does not apply/, 'some cost of ka is not proof of the charge');
+    await assert.rejects(decideIn('F1', [['cxl:' + oid, 'included']]), /Choose the expenses/, 'the expense it is included in must be named');
+    const kaX = (await dump()).expenses.find(v => v.evId === 'F1' && v.venId === 'ka' && v.cat === 'Labour').id;
+    await decideIn('F1', [['cxl:' + oid, 'included', '', [kaX]]]); assert.ok(!(await check('F1')).open.includes('cxl:' + oid));
   });
   await test('readiness and the cost check, run again and again, never change the event, expenses, payments or orders', async () => {
     const before = await dump();

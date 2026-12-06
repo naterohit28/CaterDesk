@@ -136,9 +136,10 @@ const DATA = { version: 'ffv2', photos: [], vPays: [], cPays: [],
       const times = [-61000, -1000, 0, 1000, 30000, 59999, 60000, 3600000];
       return times.map(dt => { const now = new Date(start + dt); LO.labourSummary(ev, xs, now);
         const cached = LO.labourSummary(ev, xs, now), fresh = LO.labourSummary(ev, xs, now, { fresh: true }), raw = LO.labourCostCheck(ev, xs, now);
-        return { dt, same: JSON.stringify(cached) === JSON.stringify(fresh), att: raw.open.some(i => i.key === 'need:' + NA), blocked: cached.blockers.length > 0, rawBlocked: raw.open.length > 0 }; }); }, { NA: built.NA });
+        return { dt, same: JSON.stringify(cached) === JSON.stringify(fresh), att: raw.open.some(i => i.key === 'need:' + NA && !i.later), later: raw.open.some(i => i.key === 'need:' + NA && i.later), blocked: cached.blockers.length > 0, rawBlocked: raw.open.length > 0 }; }); }, { NA: built.NA });
     for (const c of r) { assert.ok(c.same, `at ${c.dt} ms: remembered = fresh`); assert.equal(c.blocked, c.rawBlocked, `at ${c.dt} ms: same as the check itself`); }
     assert.deepEqual(r.map(c => c.att), [false, false, true, true, true, true, true, true], 'attendance is asked for from 06:00 exactly');
+    assert.deepEqual(r.map(c => c.later), [true, true, false, false, false, false, false, false], 'before 06:00 on the event day it is open as work still to come (CD-654-02)');
   });
   await test('48 h and 24 h warnings change at the exact minute, on Home without a reload', async () => {
     const due = t => p.evaluate(async t => { const db = await import('./db.js'), LO = await import('./labour-orders.js');

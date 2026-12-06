@@ -2409,9 +2409,10 @@ function labNeedEdit(needId, k, v) { return labPlanDo(ev => LO.editNeed(ev, need
 const LAB_D = { final: ['Final amount confirmed', 'अंतिम रक्कम पक्की'], paiddirect: ['Paid directly (cost recorded)', 'थेट दिले (खर्च नोंदला)'],
   expected: ['Bill expected later', 'बिल यायचे आहे'], nocharge: ['No charge', 'शुल्क नाही'], na: ['Not applicable', 'लागू नाही'],
   included: ['Included in the rate', 'दरात समाविष्ट'], recorded: ['Recorded on the other-work line', 'इतर कामात नोंदले'], extra: ['It is extra', 'जादा आहे'],
-  distinct: ['Not a duplicate', 'दुहेरी नाही'] };
+  distinct: ['Not a duplicate', 'दुहेरी नाही'], undated: ['Accept the total without days', 'दिवसांशिवाय एकूण मान्य'] };
 const labDLabel = (it, d) => it.kind === 'meals' ? ({ recorded: ['Recorded separately', 'वेगळे नोंदले'], included: ['Included in food costs', 'जेवणाच्या खर्चात'], na: ['Not applicable', 'लागू नाही'] })[d]
-  : it.kind === 'pkgover' && d === 'included' ? ['Included in the package', 'पॅकेजमध्ये'] : it.kind === 'cxl' && d === 'final' ? ['Charge recorded', 'शुल्क नोंदले'] : LAB_D[d];
+  : it.kind === 'pkgover' && d === 'included' ? ['Included in the package', 'पॅकेजमध्ये'] : it.kind === 'cxl' && d === 'recorded' ? ['Charge recorded separately', 'शुल्क वेगळे नोंदले'] : it.kind === 'cxl' && d === 'included' ? ['Included in an existing expense', 'आधीच्या खर्चात समाविष्ट']
+  : it.kind === 'extra' && d === 'expected' ? ['Amount expected later', 'रक्कम यायची आहे'] : LAB_D[d];
 const LAB_PKG_WHY = { 'price-removed': ['Its price line was removed.', 'किंमतीची ओळ काढली.'], 'no-price': ['Its price line has no charge, or is not by order.', 'किंमतीच्या ओळीत रक्कम नाही.'],
   contractor: ['Its price line is another contractor’s.', 'किंमतीची ओळ दुसऱ्या ठेकेदाराची.'], empty: ['It covers no shift.', 'कोणतीही शिफ्ट नाही.'],
   cover: ['It covers a line that is not this contractor’s, or was removed.', 'दुसऱ्याची किंवा काढलेली ओळ.'], overlap: ['A shift is in two packages.', 'एक शिफ्ट दोन पॅकेजमध्ये.'] };
@@ -2430,12 +2431,14 @@ function renderLabCheck(ev) {
   if (!chk.applies) { box.innerHTML = ''; return; }
   if (labChk && !chk.open.some(i => i.key === labChk.key)) labChk = null;
   const form = it => `<div class="lab-chk-form">${LO.REASON_NEEDED.includes(labChk.d) ? `<div class="field" style="margin:var(--s2) 0 0"><label for="lab-chk-reason">${tr('Reason', 'कारण')}</label><input type="text" id="lab-chk-reason" maxlength="200"></div>` : ''}
-      ${it.kind === 'meals' && labChk.d === 'recorded' ? `<div class="meta" style="margin-top:var(--s2)">${tr('Recorded under:', 'या खर्चात नोंदले:')}</div>${it.linkable.map(id => { const x = D.expenses.find(y => y.id === id);
+      ${(it.link || []).includes(labChk.d) ? `<div class="meta" style="margin-top:var(--s2)">${tr('Recorded under:', 'या खर्चात नोंदले:')}</div>${it.linkable.map(id => { const x = D.expenses.find(y => y.id === id);
         return `<label class="check-row"><input type="checkbox" data-chk-exp="${esc(id)}"><span data-nl>${esc(short(x?.head || x?.cat || ''))} · ${fmtCurrency(Number(x?.amt) || 0)}</span></label>`; }).join('')}` : ''}
       <div class="btn-row" style="margin-top:var(--s2)"><button type="button" class="btn-sm" data-chk-save="1">${tr(`Save: ${labDLabel(it, labChk.d)[0]}`, 'जतन')}</button><button type="button" class="btn-sm" data-chk-cancel="1">${tr('Cancel', 'रद्द')}</button></div></div>`;
   const item = it => `<div class="lab-chk" data-chk="${esc(it.key)}" data-chk-kind="${it.kind}">
       <div class="title-sm">${esc(it.en)}${it.pending ? ` <span class="chip due">${tr('costs pending', 'खर्च बाकी')}</span>` : it.stale ? ` <span class="chip neg">${tr('changed since you decided', 'निर्णयानंतर बदल')}</span>` : ''}</div>
       ${labItemWho(ev, it) ? `<div class="meta" data-nl>${esc(labItemWho(ev, it))}</div>` : ''}
+      ${it.kind === 'drift' ? `<div class="meta">${tr('Place it by day again, or accept its total without days: the days then stay unverified.', 'पुन्हा दिवसानुसार लिहा, किंवा दिवसांशिवाय एकूण मान्य करा: दिवस तपासलेले राहणार नाहीत.')}</div>` : ''}
+      ${it.kind === 'exp' ? `<div class="meta">${tr('Its expense is missing: save the sheet again, or record the bill.', 'खर्च नोंदलेला नाही: यादी पुन्हा जतन करा किंवा बिल नोंदवा.')}</div>` : ''}
       ${it.kind === 'pkg' ? `<div class="meta">${tr(...(LAB_PKG_WHY[it.why] || LAB_PKG_WHY.cover))} ${tr('Fix its price line or make the package again; until then its lines need their own rate.', 'किंमत ओळ दुरुस्त करा; तोपर्यंत ओळींना दर हवा.')}</div>` : ''}
       ${labChk?.key === it.key ? form(it) : `<div class="btn-row lab-chk-d">${it.allow.map(d => `<button type="button" class="btn-sm" data-chk-d="${d}">${tr(...labDLabel(it, d))}</button>`).join('')}${LAB_GO[it.kind] ? `<button type="button" class="btn-sm" data-action="lab-view" data-id="${LAB_GO[it.kind]}">${tr('Record attendance', 'हजेरी नोंदवा')}</button>` : ''}</div>`}
     </div>`;
@@ -2446,7 +2449,7 @@ async function labDecide(key, d) {
   const ev = labEvent(); if (!ev) return;
   if (labSnap !== labSnapOf()) { labErr('Save the sheet first, then decide – आधी यादी जतन करा'); return; }
   const it = LO.labourCostCheck(ev, D.expenses, new Date()).open.find(i => i.key === key); if (!it) return;
-  if ((LO.REASON_NEEDED.includes(d) || (it.kind === 'meals' && d === 'recorded')) && !(labChk?.key === key && labChk.d === d)) { labChk = { key, d }; labErr(''); renderLabCheck(ev); return; }
+  if ((LO.REASON_NEEDED.includes(d) || (it.link || []).includes(d)) && !(labChk?.key === key && labChk.d === d)) { labChk = { key, d }; labErr(''); renderLabCheck(ev); return; }
   const reason = q('lab-chk-reason')?.value || '', exp = [...q('lab-check').querySelectorAll('[data-chk-exp]:checked')].map(b => b.dataset.chkExp);
   let rec; try { rec = LO.decide(it, d, reason, labNow(), { exp }); } catch (e) { labErr(e.message); return; }
   const plan = LO.planOf(ev) || { needs: [], att: [], pkgs: [], review: [] };

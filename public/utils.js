@@ -1603,7 +1603,7 @@ export function pendingWork(events, expenses, now = today()) {
   const lab = past.filter(e => !(Number(e.labour?.billTotal) > 0) && noRate(e)), nl = lab.reduce((s, e) => s + noRate(e), 0);
   add('labour', lab, nl, `${nl} labour cost${nl > 1 ? 's' : ''} without a rate`, `${nl} मजुरीचा दर बाकी`);
   // v6.5.0 Stage 4: events whose labour cost check is still open (attendance, rates, final amounts, extras, packages, meals)
-  const chk = events.filter(e => e.date <= now && labOf(e).blockers.length).sort((a, b) => a.date.localeCompare(b.date));
+  const chk = events.filter(e => e.date <= now && labOf(e).blockers.some(b => !b.later)).sort((a, b) => a.date.localeCompare(b.date));
   add('labourcheck', chk, chk.length, `${chk.length} event${chk.length > 1 ? 's' : ''} with labour costs to check`, `${chk.length} कार्यक्रमांचा मजुरी खर्च तपासायचा`);
   // Past events with a bill, not reconciled (or reopened by a change)
   const rec = past.filter(e => billSet(e) && reconStatus(e, byEv.get(e.id) || []).state !== 'reconciled');

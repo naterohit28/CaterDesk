@@ -265,7 +265,10 @@ const { chromium } = require('playwright');
     });
     await test('a dated line changed in an older version is a cost check item until reviewed', () => {
       const ev = dated(); ev.labour.rows.find(r => r.id === 'GE').counts.e = 7; const item = L.labourCostCheck(ev, [], AFTER).items.find(i => i.key === 'drift:GE'); ok(item && !item.resolved);
-      ev.labourPlan.review.push(L.decide(item, 'final', '', T)); ok(L.labourCostCheck(ev, [], AFTER).items.find(i => i.key === 'drift:GE').resolved);
+      // CD-654-03: "Final" no longer applies; only an explained "accept the total without days", which leaves the days unverified
+      let refused = ''; try { L.decide(item, 'final', '', T); } catch (e) { refused = e.message; } ok(/does not apply/.test(refused));
+      ev.labourPlan.review.push(L.decide(item, 'undated', 'Contractor bill checked', T)); ok(L.labourCostCheck(ev, [], AFTER).items.find(i => i.key === 'drift:GE').resolved);
+      ok(!L.isDated(ev, 'GE') && L.unverifiedRows(ev).has('GE'));
     });
     await test('Stage 4 readiness: attendance changed in an older version is shown as unverified, not as recorded', () => {
       const ev = dated(); ev.labour.rows.find(r => r.id === 'GE').counts.e = 7;
