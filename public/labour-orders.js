@@ -771,17 +771,23 @@ function blockersOf(chk) {
 export function labourReconSig(ev, expenses, now = new Date()) { return sigOf(labourCostCheck(ev, expenses, now)); }
 const sigOf = chk => chk.applies ? fingerprint(chk.items.map(i => [i.key, i.resolved, i.resolved && !i.data && i.decision ? [i.decision.d, i.decision.fp] : null])) : '';
 // Both at once, from one run of the check (reconciliation needs both for every event it looks at)
-/* Home, Reports and reconciliation ask this for every event on each screen. The answer is kept per event record (a
-   saved change makes a new record) together with a stamp of that event's expenses and the minute, so any change to the
-   event, its costs or the time gives a fresh answer. Events with no labour plan or orders answer at once. */
+/* Home, Reports and reconciliation ask this for every event on each screen. The answer is remembered only while the
+   facts are the same: the stamp is the full content of the event record and of every one of its expenses, plus the
+   minute. Any change to either (attendance, a package, an order, a decision, an expense field, a restored backup, an
+   Undo, another window's save) or a new minute gives a fresh answer; nothing about the record's identity is trusted.
+   The check runs at the start of the minute (every labour time is to the minute, so this is the same answer the
+   check gives at any moment in that minute), so a remembered answer is always the one a fresh check would give.
+   One answer per event record object, held weakly: records that are replaced or deleted are released with them.
+   `{ fresh: true }` skips the memory (tests compare the two). Events with no labour plan or orders answer at once. */
 const summaryMemo = new WeakMap();
-export function labourSummary(ev, expenses, now = new Date()) {
+export function labourSummary(ev, expenses, now = new Date(), { fresh = false } = {}) {
   if (!ev || (!hasPlan(ev) && !ordersOf(ev).length)) return { applies: false, blockers: [], sig: '' };
-  const mine = expenses.filter(x => x.evId === ev.id);
-  const stamp = Math.floor(+now / 60000) + '|' + stable(mine.map(x => [x.id, x.amt, x.venId || '', x.cat || '', x.head || '', x.split || null, !!x.draft, !!x.additional, x._rev ?? null]));
-  const hit = summaryMemo.get(ev); if (hit && hit.stamp === stamp) return hit.out;
-  const chk = labourCostCheck(ev, mine, now), out = { applies: chk.applies, blockers: blockersOf(chk), sig: sigOf(chk) };
-  summaryMemo.set(ev, { stamp, out }); return out;
+  const mine = expenses.filter(x => x.evId === ev.id), minute = Math.floor(+now / 60000);
+  const stamp = minute + '|' + stable(ev) + '|' + stable(mine);
+  const hit = !fresh && summaryMemo.get(ev); if (hit && hit.stamp === stamp) return hit.out;
+  const chk = labourCostCheck(ev, mine, new Date(minute * 60000)), out = { applies: chk.applies, blockers: blockersOf(chk), sig: sigOf(chk) };
+  if (!fresh) summaryMemo.set(ev, { stamp, out });
+  return out;
 }
 
 /* ═════════════ 6b. Readiness before the event (Stage 4A) ═════════════
