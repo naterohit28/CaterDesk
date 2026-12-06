@@ -175,7 +175,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [],
     assert.equal(await text(), 'Namaste! Sample words', 'the edit is kept'); assert.equal(await p.locator('[data-lo-stale]').count(), 1);
     const n = (await order()).messages.length;
     await p.locator('#lo-modal [data-action="lo-copy"]').click(); await p.waitForTimeout(500);
-    assert.match(await p.locator('#lo-err').innerText(), /order changed after you edited/); assert.equal((await order()).messages.length, n);
+    assert.match(await p.locator('#lo-err').innerText(), /A box changed after you edited the message/); assert.equal((await order()).messages.length, n);
     await p.locator('[data-action="lo-reset-text"]').click(); await p.waitForTimeout(200);
     assert.match(await text(), /Boys – 20 \(Morning/); assert.equal(await p.locator('#lo-edited').isVisible(), false);
   });

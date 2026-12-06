@@ -28,7 +28,9 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
   const setLang = async l => { await p.locator('#drawer-toggle').click(); await p.locator(`[data-lang-set="${l}"]`).click(); await p.keyboard.press('Escape').catch(() => {}); await p.waitForTimeout(300); };
   const openEvent = async () => { await p.locator('#n-events:visible').click(); await p.waitForTimeout(300);
     await p.locator('#ev-list [data-action="evdetail"]', { hasText: 'Sample Client Wedding' }).first().click(); await p.waitForSelector('#tab-evdetail.active'); };
-  const opened = () => p.evaluate(() => new Promise(res => { setTimeout(() => res(''), 3000); window.open = u => { res(decodeURIComponent(u)); return {}; }; document.getElementById('btn-cm-wa').click(); }));
+  // 6.6.2: the words open in the check sheet first; its Send opens WhatsApp
+  const opened = () => p.evaluate(() => new Promise(res => { setTimeout(() => res(''), 4000); window.open = u => { res(decodeURIComponent(u)); return {}; }; document.getElementById('btn-cm-wa').click();
+    const go = () => { const b = document.querySelector('#ask-modal.active #ask-actions .btn-wa'); if (document.getElementById('wa-words') && b) b.click(); else setTimeout(go, 50); }; setTimeout(go, 50); }));
   await p.goto(BASE_URL); await p.waitForSelector('#kpi', { state: 'attached' });
   await p.evaluate(async d => { await (await import('./db.js')).importAllData(d, 'replace'); }, DATA());
   await p.reload(); await p.waitForSelector('#kpi', { state: 'attached' });
@@ -95,8 +97,11 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
     await p.locator('#cm-modal [data-action="close-modal"]').click(); await p.waitForTimeout(300);
   });
 
-  await test('sending a menu saved nothing', async () => {
-    assert.equal(JSON.stringify((await dump()).events), before);
+  await test('sending a menu changed nothing but the kept copy of what was given (6.6.2)', async () => {
+    await p.waitForTimeout(500);
+    const now = (await dump()).events.map(({ sentLog, _rev, ...e }) => e), was = JSON.parse(before).map(({ sentLog, _rev, ...e }) => e);
+    assert.deepEqual(now, was);
+    assert.ok((await dump()).events.some(e => (e.sentLog || []).every(x => x.kind === 'menu' && x.how === 'wa')));
     await p.locator('#lab-modal [data-action="close-modal"]').first().click(); await p.waitForTimeout(300);
     if (await p.locator('#ask-modal.active').count()) await p.locator('#ask-actions button').last().click();
     await p.waitForTimeout(300);

@@ -63,7 +63,7 @@ const DATA = { version: 'ffv2', photos: [], vendors: [], vPays: [], cPays: [],
   await test('totals only: hiding per-plate rates leaves just meals, items and the total', async () => {
     const text = await p.evaluate(async () => { const d = await (await import('./db.js')).exportAllData(); return d.events[0].quotes[0]; });
     await openQuote(); await p.locator('#quote-rates').uncheck(); await p.locator('[data-action="quote-share"]').click(); await p.waitForSelector('#ask-modal.active');
-    const msg = await p.locator('#ask-msg').innerText();
+    const msg = await p.locator('#wa-words').inputValue();
     assert.match(msg, /Breakfast: ₹6,125\nDinner: ₹7,20,000\nTransport: ₹8,000/, 'each line shows its amount'); assert.doesNotMatch(msg, /guests|×|₹800 /); assert.match(msg, /Total: ₹7,30,000/);
     await p.locator('#ask-actions button').last().click().catch(() => {}); await p.keyboard.press('Escape').catch(() => {});
     assert.equal(text.lines.length, 4);
@@ -149,7 +149,7 @@ const DATA = { version: 'ffv2', photos: [], vendors: [], vPays: [], cPays: [],
     assert.match(await p.locator('#quote-total').innerText(), /Subtotal\s*₹1,20,000\s*GST @ 5% on ₹1,20,000\s*₹6,000\s*Total incl\. GST\s*₹1,26,000/);
     await p.evaluate(() => { window.open = () => null; });
     await p.locator('[data-action="quote-share"]').click(); await p.waitForSelector('#ask-modal.active');
-    assert.match(await p.locator('#ask-msg').innerText(), /Counter setup: ₹20,000\n\nSubtotal: ₹1,20,000\nGST @ 5% on ₹1,20,000: ₹6,000\nTotal: ₹1,26,000/);
+    assert.match(await p.locator('#wa-words').inputValue(), /Counter setup: ₹20,000\n\nSubtotal: ₹1,20,000\nGST @ 5% on ₹1,20,000: ₹6,000\nTotal: ₹1,26,000/);
     await p.locator('#ask-actions button').first().click(); await p.waitForTimeout(300);
     await p.locator('[data-action="quote-sent"]').click(); await p.waitForTimeout(400);
     await p.selectOption('#quote-evidence', 'written'); await p.locator('[data-action="quote-accept"]').click(); await p.waitForSelector('#ask-modal.active');
@@ -186,7 +186,7 @@ const DATA = { version: 'ffv2', photos: [], vendors: [], vPays: [], cPays: [],
     await line(0, 'rate').fill('650'); await p.locator('#quote-lines [data-k="meal"]').first().evaluate(s => s);
     await p.evaluate(() => { window.open = () => null; });
     await p.locator('[data-action="quote-share"]').click(); await p.waitForSelector('#ask-modal.active');
-    assert.match(await p.locator('#ask-msg').innerText(), /^Quotation \(Option B, version 2\) – Sample Options/);
+    assert.match(await p.locator('#wa-words').inputValue(), /^Quotation \(Option B, version 2\) – Sample Options/);
     await p.locator('#ask-actions button').first().click(); await p.waitForTimeout(300);
     await p.locator('[data-action="quote-sent"]').click(); await p.waitForTimeout(400);
     let qs = (await p.evaluate(async () => (await import('./db.js')).exportAllData())).events.find(e => e.id === 'O').quotes;

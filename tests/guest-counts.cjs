@@ -34,7 +34,7 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [], vendors: [],
     await record(560, 'plates issued by 10 pm');
     let s = await status('dinner');
     assert.deepEqual([s.contracted, s.counted, s.extra, s.unrequested, s.requested], [500, 560, 60, 60, 0]);
-    await p.locator('[data-action="count-request"]').click(); await p.waitForTimeout(400);
+    await p.locator('[data-action="count-request"]').click(); await p.waitForSelector('#wa-words'); await p.locator('#ask-actions button').first().click(); await p.waitForTimeout(400);
     s = await status('dinner');
     assert.deepEqual([s.requested, s.accepted, s.billed, s.unrequested], [60, 0, 0, 0]);
     assert.equal((await ev()).billing, 405250, 'no bill change from a request');

@@ -32,7 +32,7 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [], expenses: [],
   const test = async (name, fn) => { try { await fn(); console.log(name + ' PASS'); } catch (e) { failed++; console.error(e); console.log(name + ' FAIL'); } };
   const dump = () => p.evaluate(async () => (await import('./db.js')).exportAllData());
   const order = async id => (await dump()).events.flatMap(e => e.orders || []).find(o => o.id === id);
-  const home = async () => { await p.reload(); await p.waitForSelector('#kpi .card'); await p.evaluate(() => { window.__opened = []; window.open = u => { window.__opened.push(u); return null; }; }); };
+  const home = async () => { await p.reload(); await p.waitForSelector('#kpi .card'); await p.evaluate(() => { window.__opened = []; window.open = u => { window.__opened.push(u); return {}; }; }); };
   const acts = id => p.locator(`#deliveries .dl-acts[data-order="${id}"]`);
   await p.goto(BASE_URL); await p.waitForSelector('#kpi .card');
   await p.evaluate(async d => { const db = await import('./db.js'); await db.importAllData(d); }, DATA);
@@ -52,7 +52,7 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [], expenses: [],
   });
 
   await test('Remind opens WhatsApp with the order details asking to confirm; it is recorded; the status does not change', async () => {
-    await acts('o1').locator('[data-action="order-remind"]').click(); await p.waitForTimeout(500);
+    await acts('o1').locator('[data-action="order-remind"]').click(); await p.waitForSelector('#wa-words'); await p.locator('#ask-actions .btn-wa').click(); await p.waitForTimeout(500);
     const url = await p.evaluate(() => window.__opened.at(-1)), msg = decodeURIComponent(url.split('text=')[1]);
     assert.match(url, /^https:\/\/wa\.me\/(91)?9000000001\?text=/);
     assert.match(msg, /^Namaste! A reminder for this order:\nCounter: Chaat\nItems: Pani Puri\nQuantity: 250 plates\nDate: .* \(Dinner\)\nReady by: 7:00 PM\nVenue: Sample Lawns\n\nPlease confirm everything is on track\. Thank you!$/);
@@ -79,9 +79,9 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [], expenses: [],
   await test('the order status sheet offers "Remind to confirm" for a sent order, not for a confirmed one', async () => {
     await p.reload(); await p.waitForSelector('#kpi .card'); await p.locator('#n-events:visible').click();
     await p.locator('#ev-list [data-action="evdetail"]:visible', { hasText: 'Sample Day After Party' }).first().click(); await p.waitForSelector('#menu-orders');
-    await p.evaluate(() => { window.__opened = []; window.open = u => { window.__opened.push(u); return null; }; });
+    await p.evaluate(() => { window.__opened = []; window.open = u => { window.__opened.push(u); return {}; }; });
     await p.locator('#menu-orders [data-action="order-status"]').first().click(); await p.waitForSelector('#ask-modal.active');
-    await p.locator('#ask-actions button', { hasText: 'Remind to confirm' }).click(); await p.waitForTimeout(500);
+    await p.locator('#ask-actions button', { hasText: 'Remind to confirm' }).click(); await p.waitForSelector('#wa-words'); await p.locator('#ask-actions .btn-wa').click(); await p.waitForTimeout(500);
     assert.match(decodeURIComponent(await p.evaluate(() => window.__opened.at(-1))), /A reminder for this order:[\s\S]*Items: Sev Puri/);
     assert.equal((await order('o4')).reminded.length, 1);
     await p.locator('#menu-orders [data-action="order-status"]').first().click(); await p.waitForSelector('#ask-modal.active');

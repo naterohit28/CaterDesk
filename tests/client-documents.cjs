@@ -69,7 +69,7 @@ const INTERNAL = /Chaat|Tandoor|Barbeque|Our kitchen|cost|margin|contribution|ve
   await test('sending the quote keeps its annexure; a later menu change and approval never alter it; the next version takes the new approved menu', async () => {
     await p.selectOption('#quote-annex', (await ev()).menuApproved[0].id);
     await p.locator('[data-action="quote-share"]').click(); await p.waitForSelector('#ask-modal.active');
-    const shareText = await p.locator('#ask-msg').innerText();
+    const shareText = await p.locator('#wa-words').inputValue();
     assert.match(shareText, /— Menu —\nMenu version 1 · approved[\s\S]*\*Lunch\* · 250 guests\n• Jeera Rice\n• Pani Puri\n• Dal Tadka \(Jain\)/);
     assert.doesNotMatch(shareText.slice(shareText.indexOf('— Menu —')), INTERNAL);
     await p.locator('#ask-actions button', { hasText: 'Cancel' }).click(); await p.waitForTimeout(300);
@@ -101,7 +101,7 @@ const INTERNAL = /Chaat|Tandoor|Barbeque|Our kitchen|cost|margin|contribution|ve
     await p.selectOption('#md-ver', 'draft'); await p.locator('#btn-md-print').click(); await p.waitForTimeout(300);
     assert.match((await printed()).text, /DRAFT – menu not yet approved by the client/);
     await p.selectOption('#md-ver', (await ev()).menuApproved[1].id);
-    await p.locator('#btn-md-wa').click(); await p.waitForTimeout(200);
+    await p.locator('#btn-md-wa').click(); await p.waitForSelector('#wa-words'); await p.locator('#ask-actions .btn-wa').click(); await p.waitForTimeout(200);
     const url = await p.evaluate(() => window.__opened.at(-1)), wa = decodeURIComponent(url.split('text=')[1]);
     assert.match(url, /^https:\/\/wa\.me\/919000000011\?text=|^https:\/\/wa\.me\/9000000011\?text=/);
     assert.match(wa, /^Menu for Sample Document Wedding – .*\n\nMenu version 2 · approved/); assert.doesNotMatch(wa, INTERNAL);
@@ -174,7 +174,7 @@ const INTERNAL = /Chaat|Tandoor|Barbeque|Our kitchen|cost|margin|contribution|ve
     for (const n of golden.slice(0, 3)) assert.doesNotMatch(withAnnex, new RegExp(n.replace(/[()]/g, '.')), 'no library dish list beside the approved menu');
     assert.match(annexOf(withAnnex), /Gulab Jamun/, 'the dishes come from the approved event menu');
     await p.locator('[data-action="quote-share"]').click(); await p.waitForSelector('#ask-modal.active');
-    const share = await p.locator('#ask-msg').innerText();
+    const share = await p.locator('#wa-words').inputValue();
     for (const n of golden.slice(0, 3)) assert.doesNotMatch(share, new RegExp(n.replace(/[()]/g, '.')));
     assert.match(share, /— Menu —[\s\S]*Gulab Jamun/);
     await p.locator('#ask-actions button').last().click(); await p.waitForTimeout(300);
@@ -195,7 +195,7 @@ const INTERNAL = /Chaat|Tandoor|Barbeque|Our kitchen|cost|margin|contribution|ve
     assert.match(preview, /Dinner[\s\S]*Dishes served at every meal \(listed below\)[\s\S]*Served at every meal[\s\S]*Mineral Water/i, preview);
     await p.locator('#btn-md-print').click(); await p.waitForTimeout(300);
     assert.match((await printed()).text, /Lunch[\s\S]*Dinner[\s\S]*Served at every meal/i);
-    await p.locator('#btn-md-wa').click(); await p.waitForTimeout(200);
+    await p.locator('#btn-md-wa').click(); await p.waitForSelector('#wa-words'); await p.locator('#ask-actions .btn-wa').click(); await p.waitForTimeout(200);
     const wa = decodeURIComponent((await p.evaluate(() => window.__opened.at(-1))).split('text=')[1]);
     assert.match(wa, /\*Dinner\*.*\n_Dishes served at every meal \(listed below\)_/, wa);
     await p.locator('#md-modal [data-action="close-modal"]').click();
@@ -278,7 +278,7 @@ const INTERNAL = /Chaat|Tandoor|Barbeque|Our kitchen|cost|margin|contribution|ve
     await q2.clock.setFixedTime(new Date('2026-11-23T19:00:00.000Z'));   // 24 Nov 00:30 IST
     await q2.locator('#md-ver').selectOption({ index: 0 }); await q2.locator('#btn-md-print').click(); await q2.waitForTimeout(200);   // an approved version printed…
     await q2.clock.setFixedTime(new Date('2026-11-24T19:00:00.000Z'));   // 25 Nov 00:30 IST
-    await q2.locator('#md-ver').selectOption('draft'); await q2.locator('#btn-md-wa').click(); await q2.waitForTimeout(200);   // …but the draft is what is sent
+    await q2.locator('#md-ver').selectOption('draft'); await q2.locator('#btn-md-wa').click(); await q2.waitForSelector('#wa-words'); await q2.locator('#ask-actions .btn-wa').click(); await q2.waitForTimeout(200);   // …but the draft is what is sent
     await q2.locator('#btn-md-sent').click(); await q2.waitForTimeout(600);
     assert.deepEqual([(await lastDoc()).date, (await lastDoc()).v], ['2026-11-25', 'draft'], 'the local day it was sent, never blank or an older print');
     // a malformed issue date is refused on restore

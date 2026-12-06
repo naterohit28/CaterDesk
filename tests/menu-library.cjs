@@ -91,7 +91,7 @@ const DATA = { version: 'ffv2', photos: [], vendors: [], vPays: [], cPays: [], e
     await p.locator('[data-action="quote-open"]').click(); await p.waitForSelector('#quote-modal.active');
     await p.locator('#quote-items').check(); await p.evaluate(() => { window.open = () => null; });
     await p.locator('[data-action="quote-share"]').click(); await p.waitForSelector('#ask-modal.active');
-    assert.match(await p.locator('#ask-msg').innerText(), /Breakfast \(Sample Breakfast Deluxe menu\): 350 guests × ₹260 = ₹91,000\n\s*• Poha\n\s*• Upma\n\s*• Masala Tea/);
+    assert.match(await p.locator('#wa-words').inputValue(), /Breakfast \(Sample Breakfast Deluxe menu\): 350 guests × ₹260 = ₹91,000\n\s*• Poha\n\s*• Upma\n\s*• Masala Tea/);
   });
 
   await test('backups: menus are included and restore exactly; a backup made before menus still verifies; bad menus are refused', async () => {
