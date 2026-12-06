@@ -1,6 +1,6 @@
 {
   "name": "caterdesk",
-  "version": "6.5.0",
+  "version": "6.6.0",
   "private": true,
   "description": "Offline expense app with isolated browser regression tests",
   "scripts": {
