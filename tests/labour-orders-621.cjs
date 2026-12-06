@@ -136,7 +136,8 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
     assert.equal(await p.locator('#lab-rows [data-lab="0"] [data-short]').count(), 1, '"short" flagged');
     assert.equal(await p.locator('#lab-rows [data-lab="3"] [data-no-rate]').count(), 1, 'rate not set flagged');
     assert.match(await sum(4).innerText(), /Specialist Cook[\s\S]*Sample Cook Team · Dinner · Dal Makhani · 2 people · Charge agreed[\s\S]*₹6,000/);
-    assert.equal(await p.locator('#lab-rows [data-lab="5"] [data-no-dishes]').count(), 1, 'a cook with no dishes is flagged');
+    assert.equal(await p.locator('#lab-rows [data-lab="5"] [data-no-dishes]').count(), 0, '6.6.0: the main cook with no dishes is not flagged');
+    assert.equal(await p.locator('#lab-rows [data-lab="5"] [data-whole-menu]').count(), 1, '6.6.0: the main cook cooks the whole menu');
     assert.equal(await p.locator('#lab-total').innerText(), '₹79,500', 'same total as before');
     await sum(1).click(); await p.waitForTimeout(300);
     assert.equal(await sum(1).getAttribute('aria-expanded'), 'true');

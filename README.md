@@ -4,7 +4,7 @@
 
 An offline-first app for catering events, expenses, vendor credit, client collections, menus and vendor orders. Business records stay in the device's browser storage; the hosted app also sends limited error diagnostics to its server.
 
-**Current source: v6.5.0 release candidate; hosted web build: v6.4.0 until the 6.5.0 release is approved.** Documentation checked on **6 December 2026**.
+**Current source and hosted web build: v6.6.0.** Documentation checked on **6 December 2026**.
 
 **Development status: Active — focused improvements (from v5.2.0).** v5.0.0 was the stable internal release (the owner's full 25-check event test passed on their Android phone, the owner confirmed the installed app, and the money is checked against hand-worked figures); 5.1.x then fixed defects found in use. Since the owner's development directive of 26 Nov 2026, small recording-first improvements ship one at a time, each in its own reviewed PR with tests, following [AGENTS.md](AGENTS.md) and the [product roadmap](docs/PRODUCT_ROADMAP.md). Financial rules, stored data and backups stay compatible; nothing is merged or released without the owner's approval.
 
@@ -34,16 +34,16 @@ Four things carry version numbers, and they are **independent**: the **hosted we
 
 | Component | State (checked 20 November 2026 unless noted) | Meaning |
 | --- | --- | --- |
-| Source (release candidate) | **6.5.0** | Current UI, data/export version, service worker and error reporter |
-| Service-worker release cache | `flavor-fusion-v2-cache-v122` | Installed web assets; this number is not the database schema version |
+| Source and hosted web app | **6.6.0** | Current UI, data/export version, service worker and error reporter |
+| Service-worker release cache | `flavor-fusion-v2-cache-v135` | Installed web assets; this number is not the database schema version |
 | Android wrapper in the owner's local workspace | **3.0.0**, versionCode **9** (inspected 3 November 2026) | APK package inspected locally; launches the hosted app, which can run 4.31.16 |
 | Android requirements for that local wrapper | min API **24**, target API **36** | Android 7.0+ and a compatible browser provider |
 | Latest GitHub Release with downloadable binaries | **2.4.7** | APK and desktop ZIP; later source tags do not imply newer binaries were uploaded |
 | Desktop package currently in the owner's `Apps/Desktop` folder | **2.4.7** | A static older bundle, not the current source build |
-| Desktop launcher source/instructions | **6.5.0** | Build a new bundle to use the current source on desktop; see the packaging caveat below |
+| Desktop launcher source/instructions | **6.6.0** | Build a new bundle to use the current source on desktop; see the packaging caveat below |
 | IndexedDB schema | **4** | Kept separate from application version changes |
 
-Do not relabel an older package as 6.5.0. Use the [release assets](https://github.com/naterohit28/CaterDesk/releases) and their verification files for the actual binary you distribute. Source tags and release downloads serve different purposes.
+Do not relabel an older package as 6.6.0. Use the [release assets](https://github.com/naterohit28/CaterDesk/releases) and their verification files for the actual binary you distribute. Source tags and release downloads serve different purposes.
 
 ## Current features
 
@@ -161,13 +161,13 @@ The APK is a **Trusted Web Activity** wrapper around the hosted site. It does no
 1. Keep a business-data backup.
 2. Obtain the intended APK from its actual release assets or the owner's prepared local package. Install over the existing app with the same package/signing identity.
 3. Open online to download updates. Check the **web build in Settings**, not just Android App info.
-4. After saving/closing entries, choose **Check for app updates → Reload saved app**, or reopen the app. The current source build is **6.5.0** (hosted: 6.4.0 until release).
+4. After saving/closing entries, choose **Check for app updates → Reload saved app**, or reopen the app. The current web build is **6.6.0**.
 
 A newer web release may reload automatically during the first 20 seconds of startup when no active form/save/overlay prevents it, at most once per release per session. Otherwise it waits for a later start or explicit reload. Refresh can also switch versions when no form/save is open. Service-worker cache mappings preserve matching assets for older open pages until navigation.
 
 Do not uninstall or clear browser/site storage to force an update. If Android rejects an APK, check package, versionCode and signing certificate before proceeding. The public certificate association is [`public/.well-known/assetlinks.json`](public/.well-known/assetlinks.json).
 
-The local wrapper currently has package version **3.0.0**, versionCode **9**, while the hosted app is **6.4.0** (source 6.5.0). That distinction is expected. The latest downloadable GitHub APK is older still; consult the version table rather than assuming a source tag includes a binary.
+The local wrapper currently has package version **3.0.0**, versionCode **9**, while the hosted app is **6.6.0**. That distinction is expected. The latest downloadable GitHub APK is older still; consult the version table rather than assuming a source tag includes a binary.
 
 ## Windows desktop testing
 
@@ -369,6 +369,7 @@ This is a short source-feature history, not a list of available binary downloads
 
 | Version | Main changes |
 | --- | --- |
+| 6.6.0 | **Hindi and cooks (owner, 6 Dec 2026).** Hindi (Devanagari) as a fifth interface language beside English, Marathi, both and Hinglish (`hd`; words not listed stay in English). Labour order messages in English, Marathi or Hindi (`lang: 'hi'`, worker types, shifts and meals named in Hindi). Dish and item names in Devanagari in Hindi and Marathi messages, only when every word is known (`devName`), stored names unchanged. Labour card: “+ Cook”, and Send menu / Order for each cook; the main cook gets the whole menu (other cooks' and ready-made dishes marked), a specialist only their dishes; no client name, rates or costs; nothing saved. A main cook with no dishes means the whole menu. Test `hindi-cook-menu`. Service-worker cache v135. |
 | 6.5.0 | **Labour deployment (release candidate, CTO Stages 1–5).** One Labour workspace per event with four views: Plan (workers needed by day and shift, including the day before, overnight and loading after midnight), Orders (saved WhatsApp orders per contractor with every version, reply, change and cancellation), Attendance (who came by day, shift, contractor and line) and Costs (the 6.4.0 sheet, still the only place labour money is made). Readiness warnings 48 h / 24 h before each contractor's own reporting time on Home and the event page. A labour cost check joined into the existing reconciliation: each contractor's final amount, five extras one by one, packages, cancellation charges, labour meals, possible duplicates, recorded-expense evidence and work still to come; an open item keeps the event out of reconciled costs and benchmarks. No new store or tab; `DB_VERSION` 4. Quick sheets unchanged. Register: `docs/LABOUR_STAGE_REGISTER.md`. |
 | 6.4.0 | **Labour orders (owner, 4 Dec 2026).** Tap Order beside a contractor on the event's labour card: a preview of one WhatsApp order per contractor with only their own workers (one contractor sending boys and PRO gets one order; two contractors for one worker type get one each). It asks for the people needed ("Asked for", or typed in the preview), never the attendance; shift, reporting time, date, instructions and ingredients are for the message only. Rates are off unless switched on. No client or event name, no private notes. Copy or WhatsApp; opening WhatsApp is not counted as sent. Nothing is saved and no expense, attendance, due or payment changes. Messages to vendors and contractors start with "Namaste!" without the saved name; an order saved before with the name is not treated as revised and its saved history is kept as it was. Each contractor's draft is separate and is cleared when the sheet closes; numbers must be whole, 1–10,000, and a date is required. |
 | 6.3.2 | **Corrections from the CTO reviews of #129 and 6.3.1.** Quote lines remember which extra they came from (`xid`, same 64-character limit as an extra's id, one line per extra; a copied or over-long reference is dropped, backups refuse duplicates), so same-named extras keep their own team details through accept, edit and removal; where an older quote line could be either of two same-named extras with different details, the owner is asked (or makes it a new extra) instead of the app guessing; a stale reference falls back to the one extra of that name; accepted quotations are never rewritten. Events with no cost recorded show the margin as not known (event page, Home, Reports, closing report), figures unchanged. Menu-review selectors each in their own standard-size field; paired fields share label and box rows (subgrid) and line up within 1px; guidance and validation errors at 14px; focus never under the Add bar. Design checks at 320–1280 px in English, Marathi, both and Hinglish, dark theme on more screens, tap-target overlap and list-row money. New test `review-632.cjs` |

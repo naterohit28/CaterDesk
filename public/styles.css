@@ -108,7 +108,7 @@ input, select, textarea { font-size: var(--fs-body); }
 .t-mr { display: block; font-size: 1em; color: var(--text-3); margin-top: 1px; }   /* 6.3.0: never smaller than the English it sits under */
 /* 6.3.0: inside a running line (a summary, "Next: …", "Our kitchen · 3 dishes ▸") the Marathi follows on the same line */
 .t-in > .t-mr, .t-flow .t-mr, .lab-sum .t-mr, .mo-ft .t-mr { display: inline; margin: 0 0 0 .3em; }
-html[data-lang="en"] .t-mr, html[data-lang="hi"] .t-mr { display: none; }
+html[data-lang="en"] .t-mr, html[data-lang="hi"] .t-mr, html[data-lang="hd"] .t-mr { display: none; }
 /* 6.3.0: inside a button, chip or coloured status the second language takes that control's own colour (grey on a
    filled button failed contrast, down to 1:1 on WhatsApp green) */
 button .t-mr, .btn .t-mr, .btn-sm .t-mr, .chip .t-mr, .f-chip .t-mr, [role="button"] .t-mr, .due .t-mr, .pos .t-mr, .neg .t-mr { color: inherit; }
@@ -174,7 +174,7 @@ html[data-lang="mr"] .t-mr { font-size: 1em; color: inherit; margin-top: 0; }
 .nav-mr { font-size: var(--fs-nav); font-weight: 500; opacity: .85; }
 /* 6.3.0: with very large text a label that cannot fit its tab ends in "…" (the icon still says which tab) instead of widening the page */
 .nav-en, .nav-mr { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-html[data-lang="en"] .nav-mr, html[data-lang="hi"] .nav-mr, html[data-lang="mr"] .nav-en { display: none; }
+html[data-lang="en"] .nav-mr, html[data-lang="hi"] .nav-mr, html[data-lang="hd"] .nav-mr, html[data-lang="mr"] .nav-en { display: none; }
 html[data-lang="mr"] .nav-mr { font-size: var(--fs-nav); opacity: 1; }
 
 .main {
@@ -393,7 +393,7 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 .note > .note-text { flex: 1 1 12rem; min-width: 0; }
 .wn-text > .t-en, .wn-text > .t-mr { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }   /* the full notes are one tap away */
 html[data-lang="both"] .wn-text > .t-en, html[data-lang="both"] .wn-text > .t-mr { -webkit-line-clamp: 2; }
-html[data-lang="en"] .wn-text > .t-mr, html[data-lang="hi"] .wn-text > .t-mr, html[data-lang="mr"] .wn-text > .t-en { display: none; }
+html[data-lang="en"] .wn-text > .t-mr, html[data-lang="hi"] .wn-text > .t-mr, html[data-lang="hd"] .wn-text > .t-mr, html[data-lang="mr"] .wn-text > .t-en { display: none; }
 .clip { color: var(--text-3); display: inline-flex; vertical-align: -3px; margin-left: 4px; }
 .amt-input { font-size: var(--fs-entry) !important; font-weight: 700 !important; min-height: 56px !important; }
 #exp-pay button[data-pay="credit"][aria-pressed="true"] { color: var(--due); }
@@ -997,3 +997,7 @@ span.mo-dish { cursor: default; text-decoration: none; }
 #lab-modal .lab-extra-btn { grid-column: 1 / -1; }
 @media (prefers-reduced-motion: reduce) { .lab-sum > svg { transition: none; } }
 .lab-dishes .f-chip { flex-shrink: 1; max-width: 100%; white-space: normal; height: auto; min-height: 36px; padding-top: 6px; padding-bottom: 6px; text-align: left; overflow-wrap: anywhere; }
+
+/* 6.6.0: a cook's Send menu and Order, on their own line under the cook (left edge in line with the text) */
+.row.lab-cook-row { border-bottom: 0; padding-bottom: var(--s2); }
+.lab-cook-btns { padding: 0 0 var(--s3) calc(38px + var(--s3)); border-bottom: 1px solid var(--line); }

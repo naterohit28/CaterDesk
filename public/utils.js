@@ -2101,3 +2101,50 @@ export function jobGuests(ev, r) {
   const s = r?.svc ? all.find(x => x.id === r.svc) : r?.meal ? all.find(x => x.meal === r.meal && x.main) : null;
   return Number(s?.guests) || Number(ev?.guests) || 0;
 }
+
+/* 6.6.0 (owner, 6 Dec 2026): dish and item names in Devanagari for Hindi and Marathi messages to cooks and contractors.
+   Names are typed in English letters ("Paneer Butter Masala"); a cook reading Hindi or Marathi gets "पनीर बटर मसाला".
+   Spelled as said, word by word, never translated. A name is written in Devanagari only when every word in it is
+   known; otherwise it is sent exactly as typed, so a name is never half-converted. Stored names never change. */
+const DEV_WORDS = {
+  // dishes, breads and rice
+  paneer: 'पनीर', butter: 'बटर', masala: 'मसाला', masale: 'मसाले', dal: 'दाल', daal: 'दाल', tadka: 'तड़का', tadaka: 'तड़का', fry: 'फ्राय', fried: 'फ्राइड',
+  jeera: 'जीरा', rice: 'राइस', pulao: 'पुलाव', pulav: 'पुलाव', biryani: 'बिरयानी', biriyani: 'बिरयानी', khichdi: 'खिचड़ी', bhaat: 'भात', bhat: 'भात',
+  puri: 'पूरी', poori: 'पूरी', roti: 'रोटी', chapati: 'चपाती', phulka: 'फुलका', naan: 'नान', nan: 'नान', kulcha: 'कुलचा', paratha: 'पराठा', parotha: 'पराठा',
+  rumali: 'रुमाली', tandoori: 'तंदूरी', tandoor: 'तंदूर', bhakri: 'भाकरी', thalipeeth: 'थालीपीठ', pav: 'पाव', paav: 'पाव', bun: 'बन', kulche: 'कुलचे', missi: 'मिस्सी', lachha: 'लच्छा',
+  makhani: 'मखनी', makhanwala: 'मखनवाला', tikka: 'टिक्का', kadai: 'कढ़ाई', kadhai: 'कढ़ाई', palak: 'पालक', matar: 'मटर', mutter: 'मटर', mattar: 'मटर', malai: 'मलाई',
+  kofta: 'कोफ्ता', korma: 'कोरमा', kurma: 'कुर्मा', shahi: 'शाही', handi: 'हांडी', lababdar: 'लबाबदार', bhurji: 'भुर्जी', chilli: 'चिली', chilly: 'चिली', chili: 'चिली',
+  aloo: 'आलू', alu: 'आलू', gobi: 'गोभी', gobhi: 'गोभी', bhindi: 'भिंडी', baingan: 'बैंगन', bharta: 'भरता', bharwa: 'भरवा', dum: 'दम', methi: 'मेथी',
+  chana: 'चना', chole: 'छोले', chhole: 'छोले', rajma: 'राजमा', kadhi: 'कढ़ी', kadi: 'कढ़ी', pakoda: 'पकोड़ा', pakora: 'पकोड़ा', pakode: 'पकोड़े', bhaji: 'भाजी', bhajiya: 'भजिया',
+  bhajji: 'भज्जी', vada: 'वड़ा', vade: 'वड़े', wada: 'वड़ा', batata: 'बटाटा', usal: 'उसळ', misal: 'मिसळ', pohe: 'पोहे', poha: 'पोहा', upma: 'उपमा', sheera: 'शीरा', sabudana: 'साबूदाना',
+  idli: 'इडली', dosa: 'डोसा', uttapam: 'उत्तपम', sambar: 'सांबर', sambhar: 'सांभर', rasam: 'रसम', chutney: 'चटनी', raita: 'रायता', salad: 'सलाद', papad: 'पापड़', pickle: 'अचार', achar: 'अचार',
+  curd: 'दही', dahi: 'दही', chaas: 'छाछ', taak: 'ताक', lassi: 'लस्सी', buttermilk: 'छाछ', soup: 'सूप', sweet: 'स्वीट', corn: 'कॉर्न', tomato: 'टमाटर', veg: 'वेज', mix: 'मिक्स', mixed: 'मिक्स',
+  vegetable: 'वेजिटेबल', vegetables: 'वेजिटेबल', sabji: 'सब्ज़ी', sabzi: 'सब्ज़ी', green: 'ग्रीन', dry: 'ड्राय', gravy: 'ग्रेवी', curry: 'करी', plain: 'प्लेन', steamed: 'स्टीम्ड',
+  hakka: 'हक्का', noodles: 'नूडल्स', manchurian: 'मंचूरियन', schezwan: 'शेज़वान', szechwan: 'शेज़वान', spring: 'स्प्रिंग', roll: 'रोल', rolls: 'रोल', triple: 'ट्रिपल',
+  pasta: 'पास्ता', pizza: 'पिज़्ज़ा', sandwich: 'सैंडविच', burger: 'बर्गर', momos: 'मोमोज़', momo: 'मोमो', crispy: 'क्रिस्पी', honey: 'हनी', garlic: 'गार्लिक', lemon: 'लेमन',
+  chaat: 'चाट', chat: 'चाट', pani: 'पानी', sev: 'सेव', bhel: 'भेल', ragda: 'रगड़ा', pattice: 'पैटीस', tikki: 'टिक्की', samosa: 'समोसा', kachori: 'कचौरी', dhokla: 'ढोकला',
+  khandvi: 'खांडवी', farsan: 'फरसाण', starter: 'स्टार्टर', starters: 'स्टार्टर', kebab: 'कबाब', kabab: 'कबाब', seekh: 'सीख', hara: 'हरा', bhara: 'भरा', cutlet: 'कटलेट', cheese: 'चीज़',
+  // sweets
+  gulab: 'गुलाब', jamun: 'जामुन', rasmalai: 'रसमलाई', rasgulla: 'रसगुल्ला', jalebi: 'जलेबी', rabdi: 'रबड़ी', rabri: 'रबड़ी', kheer: 'खीर', halwa: 'हलवा', halva: 'हलवा', gajar: 'गाजर',
+  moong: 'मूंग', basundi: 'बासुंदी', shrikhand: 'श्रीखंड', amrakhand: 'आम्रखंड', puranpoli: 'पूरणपोळी', puran: 'पूरण', poli: 'पोळी', modak: 'मोदक', laddoo: 'लड्डू', ladoo: 'लड्डू',
+  ladu: 'लाडू', barfi: 'बर्फ़ी', burfi: 'बर्फ़ी', peda: 'पेड़ा', kaju: 'काजू', katli: 'कतली', malpua: 'मालपुआ', imarti: 'इमरती', phirni: 'फिरनी', payasam: 'पायसम', kulfi: 'कुल्फ़ी',
+  ice: 'आइस', cream: 'क्रीम', icecream: 'आइसक्रीम', fruit: 'फ्रूट', fruits: 'फ्रूट', custard: 'कस्टर्ड', angoori: 'अंगूरी', kesar: 'केसर', badam: 'बादाम', pista: 'पिस्ता',
+  mango: 'मैंगो', aam: 'आम', ras: 'रस', aamras: 'आमरस', gud: 'गुड़', ghee: 'घी', boondi: 'बूंदी', motichoor: 'मोतीचूर', sheer: 'शीर', khurma: 'खुरमा', dessert: 'डेज़र्ट',
+  // drinks and others
+  tea: 'चाय', chai: 'चाय', coffee: 'कॉफ़ी', milk: 'दूध', water: 'पानी', juice: 'जूस', mocktail: 'मॉकटेल', cold: 'कोल्ड', drink: 'ड्रिंक', drinks: 'ड्रिंक्स', welcome: 'वेलकम',
+  jaljeera: 'जलजीरा', sharbat: 'शरबत', nimbu: 'नींबू', paan: 'पान', pan: 'पान', mukhwas: 'मुखवास', supari: 'सुपारी', onion: 'प्याज़', kanda: 'कांदा', mirchi: 'मिर्ची',
+  koshimbir: 'कोशिंबीर', amti: 'आमटी', varan: 'वरण', zunka: 'झुणका', pithla: 'पिठलं', solkadhi: 'सोलकढी', kurdya: 'कुरडया', shengdana: 'शेंगदाणा', upwas: 'उपवास', rajgira: 'राजगिरा',
+  and: 'और', with: 'के साथ', special: 'स्पेशल', punjabi: 'पंजाबी', chinese: 'चाइनीज़', south: 'साउथ', indian: 'इंडियन', maharashtrian: 'महाराष्ट्रीयन', jain: 'जैन', live: 'लाइव', counter: 'काउंटर',
+};
+// Marathi spellings where they differ from Hindi
+const DEV_MR = { dal: 'डाळ', daal: 'डाळ', rice: 'राईस', puri: 'पुरी', poori: 'पुरी', and: 'आणि', with: 'सह', pakoda: 'पकोडा', pakode: 'पकोडे', vada: 'वडा', vade: 'वडे', wada: 'वडा',
+  papad: 'पापड', curd: 'दही', tadka: 'तडका', tadaka: 'तडका', kadhi: 'कढी', kadi: 'कढी', kadai: 'कढई', kadhai: 'कढई', onion: 'कांदा', water: 'पाणी', pani: 'पाणी', tea: 'चहा', chai: 'चहा',
+  milk: 'दूध', pickle: 'लोणचे', achar: 'लोणचे', chaas: 'ताक', buttermilk: 'ताक', khichdi: 'खिचडी', ragda: 'रगडा', peda: 'पेढा', rabdi: 'रबडी', rabri: 'रबडी', gud: 'गूळ', tomato: 'टोमॅटो' };
+export function devName(name, lang) {
+  const text = String(name ?? '');
+  if (!['hi', 'mr'].includes(lang) || !text.trim() || /[ऀ-ॿ]/.test(text)) return text;
+  const parts = text.split(/([A-Za-z]+)/), word = w => { const k = w.toLowerCase(); return (lang === 'mr' && DEV_MR[k]) || DEV_WORDS[k] || ''; };
+  if (!parts.some((p, i) => i % 2 && p)) return text;
+  if (parts.some((p, i) => i % 2 && p && !word(p))) return text;   // an unknown word: the name as typed
+  return parts.map((p, i) => i % 2 ? word(p) : p).join('');
+}
