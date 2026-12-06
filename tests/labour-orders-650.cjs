@@ -304,7 +304,7 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [{ id: 'vp1', venI
   await test('Save & send saves first, then a separate tap opens WhatsApp; it is "opened", not sent', async () => {
     await openEvent(); await order('ka');
     await p.selectOption('#lo-s-b1', 'e'); await p.fill('#lo-t-b1', '15:00'); await p.selectOption('#lo-s-g1', 'm'); await p.waitForTimeout(150);
-    assert.match(await p.locator('#lo-text').textContent(), /^Namaste! Labour order:\n/);
+    assert.match(await p.locator('#lo-text').inputValue(), /^Namaste! Staff booking:\n/);
     await p.locator('#lo-wa').click(); await p.waitForSelector('#ask-modal.active');
     let e = await stored();
     assert.equal(e.labourOrders.length, 1, 'saved before WhatsApp opens'); assert.equal(e.labourOrders[0].messages[0].status, 'prepared');
@@ -350,14 +350,14 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [{ id: 'vp1', venI
     assert.equal(A.draft.lines.find(l => l.id === boys.id).qty, 16); assert.equal(B.draft.lines[0].qty, 4); assert.equal(B.draft.lines[0].need, boys.need);
     assert.equal(B.messages.length, 0, 'B is not told anything yet');
     assert.match(await status(), /Change not yet told/);
-    assert.match(await p.locator('#lo-text').textContent(), /^Namaste! Fewer people needed\. Updated labour order \(this replaces the earlier one\):[\s\S]*• Boys – 16 \(Evening, report 3:00 PM\)/);
+    assert.match(await p.locator('#lo-text').inputValue(), /^Namaste! Fewer people needed\. Updated staff booking \(this replaces the earlier one\):[\s\S]*• Boys – 16 \(Evening, report 3:00 PM\)/);
     assert.equal(await p.locator(`[data-action="lo-give"][data-id="${boys.id}"]`).count(), 0, 'nothing left to give');
   });
 
   await test('the reduction in Marathi: नमस्कार with no name; A still expects 20 until marked sent', async () => {
     await p.selectOption('#lo-lang', 'mr'); await p.waitForTimeout(150);
-    const t = await p.locator('#lo-text').textContent();
-    assert.match(t, /^नमस्कार! कमी मजूर हवेत\./); assert.match(t, /• बॉईज – 16 \(संध्याकाळ, हजर 3:00 PM\)/); assert.match(t, /कृपया उपलब्धता व संख्या कळवा/);
+    const t = await p.locator('#lo-text').inputValue();
+    assert.match(t, /^नमस्कार! कमी लोक हवेत\./); assert.match(t, /• बॉईज – 16 \(संध्याकाळ, हजर 3:00 PM\)/); assert.match(t, /कृपया उपलब्धता व संख्या कळवा/);
     await p.locator('[data-action="lo-copy"]').click(); await p.waitForTimeout(500);
     assert.equal((await p.evaluate(() => window.__copied)).at(-1), t);
     const e = await stored(), A = e.labourOrders.find(o => o.venId === 'ka'), m = A.messages.at(-1);
@@ -376,7 +376,7 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [{ id: 'vp1', venI
     assert.equal(await p.locator(`#lo-q-${key}`).inputValue(), '4'); assert.equal(await p.locator(`#lo-s-${key}`).inputValue(), 'e');
     assert.match(await status(), /Saved, not sent yet/);
     await p.locator('#lo-wa').click(); await ask('Send on WhatsApp');
-    assert.match((await opened()).at(-1), /^Namaste! Labour order:[\s\S]*• Boys – 4 \(Evening, report 3:00 PM\)/);
+    assert.match((await opened()).at(-1), /^Namaste! Staff booking:[\s\S]*• Boys – 4 \(Evening, report 3:00 PM\)/);
     assert.doesNotMatch((await opened()).at(-1), /– 10/, 'the line B had on the sheet was not added by itself');
   });
 
@@ -389,7 +389,7 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [{ id: 'vp1', venI
     await ask('Send on WhatsApp');
     const msg = (await opened()).at(-1);
     // The order's language is Marathi since the reduction: the cancellation is too, listing what A was last told
-    assert.match(msg, /^नमस्कार! मजूर ऑर्डर रद्द\.\n[\s\S]*कृपया पाठवू नका:\n• बॉईज – 16 \(संध्याकाळ, हजर 3:00 PM\)\n• घाटी – 8 \(सकाळ\)\n• चायनीज आचारी\n/);
+    assert.match(msg, /^नमस्कार! स्टाफ बुकिंग रद्द\.\n[\s\S]*कृपया पाठवू नका:\n• बॉईज – 16 \(संध्याकाळ, हजर 3:00 PM\)\n• घाटी – 8 \(सकाळ\)\n• चायनीज आचारी\n/);
     assert.doesNotMatch(msg, /Sample Kaka|Postponed/);
     assert.match(await status(), /cancellation opened – not marked sent/);
     await p.locator('#lo-status [data-action="lo-sent"]').click(); await p.waitForTimeout(400);

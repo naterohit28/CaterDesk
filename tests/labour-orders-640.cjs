@@ -39,7 +39,7 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [{ id: 'vp1', venI
     await p.evaluate(() => { window.__opened = []; window.open = u => { window.__opened.push(u); return {}; };
       window.__copied = []; navigator.clipboard.writeText = t => { window.__copied.push(t); return Promise.resolve(); }; }); };
   const order = async id => { await p.locator(`#lab-send [data-action="lab-send"][data-id="${id}"]`).click(); await p.waitForSelector('#lo-modal.active'); await p.waitForTimeout(200); };
-  const text = () => p.locator('#lo-text').textContent();
+  const text = () => p.locator('#lo-text').inputValue();
   const sent = () => p.evaluate(() => window.__opened.map(u => decodeURIComponent(u.split('text=')[1] || '')));
   // v6.5.0: Save & send saves, then WhatsApp opens from the "Send on WhatsApp" tap
   const saveSend = async () => { await p.locator('#lo-wa').click(); await p.waitForSelector('#ask-modal.active'); await p.locator('#ask-actions .btn-wa').click(); await p.waitForTimeout(400); };
@@ -56,16 +56,18 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [{ id: 'vp1', venI
   await test('one contractor gets one order with all their workers; requested numbers, never attendance', async () => {
     await order('ka');
     assert.equal(await p.locator('#lo-q-b1').inputValue(), '15', 'Asked for 15 is used');
-    assert.equal(await p.locator('#lo-q-p1').inputValue(), '', 'one came, nothing asked: not filled from attendance');
+    assert.equal(await p.locator('#lo-q-p1').inputValue(), '1', '6.6.1: the sheet\'s Evening 1 is still a plan (no cost recorded, event not started)');
     assert.equal(await p.locator('#lo-q-g1').inputValue(), '8', 'asked 8, 6 came: 8');
+    assert.equal(await p.locator('#lo-s-g1').inputValue(), '', 'a line with its cost recorded: its shift count is who came, never read into the order');
     const t = await text();
-    assert.match(t, /^Namaste! Labour order:\nDate: .*\nVenue: Sample Hall, Sample Area\n/);
-    assert.match(t, /• Boys – 15\n• PRO – \?\n• Ghati – 8\nTotal: 23 people/);
+    assert.match(t, /^Namaste! Staff booking:\nDate: .*\nVenue: Sample Hall, Sample Area\n/);
+    assert.match(t, /• Boys – 15\n• PRO – 1 \(Evening\)\n• Ghati – 8\nTotal: 24 people/);
     assert.match(t, /Cooking work:\n• Chinese Cook – 3 people · Dinner · Hakka Noodles, Veg Manchurian · 300 guests/);
     assert.doesNotMatch(t, /Sample Second Boys|– 10|Travel|fare/i, 'only this contractor\'s workers, no fare line');
   });
 
   await test('a missing number blocks Copy and WhatsApp and points at the box', async () => {
+    await p.fill('#lo-q-p1', ''); await p.waitForTimeout(100);
     await p.selectOption('#lo-s-b1', 'e'); await p.selectOption('#lo-s-p1', 'e'); await p.selectOption('#lo-s-g1', 'm');   // v6.5.0: shifts are required too
     await p.locator('#lo-wa').click(); await p.waitForTimeout(200);
     assert.equal((await sent()).length, 0, 'nothing opened');
@@ -91,7 +93,7 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [{ id: 'vp1', venI
   await test('WhatsApp opens with the order (no name after Namaste, no client or private details); saved, no money changed', async () => {
     await saveSend();
     const url = await p.evaluate(() => window.__opened.at(-1));
-    assert.match(url, /^https:\/\/wa\.me\/(91)?9000000201\?text=Namaste!%20Labour%20order/);
+    assert.match(url, /^https:\/\/wa\.me\/(91)?9000000201\?text=Namaste!%20Staff%20booking/);
     const msg = (await sent()).at(-1);
     assert.doesNotMatch(msg, /Sample Kaka Contractor|Sample Secret Gala|9111111111|SECRET-NOTE|PRIVATE-COOK-NOTE|300000|Sample Second Boys|₹/);
     await p.locator('[data-action="lo-copy"]').click(); await p.waitForTimeout(200);

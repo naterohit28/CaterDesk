@@ -69,12 +69,11 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
     assert.match(await row.locator('[data-lab-usual]').innerText(), /Use usual rate ₹700/);
     await row.locator('[data-lab-usual]').click(); await p.waitForTimeout(150);
     assert.equal(await row.locator('[data-k="rate"]').inputValue(), '700');
-    await row.locator('[data-k="asked"]').fill('8'); await row.locator('[data-k="c-f"]').fill('7');
+    assert.equal(await row.locator('[data-k="asked"]').count(), 0, '6.6.1: no separate Asked for box on a new line'); await row.locator('[data-k="c-f"]').fill('7');
     await p.locator('#btn-save-lab').click(); await p.waitForTimeout(700);
     if (await p.locator('#ask-modal.active').count()) await p.locator('#ask-actions button').first().click();
     const ev = (await dump()).events.find(e => e.id === 'E');
-    assert.deepEqual([ev.labour.rows[0].asked, ev.labour.rows[0].rate, ev.labour.rows[0].counts], [8, 700, { f: 7 }]);
-    assert.match((await p.locator('#labour-card').innerText()).replace(/\s+/g, ' '), /asked 8 1 short/);
+    assert.deepEqual([ev.labour.rows[0].asked, ev.labour.rows[0].rate, ev.labour.rows[0].counts], [undefined, 700, { f: 7 }]);
   });
 
   await test('a backup with a bad asked-for count is refused', async () => {
