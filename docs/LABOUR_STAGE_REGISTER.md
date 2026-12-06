@@ -177,5 +177,18 @@ Older assertions changed for this (deliberate): `labour-stage4` scenario 17 and 
 - **Labour meals:** the "Recorded separately" decision is linked to the existing expense category it was recorded under.
 - Every reconciliation and historical-costing consumer respects open labour items: `reconBlockers`, `reconciledIds` and its users (usual costs, cost checklist, benchmarks, reports).
 
+## Stage 5 (release verification, feature freeze): changes
+Only release-blocking defects and release preparation. Base: `main` at `96cb941`.
+
+| Change | Commit | Tests |
+|---|---|---|
+| R1: a sheet-linked expense counts as evidence only if it is on this event, for this line's category and head, and this contractor (`lineEvidence`); otherwise a hand-typed expense for the same item and contractor | `02dea0a` | `labour-cd654` "R1 a sheet-linked expense is evidence only while…" |
+| R1: cook transport (a cooking line's fare not included in the rate) needs its own evidence, separate from cook labour | `02dea0a` | `labour-cd654` "R1 a cook by order with separately charged transport…" |
+| R1: two contractors on one requirement at different times: one contractor's attendance no longer closes the other's later shift ("Work still to come" per contractor) | `02dea0a` | `labour-cd654` "R1 two contractors on one shift at different times…" |
+| `main` merged in (design document revision 5 only, PR #134) | `5cb19e0` | none (document) |
+| Version 6.5.0: all pins, service-worker cache v134, What's new (English and Marathi), changelog, roadmap; 6.4.0 added to the upgrade test | `2489639` | `whats-new`, `release-update`, `diagnostics-redaction`, `desktop-package`, `sw-cache-cleanup`, `update-from-4313` |
+
+The three R1 tests fail 3 of 3 against `823a18d` and pass now. No other behaviour changed; no assertion was weakened. PR #136 (6.4.1 section spacing, cache v133) stays a separate PR; whichever merges second takes the higher cache number.
+
 ## Throughout
 - **J.** Paid expenses, credit balances, payment allocations, shared bills and historical costs are preserved; checked with before/after comparisons in every money test.
