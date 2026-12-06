@@ -103,6 +103,7 @@
         <button type="button" data-lang-set="both" aria-pressed="false">Both</button>
         <button type="button" data-lang-set="mr" aria-pressed="false" lang="mr">मराठी</button>
         <button type="button" data-lang-set="hi" aria-pressed="false">Hinglish</button>
+        <button type="button" data-lang-set="hd" aria-pressed="false" lang="hi">हिंदी</button>
       </div>
     </div>
 
@@ -690,7 +691,7 @@
     <div id="lab-rows"></div>
     <div class="btn-row" style="margin:var(--s2) 0 var(--s4)">
       <button type="button" class="btn btn-secondary" id="btn-lab-add">+ Workers – मजूर</button>
-      <button type="button" class="btn btn-secondary" id="btn-lab-cook">+ Cook by order – आचारी</button>
+      <button type="button" class="btn btn-secondary" id="btn-lab-cook">+ Cook – आचारी</button>
       <button type="button" class="btn btn-secondary lab-extra-btn" id="btn-lab-extra">+ Fare / fee – गाडी भाडे</button>
     </div>
     <button type="button" class="btn btn-ghost" id="btn-lab-copy" hidden style="width:100%;margin:-8px 0 var(--s4)">Copy last event's sheet – मागील यादी</button>
@@ -708,6 +709,26 @@
       <div class="amt-md" id="lab-total" style="align-self:center;flex:1">₹0</div>
       <button type="button" class="btn btn-primary" id="btn-save-lab">Save sheet – जतन</button>
     </div></div>
+  </div>
+</div>
+
+<!-- 6.6.0: send the menu to a cook (main cook: whole menu; specialist: their dishes). Nothing is saved. -->
+<div class="modal-ov" id="cm-modal">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cm-mtitle">
+    <div class="s-handle"></div>
+    <div class="s-head"><div class="s-title" id="cm-mtitle">Send menu to cook – आचाऱ्याला मेनू</div><button type="button" class="icon-btn" data-action="close-modal" aria-label="Close"><i data-ic="x"></i></button></div>
+    <div class="title-sm" id="cm-who" data-nl style="margin-bottom:var(--s2)"></div>
+    <div class="seg" role="group" aria-label="Which dishes" id="cm-what" style="margin-bottom:var(--s3)">
+      <button type="button" data-cm-what="whole" aria-pressed="true">Whole menu – पूर्ण मेनू</button>
+      <button type="button" data-cm-what="mine" aria-pressed="false">Only their dishes – फक्त त्यांचे</button>
+    </div>
+    <div class="field"><label for="cm-lang">Message language – संदेशाची भाषा</label><select id="cm-lang"><option value="en">English</option><option value="mr">मराठी</option><option value="hi">हिंदी</option></select></div>
+    <div class="meta" style="margin-bottom:var(--s2)">No client name, rates or costs are sent. – ग्राहकाचे नाव, दर पाठवले जात नाहीत</div>
+    <pre class="md-preview" id="cm-preview" data-nl></pre>
+    <div class="btn-row" style="margin-top:var(--s3)">
+      <button type="button" class="btn btn-secondary" id="btn-cm-copy">Copy – कॉपी</button>
+      <button type="button" class="btn btn-wa" id="btn-cm-wa">WhatsApp – पाठवा</button>
+    </div>
   </div>
 </div>
 
@@ -966,7 +987,7 @@
     <div class="field"><label for="lo-note">Instructions – सूचना</label><textarea id="lo-note" rows="2" maxlength="500" placeholder="optional, e.g. uniform, report at the back gate"></textarea></div>
     <label class="check-row" id="lo-ingr-f"><input type="checkbox" id="lo-ingr"><span>Ingredients provided by us – सामान आमचे</span></label>
     <label class="check-row" id="lo-rates-f"><input type="checkbox" id="lo-rates"><span>Show agreed rates – दर दाखवा</span></label>
-    <div class="field"><label for="lo-lang">Message language – संदेशाची भाषा</label><select id="lo-lang"><option value="en">English</option><option value="mr">मराठी</option></select></div>
+    <div class="field"><label for="lo-lang">Message language – संदेशाची भाषा</label><select id="lo-lang"><option value="en">English</option><option value="mr">मराठी</option><option value="hi">हिंदी</option></select></div>
     <pre class="notes-text" id="lo-text" data-nl style="white-space:pre-wrap;font:inherit;margin:var(--s2) 0 var(--s2);padding:var(--s3);border:1px solid var(--line);border-radius:12px"></pre>
     <div class="meta" id="lo-nothing" hidden>Nothing new to tell: this is the message they already have. – नवीन काही नाही.</div>
     <div class="field-error" id="lo-err" role="alert" hidden></div>

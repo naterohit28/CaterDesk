@@ -16,7 +16,7 @@ import {
   validate, EVENT_RULES, EXPENSE_RULES, PAYMENT_RULES, VENDOR_RULES, VPAY_RULES,
   calcEventReceived, calcEventPL, toPaise, EXTRA_CHARGES, extraAmountP, extrasTotalP, billParts, repeatServices, repeatTotalP, BILL_FROM, checkExtra, usualExtras, billSet, billingSplit, calcVendorBalance, normGstin, gstinValid, isOnCredit, isPerson, unpaidCredit, unpaidBills, billKeyOf, daysUntil, addDays,
   sliceByPeriod, eventsMissingCosts, costByCategory, costVsUsual, priceCreep, sumRupees,
-  RECON_CHECKS, ACTIVE_ORDER, COUNT_MEALS, COUNT_METHODS, countPolicyAgreed, countKey, contractedFor, guestCountStatus, addOrderMessage, nameFreeGreeting, markOrderMessage, labourCovers, billOrderIds, deliveredWithoutBill, labourDuplicates, splitParts, checkSplit, equalSplit, pastSuggestions, eventGuests, gstPaise, clientDue, clientDueP, quoteOption, quoteOptions, QUOTE_STATUS, quoteTotal, checkQuote, nextQuoteDraft, quoteSuperseded, settlementStatus, SETTLE_KINDS, booksCheck, STOCK, duplicateBill, repeatBill, repeatBills, billCandidates, findHeads, closureReport, pendingWork, paymentSchedule, keepPaidMilestones, PAY_WHEN, counterGuests, counterSuggestion, lastCounterPlan, priceForMargin, priceForMarkup, marginPct, mealPlanTotal, MEAL_ORDER, menuChangeImpact, eventStage, reconStatus, reconciledIds, reconBlockers, reconcileFields, reopenFields, parseMenu, menuText, dishCounter, dishSource, learnedDishes, kitchenDishes, dishesTaken, JOB_STAGES, jobStage, jobGuests, jobScope, usualLabourRate, syncServices, isUnassigned, eventServices, applyServices, dishProblem, DISH_CATS, FOOD_TYPES, DIET_TAGS, menuSinceApproved, menuDiff, approvedMenus, approvedVersion, menuSnapshot,
+  RECON_CHECKS, ACTIVE_ORDER, COUNT_MEALS, COUNT_METHODS, countPolicyAgreed, countKey, contractedFor, guestCountStatus, addOrderMessage, nameFreeGreeting, markOrderMessage, labourCovers, billOrderIds, deliveredWithoutBill, labourDuplicates, splitParts, checkSplit, equalSplit, pastSuggestions, eventGuests, gstPaise, clientDue, clientDueP, quoteOption, quoteOptions, QUOTE_STATUS, quoteTotal, checkQuote, nextQuoteDraft, quoteSuperseded, settlementStatus, SETTLE_KINDS, booksCheck, STOCK, duplicateBill, repeatBill, repeatBills, billCandidates, findHeads, closureReport, pendingWork, paymentSchedule, keepPaidMilestones, PAY_WHEN, counterGuests, counterSuggestion, lastCounterPlan, priceForMargin, priceForMarkup, marginPct, mealPlanTotal, MEAL_ORDER, menuChangeImpact, eventStage, reconStatus, reconciledIds, reconBlockers, reconcileFields, reopenFields, parseMenu, menuText, dishCounter, dishSource, learnedDishes, kitchenDishes, dishesTaken, devName, JOB_STAGES, jobStage, jobGuests, jobScope, usualLabourRate, syncServices, isUnassigned, eventServices, applyServices, dishProblem, DISH_CATS, FOOD_TYPES, DIET_TAGS, menuSinceApproved, menuDiff, approvedMenus, approvedVersion, menuSnapshot,
   generateInsights, isOverdue, hashPin, verifyPin, isLegacyPinHash
 } from './utils.js';
 
@@ -1552,17 +1552,19 @@ function labourCard(ev) {
   return `
     <div class="sec"><span class="sec-title">Labour – मजूर</span>
       ${rows.length ? `<button type="button" class="btn-sm" data-action="lab-add" aria-label="Add workers">${icon('plus', 16)}${tr('Add', 'जोडा')}</button>` : ''}
+      <button type="button" class="btn-sm" data-action="lab-cook" aria-label="Add a cook">${icon('plus', 16)}${tr('Cook', 'आचारी')}</button>
       <button type="button" class="btn-sm" data-action="lab-edit">${icon(rows.length ? 'pencil' : 'plus', 16)}${rows.length ? tr('Edit', 'बदला') : tr('Labour sheet', 'मजूर यादी')}</button></div>
     ${labourIssuesBlock(ev)}
     ${rows.length ? `<div class="card list" id="labour-card">${rows.map(r => `
-      <div class="row" style="min-height:52px">
+      <div class="row${isJob(r) ? ' lab-cook-row' : ''}" style="min-height:52px">
         <div class="row-ic">${icon(isExtra(r) ? (r.extra === 'travel' ? 'truck' : 'clipboard') : 'users', 18)}</div>
         <div class="row-body"><div class="title-sm trunc" data-nl>${esc(labName(r))}${r.venId ? `<span class="meta" data-lab-ven> · ${esc(venName(r.venId))}</span>` : ''}</div>
           <div class="meta">${isJob(r) ? `${stageChip(r)} ${tr('By order', 'ऑर्डरप्रमाणे')} · ${esc([jobWhat(r), jobText(r)].filter(Boolean).join(' · '))}` : isExtra(r)
             ? `${r.count > 1 ? `${r.count} × ` : ''}${r.rate > 0 ? fmtCurrency(r.rate) : ''}`
             : `${esc(shiftList(r))}${Number(r.asked) > 0 ? ` · ${tr(`asked ${r.asked}`, `मागितले ${r.asked}`)}${shortBy(r) ? ` <span class="due" data-short>${tr(`${shortBy(r)} short`, `${shortBy(r)} कमी`)}</span>` : ''}` : ''} · ${r.rate > 0 ? `${fmtCurrency(r.rate)} ${tr('each', 'प्रत्येकी')}` : ''}`}${r.rate > 0 || isJob(r) ? '' : ` <span class="due" data-no-rate>${tr('Rate not set', 'दर नाही')}</span>${labKept(ev, rows, r) ? `<span class="meta" data-kept> · ${tr('earlier amount still counted', 'आधीची रक्कम धरली')}</span>` : ''}`}</div></div>
         <div class="amt-sm">${(isJob(r) ? lineAmt(r) > 0 : r.rate > 0) ? fmtCurrency(lineAmt(r)) : labKept(ev, rows, r) ? fmtCurrency(labKept(ev, rows, r)) : '–'}</div>
-      </div>`).join('')}
+      </div>${isJob(r) ? `
+      <div class="row-btns lab-cook-btns" data-lab-cook="${esc(r.id)}"><button type="button" class="btn-sm" data-action="cook-menu" data-id="${esc(r.id)}">${icon('message', 16)}${tr('Send menu', 'मेनू पाठवा')}</button>${r.venId && loVens(ev).includes(r.venId) ? `<button type="button" class="btn-sm" data-action="lab-send" data-id="${esc(r.venId)}" aria-label="${esc(`Labour order for ${venName(r.venId)}`)}">${icon('message', 16)}${tr('Order', 'ऑर्डर')}</button>` : ''}</div>` : ''}`).join('')}
       ${adj ? `<div class="row" style="min-height:44px">
         <div class="row-ic">${icon('pencil', 18)}</div>
         <div class="row-body"><div class="title-sm">${tr('Bill adjustment', 'बिल फरक')}</div><div class="meta">${tr(`Contractor's bill ${fmtCurrency(bill)}`, `ठेकेदाराचे बिल ${fmtCurrency(bill)}`)}</div></div>
@@ -1579,6 +1581,80 @@ function labourCard(ev) {
           ${loVens(ev).includes(id) ? `<button type="button" class="btn-sm" data-action="lab-send" data-id="${esc(id)}" aria-label="${esc(`Labour order for ${venName(id)}`)}">${icon('message', 16)}${tr('Order', 'ऑर्डर')}</button>` : ''}
         </div>`; }).join('')}</div>` : ''}
     </div>` : `<div class="card pad"><div class="meta">${tr('Add workers by type with how many came for each shift — the app remembers your rates and saves the total as Labour expenses.', 'प्रकारानुसार प्रत्येक शिफ्टचे मजूर जोडा — दर लक्षात राहतात व एकूण खर्च म्हणून नोंदवला जातो.')}</div></div>`}`;
+}
+
+/* 6.6.0 (owner, 6 Dec 2026): send the menu to a cook on WhatsApp. The main cook gets the whole menu of the event, a
+   specialist cook only the dishes given to them on the labour sheet. English, Marathi or Hindi. Dish names are sent as
+   typed. Only what the cook needs: date, place, meal, guests, their people and time. No client name, rates or costs.
+   Nothing is saved: sending a menu makes no order, no expense and no change to the labour sheet. */
+const MAIN_COOK = 'Cook – स्वयंपाकी';
+const CM_WORDS = {
+  en: { hi: 'Namaste!', whole: 'Menu for cooking', mine: 'Your dishes to cook', date: 'Date', venue: 'Venue', guests: 'guests',
+    people: n => `${n} ${n === 1 ? 'person' : 'people'}`, team: 'Your team', report: 'report', other: 'by', outside: 'comes ready, not to cook',
+    work: 'Other work', close: 'Please confirm. Thank you!', none: 'No dishes yet' },
+  mr: { hi: 'नमस्कार!', whole: 'स्वयंपाकासाठी मेनू', mine: 'तुमचे पदार्थ', date: 'दिनांक', venue: 'ठिकाण', guests: 'पाहुणे',
+    people: n => `${n} जण`, team: 'तुमची टीम', report: 'हजर', other: 'करणार:', outside: 'तयार येईल, बनवायचे नाही',
+    work: 'इतर काम', close: 'कृपया कळवा. धन्यवाद!', none: 'अजून पदार्थ नाहीत' },
+  hi: { hi: 'नमस्ते!', whole: 'खाना बनाने के लिए मेनू', mine: 'आपके पकवान', date: 'तारीख', venue: 'जगह', guests: 'मेहमान',
+    people: n => `${n} लोग`, team: 'आपकी टीम', report: 'हाज़िर', other: 'बनाएँगे:', outside: 'तैयार आएगा, बनाना नहीं',
+    work: 'और काम', close: 'कृपया पक्का करें. धन्यवाद!', none: 'अभी पकवान नहीं' } };
+const MEAL_MR = { breakfast: 'नाश्ता', lunch: 'दुपारचे जेवण', hightea: 'हाय टी', dinner: 'रात्रीचे जेवण', latenight: 'उशिरा रात्री' };
+const cmMeal = (m, L) => L === 'mr' ? MEAL_MR[m] || MEALS[m] || '' : L === 'hi' ? HI_NAMES[MEALS[m]] || MEALS[m] || '' : MEALS[m] || '';
+// Whole menu unless this is a specialist with their own dishes or work
+const cmWholeFirst = r => r.role === MAIN_COOK || !((r.dishes || []).length || String(r.items || '').trim());
+function cookMenuText(ev, r, whole, lang, rows = ev.labour?.rows || []) {
+  const L = loLang(lang), W = CM_WORDS[L], all = eventServices(ev).services, multi = m => all.filter(s => s.meal === m).length > 1;
+  const label = s => { const name = s.meal ? cmMeal(s.meal, L) : ''; const when = multi(s.meal) || (s.date && s.date !== ev.date) ? fmtDate(s.date || ev.date) : '';
+    return [name, when, s.time ? fmtTime(s.time) : '', Number(s.guests) > 0 ? `${s.guests} ${W.guests}` : ''].filter(Boolean).join(' · '); };
+  const taken = dishesTaken(rows, r.id), key = n => String(n || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const mine = new Set((r.dishes || []).map(key));
+  const inScope = s => r.svc ? s.id === r.svc : r.meal ? s.meal === r.meal : true;
+  const blocks = [];
+  for (const s of all) {
+    const dishes = s.dishes.filter(d => !d.preview && String(d.name || '').trim());
+    let lines;
+    if (whole) lines = dishes.map(d => { const out = (d.head && !d.part) || d.src === 'buy', who = mine.has(key(d.name)) ? '' : taken.get({ meal: s.meal }, d.name) || taken.get({ svc: s.id }, d.name);
+      return `• ${devName(d.name, L)}${out ? ` (${W.outside})` : who ? ` (${W.other} ${loHalf(who, L)})` : ''}`; });
+    else lines = inScope(s) ? dishes.filter(d => mine.has(key(d.name))).map(d => `• ${devName(d.name, L)}`) : [];
+    if (lines.length) blocks.push(`${label(s) || W.whole}:\n${lines.join('\n')}`);
+  }
+  // Dishes ticked earlier that are no longer on the menu are still the cook's job: listed as given
+  if (!whole) { const shown = new Set(all.flatMap(s => inScope(s) ? s.dishes.map(d => key(d.name)) : []));
+    const left = (r.dishes || []).filter(n => !shown.has(key(n))); if (left.length) blocks.push(left.map(n => `• ${n}`).join('\n')); }
+  const work = devItems(r.items, L);
+  const team = [heads(r) ? W.people(heads(r)) : '', r.time ? `${W.report} ${fmtTime(r.time)}` : ''].filter(Boolean).join(', ');
+  return `${W.hi} ${whole ? W.whole : W.mine}:\n${W.date}: ${fmtDate(r.date || ev.date)}\n${W.venue}: ${placeOf(ev, true) || '-'}\n`
+    + `\n${blocks.length ? blocks.join('\n\n') : W.none}\n` + (work ? `\n${W.work}: ${work}\n` : '') + (team ? `\n${W.team}: ${team}\n` : '') + `\n${W.close}`;
+}
+// Typed work ("Hakka Noodles, Manchurian") in the message's language, each comma-separated name on its own (6.6.0)
+const devItems = (text, L) => String(text || '').trim().split(/\s*,\s*/).filter(Boolean).map(n => devName(n, L)).join(', ');
+// A cook's meal, dishes or work and when, in the message's language (labour orders, 6.6.0)
+const jobWhatL = (r, L) => L === 'en' ? jobWhat(r) : [r.meal ? (r.svc ? jobSvcLabel(r) : cmMeal(r.meal, L)) : '', [...(r.dishes || []).map(n => devName(n, L)), devItems(r.items, L)].filter(Boolean).join(', '),
+  r.date || r.time ? [r.date ? fmtDate(r.date) : '', r.time ? fmtTime(r.time) : ''].filter(Boolean).join(' ') : ''].filter(Boolean).join(' · ');
+let cmState = null;   // { evId, row, whole, lang } while the sheet is open
+const cmLangDefault = () => { try { const l = localStorage.getItem('ffv2_cooklang'); if (['en', 'mr', 'hi'].includes(l)) return l; } catch {} return { mr: 'mr', hi: 'hi', hd: 'hi' }[getLang()] || 'en'; };
+function openCookMenu(ev, r) {
+  if (!ev || !r) return;
+  cmState = { evId: ev.id, row: { ...r }, rows: (labRowsOpen() ? labRows : ev.labour?.rows || []).map(x => ({ ...x })), whole: cmWholeFirst(r), lang: cmLangDefault() };
+  q('cm-who').textContent = [labName(r), r.venId ? venName(r.venId) : ''].filter(Boolean).join(' · ');
+  q('cm-lang').value = cmState.lang;
+  renderCookMenu();
+  openSheet('cm-modal', () => { cmState = null; });
+}
+const labRowsOpen = () => q('lab-modal').classList.contains('active');
+function renderCookMenu() {
+  if (!cmState) return;
+  const ev = D.events.find(e => e.id === cmState.evId); if (!ev) return;
+  const own = !!((cmState.row.dishes || []).length || String(cmState.row.items || '').trim());
+  if (!own) cmState.whole = true;
+  q('cm-what').querySelectorAll('[data-cm-what]').forEach(b => { b.setAttribute('aria-pressed', String((b.dataset.cmWhat === 'whole') === cmState.whole)); b.disabled = b.dataset.cmWhat === 'mine' && !own; });
+  q('cm-preview').textContent = cookMenuText(ev, cmState.row, cmState.whole, cmState.lang, cmState.rows);
+}
+function sendCookMenu(how) {
+  if (!cmState) return;
+  const text = q('cm-preview').textContent, ven = D.vendors.find(v => v.id === cmState.row.venId), phone = phoneDigits(ven?.phone);
+  if (how === 'copy') { copyText(text); return; }
+  window.open(phone ? `https://wa.me/${phone}?text=${encodeURIComponent(text)}` : `https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
 }
 
 // A line's contractor box: this worker type's contractors first, then the others, then + New (5.1.0)
@@ -1655,7 +1731,7 @@ function loAddDay(k) {
   renderLabourOrder(true);
 }
 // "Fri 12 Dec" in the message's language
-const fmtDayDate = (day, L) => new Date(day + 'T00:00:00').toLocaleDateString(L === 'mr' ? 'mr-IN' : 'en-IN', { weekday: 'short', day: '2-digit', month: 'short' });
+const fmtDayDate = (day, L) => new Date(day + 'T00:00:00').toLocaleDateString(L === 'mr' ? 'mr-IN' : L === 'hi' ? 'hi-IN' : 'en-IN', { weekday: 'short', day: '2-digit', month: 'short' });
 function loShow(ev, venId) {
   loState.venId = venId;
   loDraft = loState.drafts[venId] ||= loNewDraft(ev, venId);
@@ -1685,14 +1761,29 @@ const LO_WORDS = {
     need: 'लागणारे मजूर', total: 'एकूण', people: n => `${n} जण`, report: 'हजर', per: 'प्रति शिफ्ट',
     cooking: 'स्वयंपाक काम', team: 'किती जण: कृपया कळवा', guests: 'पाहुणे', agreed: 'ठरलेले', transport: 'वाहतुकीसह',
     ingr: 'सामान: आमच्याकडून', note: 'सूचना', late: 'मध्यरात्रीनंतर संपेल', gone: 'आता नको', close: 'कृपया उपलब्धता व संख्या कळवा. धन्यवाद!',
-    cancelled: 'मजूर ऑर्डर रद्द', dont: 'कृपया पाठवू नका', sorry: 'त्रासाबद्दल क्षमस्व. मिळाल्याचे कळवा. धन्यवाद!', hi: 'नमस्कार!' } };
-const loHalf = (pair, lang) => { const [en, mr] = String(pair || '').split(' – '); return lang === 'mr' && mr ? mr : en; };
+    cancelled: 'मजूर ऑर्डर रद्द', dont: 'कृपया पाठवू नका', sorry: 'त्रासाबद्दल क्षमस्व. मिळाल्याचे कळवा. धन्यवाद!', hi: 'नमस्कार!' },
+  hi: { order: 'मज़दूर ऑर्डर', cook: 'रसोई मज़दूर ऑर्डर', revision: 'बदला हुआ मज़दूर ऑर्डर (पहले वाले की जगह)',
+    reduction: 'कम मज़दूर चाहिए. बदला हुआ मज़दूर ऑर्डर (पहले वाले की जगह)', date: 'तारीख', venue: 'जगह', at: 'जगह पर',
+    need: 'ज़रूरी मज़दूर', total: 'कुल', people: n => `${n} लोग`, report: 'हाज़िर', per: 'प्रति शिफ्ट',
+    cooking: 'रसोई का काम', team: 'कितने लोग: कृपया बताएँ', guests: 'मेहमान', agreed: 'तय', transport: 'भाड़े के साथ',
+    ingr: 'सामान: हमारी तरफ़ से', note: 'निर्देश', late: 'आधी रात के बाद खत्म', gone: 'अब नहीं चाहिए', close: 'कृपया उपलब्धता और संख्या बताएँ. धन्यवाद!',
+    cancelled: 'मज़दूर ऑर्डर रद्द', dont: 'कृपया न भेजें', sorry: 'तकलीफ़ के लिए माफ़ी. मिलने पर जवाब दें. धन्यवाद!', hi: 'नमस्ते!' } };
+/* Hindi names for the sheet's worker types, shifts and meals (6.6.0). A name not listed (one typed or added later)
+   is written in English. */
+const HI_NAMES = { 'Rojiya Labour': 'रोजिया मज़दूर', 'Boys': 'बॉयज़', 'Ghati': 'घाटी', 'Cook': 'रसोइया', 'Chinese Cook': 'चाइनीज़ रसोइया',
+  'Specialist Cook': 'स्पेशल रसोइया', 'Roti Cook (Puri / Phulka)': 'रोटी रसोइया (पूरी / फुलका)', 'Starter / Farsan Labour': 'स्टार्टर / फरसाण मज़दूर',
+  'Sweet Labour': 'मिठाई मज़दूर', 'Helper Staff': 'हेल्पर', 'Roti Labour': 'रोटी मज़दूर', 'Cleaner / Washing': 'सफ़ाई / बर्तन', 'PRO': 'पी.आर.ओ.',
+  'Supervisor': 'सुपरवाइज़र', 'Manager': 'मैनेजर', 'House Keeping': 'हाउसकीपिंग', 'Security': 'सिक्योरिटी', 'Valet': 'वैले पार्किंग',
+  'Loading / Unloading Labour': 'लोडिंग / अनलोडिंग मज़दूर', 'Morning': 'सुबह', 'Evening': 'शाम', 'Night': 'रात', 'Full day': 'पूरा दिन',
+  'Loading': 'लोडिंग', 'Late': 'लेट', 'Breakfast': 'नाश्ता', 'Lunch': 'दोपहर का खाना', 'High tea': 'हाई टी', 'Dinner': 'रात का खाना', 'Late night': 'देर रात' };
+const loHalf = (pair, lang) => { const [en, mr] = String(pair || '').split(' – '); return lang === 'mr' && mr ? mr : lang === 'hi' ? HI_NAMES[en] || en : en; };
+const loLang = l => ['mr', 'hi'].includes(l) ? l : 'en';
 // The message for the shown draft: the same words the preview shows are the words saved and sent
 /* CD-653-05 (CTO Stage 3 review): when the order as it would be saved is known (`saved` = { ev, order }), every shift
    line is written from its stored terms (LO.currentTerms): the same day, shift, reporting time (the line's own, else the
    planned need's), overnight mark and quantity the app records. The draft is used only while the sheet has errors. */
 function labourOrderText(ev, venId, d = loDraft, kind = 'order', gone = [], saved = null) {
-  const W = LO_WORDS[d.lang === 'mr' ? 'mr' : 'en'], L = d.lang === 'mr' ? 'mr' : 'en';
+  const L = loLang(d.lang), W = LO_WORDS[L];
   const keys = loKeys(ev, d).filter(k => d.rows[k]?.on);
   const shiftKeys = keys.filter(k => !d.rows[k].cook), jobs = keys.filter(k => d.rows[k].cook).map(k => loRowOf(ev, k)).filter(Boolean);
   const o = k => d.rows[k], qty = k => loQtyOk(o(k).qty) ? Number(String(o(k).qty).trim()) : 0;
@@ -1708,7 +1799,7 @@ function labourOrderText(ev, venId, d = loDraft, kind = 'order', gone = [], save
   const lines = multi ? days.flatMap(day => [`${loDateOk(day) ? fmtDayDate(day, L) : '?'}:`, ...items.filter(t => t.day === day).sort(byShift).map(lineOf)]) : items.map(lineOf);
   const total = items.reduce((s, t) => s + (t.qty || 0), 0);
   // A cook's team size: the number given, or left to the contractor; with rates on, the agreed charge only (never the final bill)
-  const cooks = jobs.map(r => `• ${loHalf(r.role, L)} – ${[heads(r) ? W.people(heads(r)) : W.team, jobWhat(r), jobGuests(ev, r) ? `${jobGuests(ev, r)} ${W.guests}` : '',
+  const cooks = jobs.map(r => `• ${loHalf(r.role, L)} – ${[heads(r) ? W.people(heads(r)) : W.team, jobWhatL(r, L), jobGuests(ev, r) ? `${jobGuests(ev, r)} ${W.guests}` : '',
     d.rates && Number(r.rate) > 0 ? `${W.agreed} ${fmtCurrency(Number(r.rate))}${r.fareIn ? ` ${W.transport}` : ''}` : ''].filter(Boolean).join(' · ')}`);
   const venue = venueNotes(ev), note = String(d.note || '').trim();
   const head = kind === 'revision' ? W.revision : kind === 'reduction' ? W.reduction : shiftKeys.length ? W.order : W.cook;
@@ -1722,7 +1813,7 @@ function labourOrderText(ev, venId, d = loDraft, kind = 'order', gone = [], save
 /* The cancellation message: what the contractor was last told (the newest SENT order, revision or reduction; if none
    was marked sent, the newest one shown), so they know exactly which people not to send */
 function loCancelText(ev, order) {
-  const L = order.lang === 'mr' ? 'mr' : 'en', W = LO_WORDS[L];
+  const L = loLang(order.lang), W = LO_WORDS[L];
   const ms = (order.messages || []).filter(m => m.kind !== 'cancel' && ['opened', 'copied', 'sent'].includes(m.status));
   const m = ms.filter(x => x.status === 'sent').at(-1) || ms.at(-1);
   const ls = m?.terms?.lines || [], date = ls.find(t => t.date)?.date || ev.date, multi = new Set(ls.filter(t => t.kind === 'shift').map(t => t.date)).size > 1;
@@ -2068,7 +2159,7 @@ function labSumMeta(r) {
   const ven = r.venId && venName(r.venId) ? esc(venName(r.venId)) : '';
   if (isExtra(r)) return [ven, `${Math.round(Number(r.count) || 0)} × ${r.rate > 0 ? fmtCurrency(r.rate) : due('rate not set', 'दर नाही', 'no-rate')}`].filter(Boolean).join(' · ');
   if (isJob(r)) return [ven, esc(jobWhat(r)), heads(r) ? `${heads(r)} ${heads(r) === 1 ? 'person' : 'people'}` : '',
-    (r.dishes || []).length || String(r.items || '').trim() ? '' : due('dishes not given', 'पदार्थ नाहीत', 'no-dishes'), tr(...JOB_STAGES[jobStage(r)])].filter(Boolean).join(' · ');
+    (r.dishes || []).length || String(r.items || '').trim() ? '' : r.role === MAIN_COOK ? `<span data-whole-menu>${tr('whole menu', 'पूर्ण मेनू')}</span>` : due('dishes not given', 'पदार्थ नाहीत', 'no-dishes'), tr(...JOB_STAGES[jobStage(r)])].filter(Boolean).join(' · ');   // 6.6.0: the main cook cooks the whole menu
   return [ven, shiftList(r) ? esc(shiftList(r)) : tr('no one yet', 'अजून कोणी नाही'),
     Number(r.asked) > 0 ? tr(`asked ${r.asked}`, `मागितले ${r.asked}`) : '', shortBy(r) ? due(`${shortBy(r)} short`, `${shortBy(r)} कमी`, 'short') : '',
     r.rate > 0 ? fmtCurrency(r.rate) : due('rate not set', 'दर नाही', 'no-rate')].filter(Boolean).join(' · ');
@@ -2129,7 +2220,7 @@ function renderLabRows() {
       <div class="field" style="margin:0"><label>Note – नोंद</label><input type="text" data-k="note" maxlength="200" placeholder="optional" value="${esc(r.note || '')}"></div>
       ${labPkgLine(r, i)}
       <div style="display:flex;align-items:center;justify-content:space-between;gap:var(--s2);margin-top:var(--s2)">
-        <div class="meta" data-lab-line="${i}">${stageChip(r)} ${lineText(r)}</div>${del(i)}
+        <div class="meta" data-lab-line="${i}">${stageChip(r)} ${lineText(r)}</div><button type="button" class="btn-sm" data-lab-menu="${i}">${icon('message', 16)}${tr('Send menu', 'मेनू पाठवा')}</button>${del(i)}
       </div>
     </div>` : `
     <div class="lab-body" data-lab-body="${i}">
@@ -4177,7 +4268,8 @@ function kitchenRow(ev, s, kitchen) {
   // Only cooks given dishes for this meal (or the whole event) count: no assignments for a meal, nothing is said
   const jobs = (ev.labour?.rows || []).filter(r => r?.job === true && ['*', s.id, s.meal].includes(jobScope(r)));
   const cooked = d => jobs.some(r => (r.dishes || []).some(n => dishName(n) === dishName(d.name)));
-  const noCook = jobs.length ? kitchen.filter(d => !cooked(d)).length : 0;
+  const mainCook = jobs.some(r => r.role === MAIN_COOK && !(r.dishes || []).length && !String(r.items || '').trim());   // 6.6.0: cooks the whole menu
+  const noCook = jobs.length && !mainCook ? kitchen.filter(d => !cooked(d)).length : 0;
   const need = noCook ? `<div class="meta due" data-no-cook>${tr(`${noCook} not given to a cook yet`, `${noCook} पदार्थ अजून आचाऱ्याला नाहीत`)}</div>` : '';
   const per = new Map(); for (const d of kitchen) { const k = d.cat || ''; per.set(k, (per.get(k) || 0) + 1); }
   const order = [...DISH_CATS.map(([k]) => k).filter(k => per.has(k)), ...[...per.keys()].filter(k => k && !CAT_NAME[k]), ...(per.has('') ? [''] : [])];
@@ -5303,7 +5395,7 @@ const SpeechRec = () => window.SpeechRecognition || window.webkitSpeechRecogniti
 let mic = null, micOn = false, micText = '', micSession = 0;
 // The microphone listens in the app language (owner, phone test): मराठी and English–मराठी → Marathi (it also catches English
 // words), हिंदी / Hinglish → Hindi, English → English. A different language for one entry is behind a small link.
-const appSpeech = () => ({ mr: 'mr-IN', both: 'mr-IN', hi: 'hi-IN' }[getLang()] || 'en-IN');
+const appSpeech = () => ({ mr: 'mr-IN', both: 'mr-IN', hi: 'hi-IN', hd: 'hi-IN' }[getLang()] || 'en-IN');
 let sayLangOnce = '';
 function sayLang() { return sayLangOnce || appSpeech(); }
 function sayMicSetup() {
@@ -8827,6 +8919,8 @@ function bindAllEvents() {
       case 'lab-add':      openLabModal(); setTimeout(addLabWorker, 320); break;   // 6.2.1: straight to a new worker line
       case 'dish-assign':  assignDish(Number(id)); break;
       case 'lab-send':     openLabourOrder(id); break;
+      case 'lab-cook':     openLabModal(); setTimeout(() => addLabWorker(true), 320); break;   // 6.6.0: straight to a new cook line
+      case 'cook-menu':    { const ev = D.events.find(e => e.id === curRef); openCookMenu(ev, (ev?.labour?.rows || []).find(r => r.id === id)); break; }
       case 'lab-go':       labGo(id); break;
       case 'lab-view':     setLabView(id); break;
       case 'lo-wa':        sendLabourOrder(); break;
@@ -8968,7 +9062,7 @@ function bindAllEvents() {
   q('lo-modal').addEventListener('input', e => { if (!loDraft) return; const t = e.target, line = t.closest('[data-lo-line]');
     if (line && t.dataset.loK) loDraft.rows[line.dataset.loLine] = { ...loDraft.rows[line.dataset.loLine], [t.dataset.loK]: t.type === 'checkbox' ? t.checked : t.value };
     else if (t.id === 'lo-who' || t.closest('#ask-modal')) return; else if (t.id === 'lo-date') { loDraft.date = t.value; renderLabourOrder(true); return; } else if (t.id === 'lo-note') loDraft.note = t.value;
-    else if (t.id === 'lo-rates') loDraft.rates = t.checked; else if (t.id === 'lo-ingr') loDraft.ingr = t.checked; else if (t.id === 'lo-lang') loDraft.lang = t.value === 'mr' ? 'mr' : 'en';
+    else if (t.id === 'lo-rates') loDraft.rates = t.checked; else if (t.id === 'lo-ingr') loDraft.ingr = t.checked; else if (t.id === 'lo-lang') loDraft.lang = loLang(t.value);
     renderLabourOrder(false); });
   q('lo-who').addEventListener('change', e => { const ev = D.events.find(x => x.id === loState?.evId); if (ev) loShow(ev, e.target.value); });
   // Photo / import inputs
@@ -9114,6 +9208,8 @@ function bindAllEvents() {
       r.dishes = (r.dishes || []).some(x => k(x) === k(n)) ? r.dishes.filter(x => k(x) !== k(n)) : [...(r.dishes || []), n]; renderLabRows(); return; }
     const j = e.target.closest('[data-lab-job]');
     if (j) { const r = labRows[Number(j.dataset.labJob)]; r.job = j.dataset.v === 'true'; if (r.job) { r.people = r.people || ''; r.fare = r.fare || ''; } renderLabRows(); return; }
+    const cmb = e.target.closest('[data-lab-menu]');
+    if (cmb) { openCookMenu(labEvent(), labRows[Number(cmb.dataset.labMenu)]); return; }
     const pk = e.target.closest('[data-lab-pkg]');
     if (pk) { labPackage(Number(pk.dataset.labPkg)); return; }
     const cc = e.target.closest('[data-lab-cc]');
@@ -9121,6 +9217,10 @@ function bindAllEvents() {
     const b = e.target.closest('[data-lab-del]'); if (!b) return;
     const d = Number(b.dataset.labDel); labRows.splice(d, 1); labOpen = labRows.length === 1 ? 0 : labOpen === d ? -1 : labOpen > d ? labOpen - 1 : labOpen; renderLabRows();   // one line left: open
   });
+  q('cm-what').addEventListener('click', e => { const b = e.target.closest('[data-cm-what]'); if (!b || b.disabled || !cmState) return; cmState.whole = b.dataset.cmWhat === 'whole'; renderCookMenu(); });
+  q('cm-lang').addEventListener('change', e => { if (!cmState) return; cmState.lang = loLang(e.target.value); try { localStorage.setItem('ffv2_cooklang', cmState.lang); } catch {} renderCookMenu(); });
+  q('btn-cm-wa').addEventListener('click', () => sendCookMenu('wa'));
+  q('btn-cm-copy').addEventListener('click', () => sendCookMenu('copy'));
   q('btn-send-ord').addEventListener('click', () => runSave('order', () => sendOrder('send')));
   q('btn-save-ord').addEventListener('click', () => runSave('order', () => sendOrder('save')));
   q('btn-send-buy').addEventListener('click', () => runSave('purchase', sendBuy));

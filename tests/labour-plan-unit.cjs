@@ -73,7 +73,7 @@ const { chromium } = require('playwright');
       ['shift line with 0 people', o => { o.draft.lines[0].qty = 0; }], ['shift line with 2.5 people', o => { o.draft.lines[0].qty = 2.5; }],
       ['shift line without a need', o => { delete o.draft.lines[0].need; }], ['cook team size 0', o => { o.draft.lines[1].qty = 0; }],
       ['unknown line kind', o => { o.draft.lines[0].kind = 'other'; }], ['no lines', o => { o.draft.lines = []; }], ['repeated line id', o => { o.draft.lines[1].id = 'L1'; }],
-      ['language other than English or Marathi', o => { o.lang = 'hi'; }], ['no contractor', o => { o.venId = ''; }],
+      ['language other than English, Marathi or Hindi', o => { o.lang = 'gu'; }], ['no contractor', o => { o.venId = ''; }],
       ['message versions not rising', o => { o.messages.push({ ...o.messages[0] }); }], ['empty message text', o => { o.messages[0].text = ''; }],
       ['message terms name a line the order does not have', o => { o.messages[0].terms.lines.push({ id: 'LX' }); }],
       ['confirming a message never shown', (o, ev) => { o.messages.push({ v: 2, kind: 'revision', lang: 'en', text: 'x', terms: L.currentTerms(ev, o), status: 'prepared', at: T }); confirm(o, 'L1', 20, 2); }],

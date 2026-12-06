@@ -1,6 +1,10 @@
 /**
  * i18n.js — CaterDesk v2
- * Language display: 'both' (English – मराठी), 'en', 'mr' or 'hi' (Hinglish, 5.6.0).
+ * Language display: 'both' (English – मराठी), 'en', 'mr', 'hi' (Hinglish, 5.6.0) or 'hd' (Hindi in Devanagari, 6.6.0).
+ *
+ * Hindi (6.6.0, owner): the same idea as Hinglish, written in Devanagari: the English side, with the words in the list
+ * below shown in Hindi. Phrases not in the list stay in English. Stored data, typed names, documents and WhatsApp
+ * messages are never changed.
  *
  * Hinglish: the English side, with the words people use every day swapped for familiar Roman-script Hindi
  * ("Kharcha jodo", "Udhaar"). Same rewriting of text nodes, same originals: stored data, typed names, documents and
@@ -17,7 +21,7 @@
  */
 
 const KEY   = 'ffv2_lang';
-const MODES = ['both', 'en', 'mr', 'hi'];
+const MODES = ['both', 'en', 'mr', 'hi', 'hd'];
 const DEV   = /[ऀ-ॿ]/;
 // "<English> – <Marathi>": English side has no Devanagari, Marathi side has some
 const PAIR  = /^(\s*)([^ऀ-ॿ]*?\S)\s+–\s+(.*[ऀ-ॿ].*?)(\s*)$/s;
@@ -123,13 +127,56 @@ const HI = {
   'Received by': 'Kaise mila',
   'Who does it': 'Kaun karega',
 };
+/* Hindi (Devanagari), keyed by the English text exactly as the app shows it */
+const HD = {
+  'Home': 'होम', 'Events': 'इवेंट', 'Expenses': 'खर्चे', 'Vendors': 'विक्रेता', 'Reports': 'रिपोर्ट',
+  'Today': 'आज', 'Tomorrow': 'कल', 'Quick actions': 'जल्दी काम', 'New event': 'नया इवेंट', 'Add expense': 'खर्चा जोड़ें',
+  'Snap a bill': 'बिल की फोटो लें', 'Add vendor': 'विक्रेता जोड़ें', 'Quick event (small job)': 'छोटा इवेंट', 'Quick event': 'छोटा इवेंट',
+  'Speak or type': 'बोलें या लिखें', 'Pending work': 'बाकी काम', 'Nothing pending': 'कुछ बाकी नहीं', 'Money overview': 'पैसों का हिसाब',
+  'Received': 'मिला', 'Pending': 'बाकी', 'Save': 'सेव करें', 'Cancel': 'रद्द करें', 'Go back': 'वापस जाएँ', 'Edit': 'बदलें',
+  'Delete': 'हटाएँ', 'Remove': 'हटाएँ', 'Share': 'शेयर करें', 'Copy': 'कॉपी करें', 'Back up': 'बैकअप लें', 'Paid now': 'अभी दिया',
+  'On credit': 'उधार', 'Paid': 'दिया', 'Rate not set': 'रेट नहीं डाला', 'Guests': 'मेहमान', 'Date': 'तारीख', 'Time': 'समय',
+  'Venue': 'जगह', 'Event': 'इवेंट', 'Event name': 'इवेंट का नाम', 'Amount': 'रकम', 'For': 'किसके लिए', 'Notes': 'नोट', 'Note': 'नोट',
+  'Labour': 'मज़दूर', 'Labour sheet': 'मज़दूर शीट', 'Worker': 'कामगार', 'Contractor': 'ठेकेदार', 'Contractors': 'ठेकेदार',
+  'By order': 'ऑर्डर पर', 'By shift': 'शिफ्ट पर', 'Meal': 'खाना', 'Meals': 'खाने', 'People': 'लोग', 'Dishes': 'पकवान',
+  'Dishes from the menu': 'मेनू के पकवान', 'Other work': 'और काम', 'Closing report': 'हिसाब रिपोर्ट', 'Guest count': 'मेहमान गिनती',
+  'Final settlement': 'फ़ाइनल हिसाब', 'Find item': 'आइटम ढूँढें', 'Usual items': 'रोज़ के आइटम', 'Menu': 'मेनू', 'Menus': 'मेनू',
+  'Menu by meal': 'खाने के हिसाब से मेनू', 'Add menu': 'मेनू जोड़ें', 'Save menu': 'मेनू सेव करें', 'Use these dishes': 'ये पकवान लें',
+  'Send list': 'लिस्ट भेजें', 'Pay': 'पैसे दें', 'Send on WhatsApp': 'WhatsApp पर भेजें', 'I have sent it': 'भेज दिया',
+  'Supplier confirmed': 'सप्लायर ने पक्का किया', "What's new": 'नया क्या है', "See what's new": 'नया देखें', 'Language': 'भाषा',
+  'Record costs': 'खर्चे लिखें', 'Expense': 'खर्चा', 'Record expense': 'खर्चा लिखें', 'What': 'क्या', 'Place': 'जगह', 'Plates': 'प्लेट',
+  'Received now ₹': 'अभी मिला ₹', 'Bill ₹': 'बिल ₹', 'Items already entered? Attach this bill': 'आइटम पहले लिखे? यह बिल जोड़ें',
+  'To buy': 'खरीदना है', 'Order': 'ऑर्डर', 'Orders': 'ऑर्डर', 'Transport included': 'भाड़ा शामिल', 'Agreed ₹': 'तय ₹',
+  'Final ₹ (later)': 'फ़ाइनल ₹ (बाद में)', 'Transport ₹': 'भाड़ा ₹', 'Asked for (people)': 'कितने बुलाए',
+  'How many came in each shift': 'हर शिफ्ट में कितने आए', 'Category': 'कैटेगरी', 'Supplier': 'सप्लायर', 'Quantity': 'मात्रा',
+  'Unit': 'यूनिट', 'Delivery date': 'डिलीवरी की तारीख', 'Deliver by': 'कब तक', 'Delivery instructions': 'डिलीवरी की बात',
+  'More items in this order': 'इसी ऑर्डर में और', 'Contractor confirmed (no charge yet is fine)': 'ठेकेदार ने हाँ कहा',
+  'Requested': 'माँगा', 'Confirmed': 'पक्का', 'Charge agreed': 'रेट तय', 'Final charge': 'फ़ाइनल रेट', 'Dismiss': 'हटाएँ',
+  'Current version': 'अभी का वर्ज़न', 'Function sheet': 'फंक्शन शीट', 'Payment plan': 'पेमेंट प्लान', 'Quote': 'कोटेशन',
+  'Received by': 'कैसे मिला', 'Who does it': 'कौन करेगा', 'Vendor': 'विक्रेता', 'Vendor name': 'विक्रेता का नाम', 'Phone': 'फ़ोन',
+  'Mode': 'तरीका', 'Payment': 'पेमेंट', 'Payment received': 'पेमेंट मिला', 'Save payment': 'पेमेंट सेव करें', 'Pay vendor': 'विक्रेता को पैसे दें',
+  'You owe vendors': 'विक्रेताओं को देना है', 'Pending collections': 'बाकी वसूली', 'Total spent': 'कुल खर्च', 'Item': 'आइटम',
+  'Instructions': 'निर्देश', 'Message language': 'संदेश की भाषा', 'Labour order': 'मज़दूर ऑर्डर', 'Labour orders': 'मज़दूर ऑर्डर',
+  'Labour contractor': 'मज़दूर ठेकेदार', 'Save sheet': 'शीट सेव करें', 'Save order': 'ऑर्डर सेव करें', 'Save event': 'इवेंट सेव करें',
+  'Save vendor': 'विक्रेता सेव करें', 'Save & send': 'सेव करके भेजें', 'Plan': 'योजना', 'Attendance': 'हाज़िरी', 'Costs': 'खर्च',
+  'Lunch': 'दोपहर का खाना', 'Dinner': 'रात का खाना', 'Breakfast': 'नाश्ता', 'High tea': 'हाई टी', 'Late night': 'देर रात',
+  'Morning': 'सुबह', 'Evening': 'शाम', 'Night': 'रात', 'Full day': 'पूरा दिन', 'Loading': 'लोडिंग', 'Late': 'लेट',
+  'Workers by shift': 'शिफ्ट वाले मज़दूर', 'Cooks by order': 'ऑर्डर वाले रसोइए', 'Fare and fees': 'भाड़ा और फ़ीस',
+  '+ Workers': '+ मज़दूर', '+ Cook by order': '+ रसोइया', '+ Fare / fee': '+ भाड़ा / फ़ीस', 'Send menu': 'मेनू भेजें',
+  'Send menu to cook': 'रसोइए को मेनू भेजें', 'Whole menu': 'पूरा मेनू', 'Only their dishes': 'सिर्फ़ उनके पकवान', 'Cooks': 'रसोइए',
+  'Add': 'जोड़ें', 'Settings': 'सेटिंग', 'Theme': 'थीम', 'Business details': 'बिज़नेस की जानकारी', 'Contacts': 'संपर्क',
+  'Search': 'खोजें', 'Close': 'बंद करें', 'Done': 'हो गया', 'Next': 'आगे', 'Back': 'पीछे', 'Yes': 'हाँ', 'No': 'नहीं',
+  'Total': 'कुल', 'Due': 'देना', 'Balance': 'बाकी', 'Client': 'ग्राहक', 'Upcoming': 'आने वाले', 'Past': 'पुराने', 'All': 'सब',
+  'Open order': 'ऑर्डर खोलें', 'Make order': 'ऑर्डर बनाएँ', 'Mark sent': 'भेजा हुआ मानें', 'Not sent yet': 'अभी नहीं भेजा',
+};
+const hd = s => Object.hasOwn(HD, s) ? HD[s] : s;
 const hi = s => Object.hasOwn(HI, s) ? HI[s] : s;
 // A whole text node of plain English ("Save") or the English side of a pair ("Save – जतन"), spacing kept
-function hinglish(text) {
+function hinglish(text, f = hi) {
   const m = PAIR.exec(text);
-  if (m) return m[1] + hi(m[2]) + m[4];
+  if (m) return m[1] + f(m[2]) + m[4];
   const t = /^(\s*)(.*?)(\s*)$/s.exec(text);
-  return t[1] + hi(t[2]) + t[3];
+  return t[1] + f(t[2]) + t[3];
 }
 
 let mode = 'en';   // default until the user picks a language in Settings
@@ -137,6 +184,7 @@ const originals = new WeakMap();   // text node → original "English – मर
 
 export function L(text) {
   if (mode === 'hi' && text) return hinglish(text);
+  if (mode === 'hd' && text) return hinglish(text, hd);
   if (mode === 'both' || !text || !DEV.test(text)) return text;
   const m = PAIR.exec(text);
   if (!m) return text;

@@ -15,6 +15,8 @@ export const LOG_KINDS = ['created', 'qty', 'time', 'added', 'gone', 'exposed', 
   'transfer-out', 'transfer-in', 'cancel-prepared', 'cancel-sent', 'cancel-ack', 'reopened', 'reviewed', 'removal-ack'];
 export const MSG_KINDS = ['order', 'revision', 'reduction', 'cancel'];
 export const MSG_STATUS = ['prepared', 'opened', 'copied', 'sent'];
+// Message languages: English, Marathi and (6.6.0, owner) Hindi
+export const MSG_LANGS = ['en', 'mr', 'hi'];
 const EXPOSED = new Set(['opened', 'copied', 'sent']);
 const STATUS_RANK = { prepared: 0, opened: 1, copied: 1, sent: 2 };
 const COMM_RANK = { none: 0, prepared: 1, sent: 2 };
@@ -148,7 +150,7 @@ export function checkLabourOrders(list) {
   for (const o of list) {
     if (!isObj(o) || !isStr(o.id, 40, 1) || ids.has(o.id)) fail('Invalid labour order: missing or repeated id');
     ids.add(o.id);
-    if (!isStr(o.venId, 40, 1) || !['en', 'mr'].includes(o.lang) || !(o.forDate === undefined || isDate(o.forDate)) || !optIso(o.at) || !optIso(o.upd)) fail('Invalid labour order');
+    if (!isStr(o.venId, 40, 1) || !MSG_LANGS.includes(o.lang) || !(o.forDate === undefined || isDate(o.forDate)) || !optIso(o.at) || !optIso(o.upd)) fail('Invalid labour order');
     const dr = o.draft;
     if (!isObj(dr) || !optStr(dr.note, 500) || !(dr.rates === undefined || typeof dr.rates === 'boolean') || !(dr.ingr === undefined || typeof dr.ingr === 'boolean')
       || !Array.isArray(dr.lines) || dr.lines.length < 1 || dr.lines.length > LIMITS.lines) fail('Invalid labour order lines');
@@ -165,7 +167,7 @@ export function checkLabourOrders(list) {
     if (msgs.length > LIMITS.messages || log.length > LIMITS.log) fail('This labour order has a very long history: cancel it and make a new order');
     let lastV = 0;
     for (const m of msgs) {
-      if (!isObj(m) || !Number.isSafeInteger(m.v) || m.v <= lastV || !MSG_KINDS.includes(m.kind) || !['en', 'mr'].includes(m.lang)
+      if (!isObj(m) || !Number.isSafeInteger(m.v) || m.v <= lastV || !MSG_KINDS.includes(m.kind) || !MSG_LANGS.includes(m.lang)
         || !isStr(m.text, 4000, 1) || !MSG_STATUS.includes(m.status) || !isIso(m.at) || !termsOk(m.terms, dr.lines)
         || (m.kind !== 'cancel' && !m.terms.lines.length)
         || ['openedAt', 'copiedAt', 'sentAt'].some(k => !optIso(m[k])) || (m.status === 'sent' && m.sentAt !== undefined && !isIso(m.sentAt))) fail('Invalid labour order message');
@@ -994,7 +996,7 @@ export function saveOrderDraft(ev, form, mk, now) {
   let o = orders.find(x => x.venId === form.venId && !x.cancel);
   if (!o) {
     if (orders.length >= LIMITS.orders) fail('This event has too many labour orders');
-    o = { id: mk('LO'), venId: form.venId, lang: form.lang === 'mr' ? 'mr' : 'en', draft: { note: '', rates: false, ingr: false, lines: [] }, messages: [], log: [], cancel: null, forDate: ev.date, seq: 0, at: now };
+    o = { id: mk('LO'), venId: form.venId, lang: MSG_LANGS.includes(form.lang) ? form.lang : 'en', draft: { note: '', rates: false, ingr: false, lines: [] }, messages: [], log: [], cancel: null, forDate: ev.date, seq: 0, at: now };
     orders.push(o);
     addLog(o, now, 'created');
   }
@@ -1028,7 +1030,7 @@ export function saveOrderDraft(ev, form, mk, now) {
   if (o.draft.lines.length > LIMITS.lines) fail('This order has too many lines: cancel it and make a new order');
   o.draft.note = String(form.note || '').trim().slice(0, 500);
   o.draft.rates = !!form.rates; o.draft.ingr = !!form.ingr;
-  if (form.lang === 'en' || form.lang === 'mr') o.lang = form.lang;
+  if (MSG_LANGS.includes(form.lang)) o.lang = form.lang;
   o.upd = now;
   dropPrepared(o);
   dropUnusedNeeds(plan, orders);
