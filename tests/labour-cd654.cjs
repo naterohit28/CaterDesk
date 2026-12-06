@@ -230,6 +230,53 @@ const assert = require('node:assert/strict');
     assert.deepEqual(r.out.untold, [], 'removed before anything was sent: no charge question');
   });
 
+  /* ═════════ Stage 5 R1 (CTO sign-off): evidence belongs to this line; cook transport; contractors at different times ═════════ */
+  await test('R1 a sheet-linked expense is evidence only while it is still this event\'s, this item\'s and this contractor\'s', async () => {
+    const r = await p.evaluate(() => { const { ev, xs } = held(); const k = 'exp:' + LO.labExpKey(ev.labour.rows.find(r => r.id === 'XT')), o = {};
+      const edit = f => view(ev, xs.map(x => x.id === 'XTR' ? f(x) : x)).open.includes(k);
+      o.ok = edit(x => x); o.otherVen = edit(x => ({ ...x, venId: 'kb' })); o.otherHead = edit(x => ({ ...x, cat: 'Raw Material', head: 'Grocery – किराणा' }));
+      o.otherEvent = edit(x => ({ ...x, evId: 'Z' })); o.same = view(ev, xs.map(x => x.id === 'XTR' ? { ...x, venId: 'kb' } : x)).same;
+      return o; });
+    assert.deepEqual({ ...r, same: undefined }, { ok: false, otherVen: true, otherHead: true, otherEvent: true, same: undefined }, 'moved to another contractor, item or event: no longer evidence');
+    assert.ok(r.same);
+  });
+  await test('R1 a cook by order with separately charged transport needs both its labour and its transport expense', async () => {
+    const r = await p.evaluate(() => { let { ev, xs } = held(); ev = structuredClone(ev);
+      const cook = { id: 'CK', role: 'Cook – आचारी', job: true, people: 2, rate: 4000, fare: 600, venId: 'kc', date: '2026-12-05', confirmed: true };
+      ev.labour.rows.push(cook); const ck = LO.labExpKey(cook), tk = LO.labExpKey({ kind: 'x', extra: 'travel', venId: 'kc' });
+      ev.labour.expIds[ck] = 'XCK'; ev.labour.expIds[tk] = 'XCT';
+      const lab = { id: 'XCK', evId: 'E', cat: 'Labour', head: 'Cook – आचारी', amt: 4000, venId: 'kc', date: '2026-12-05', pay: 'credit', billIds: [] };
+      const fare = { id: 'XCT', evId: 'E', cat: 'Operations', head: 'Transport – वाहतूक', amt: 600, venId: 'kc', date: '2026-12-05', pay: 'credit', billIds: [] };
+      const o = v => ({ lab: v.open.includes('exp:' + ck), fare: v.open.includes('exp:' + tk), travel: v.open.includes('extra:travel:kc'), same: v.same });
+      const included = structuredClone(ev); included.labour.rows.find(r => r.id === 'CK').fareIn = true;
+      return { both: o(view(ev, [...xs, lab, fare])), noFare: o(view(ev, [...xs, lab])), noLab: o(view(ev, [...xs, fare])), fareIn: o(view(included, [...xs, lab])) }; });
+    assert.deepEqual(r.both, { lab: false, fare: false, travel: false, same: true }, 'both recorded: the cook\'s transport also answers kc\'s transport');
+    assert.deepEqual(r.noFare, { lab: false, fare: true, travel: true, same: true }, 'transport expense missing: open');
+    assert.deepEqual(r.noLab, { lab: true, fare: false, travel: false, same: true }, 'labour expense missing: open');
+    assert.equal(r.fareIn.fare, false, 'transport included in the charge: no separate expense needed');
+  });
+  await test('R1 two contractors on one shift at different times: one reporting never lets the other escape', async () => {
+    await p.clock.setFixedTime(new Date('2026-12-13T15:00:00+05:30'));
+    const r = await p.evaluate(() => {
+      let ev = { id: 'M', name: 'Sample M', date: '2026-12-13', venue: 'Sample Hall', type: 'Wedding – लग्न', billing: 200000, guests: 300, photoIds: [], meals: ['dinner'],
+        labour: { mode: '', expIds: {}, rows: [{ id: 'BA', role: BOYS, venId: 'ka', rate: 600, counts: {} }, { id: 'BB', role: BOYS, venId: 'kb', rate: 600, counts: {} }] } };
+      ev = apply(ev, LO.addNeed(ev, { role: BOYS, date: '2026-12-13', shift: 'e', time: '18:00', req: 20 }, mk, at())); const N = needOf(ev, BOYS, '2026-12-13', 'e');
+      ev = send(ev, 'ka', [{ kind: 'shift', src: 'BA', role: BOYS, date: '2026-12-13', shift: 'e', time: '14:00', qty: 10 }]).ev;   // ka at 14:00
+      ev = send(ev, 'kb', [{ kind: 'shift', src: 'BB', role: BOYS, date: '2026-12-13', shift: 'e', time: '19:00', qty: 10 }]).ev;   // kb at 19:00
+      ev = apply(ev, LO.setAttendance(ev, [{ need: N, row: 'BA', n: 10 }], mk, at()));
+      const xs = [X('XA', ev, ev.labour.rows[0], 6000), X('XB2', ev, ev.labour.rows[1], 6000)]; ev.labour.expIds = { [LO.labExpKey(ev.labour.rows[0])]: 'XA', [LO.labExpKey(ev.labour.rows[1])]: 'XB2' };
+      const T = s => new Date(s + '+05:30'), keys = (e, t) => LO.labourCostCheck(e, xs, t).open.filter(i => i.kind === 'ord' || i.kind === 'need').map(i => i.key + (i.later ? '(later)' : ''));
+      const k15 = keys(ev, T('2026-12-13T15:00:00')), k19 = keys(ev, T('2026-12-13T19:00:00'));
+      const e2 = apply(ev, LO.setAttendance(ev, [{ need: N, row: 'BA', n: 10 }, { need: N, row: 'BB', n: 9 }], mk, at()));
+      const done = keys(e2, T('2026-12-13T19:30:00'));
+      const blocked = U.reconBlockers(ev, xs, []).map(b => b.en), same = view(ev, xs, T('2026-12-13T15:00:00')).same;
+      return { N, k15, k19, done, blocked, same }; });
+    assert.deepEqual(r.k15, [`ord:${r.N}:kb(later)`], '15:00: ka recorded; kb (19:00) is still to come, not forgotten');
+    assert.deepEqual(r.k19, [`ord:${r.N}:kb`], '19:00: kb\'s attendance not recorded');
+    assert.deepEqual(r.done, [], 'both recorded: nothing open');
+    assert.ok(r.blocked.some(b => /still to come/.test(b)), 'reconciliation blocked at 15:00'); assert.ok(r.same);
+  });
+
   await test('no page errors', async () => { assert.deepEqual(errors, []); });
   await browser.close();
   console.log(failed ? `labour CD-654: ${failed} FAILED` : 'labour CD-654: recorded evidence, work still to come, unverified days, cancellation charges PASS');

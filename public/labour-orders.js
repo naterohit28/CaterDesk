@@ -607,9 +607,12 @@ const labourExpensesOf = (ev, expenses) => {
    item's expense. */
 const lineEvidence = (ev, expenses, r) => {
   const live = expenses.filter(x => x.evId === ev.id && !x.draft && toPaise(x.amt) > 0), key = labExpKey(r), id = expIdOf(ev, key, r);
-  const sheet = id ? live.filter(x => x.id === id) : [];
+  const [cat, head] = key.split('|');
+  // Stage 5 R1: the id the sheet keeps is evidence only while that expense is still this event's, this item's and this
+  // contractor's (an expense edited to another contractor or head no longer proves this line)
+  const sheet = id ? live.filter(x => x.id === id && x.cat === cat && x.head === head && (x.venId || '') === (r.venId || '')) : [];
   if (sheet.length) return sheet;
-  const sheetIds = new Set(Object.values(ev?.labour?.expIds || {})), [cat, head] = key.split('|');
+  const sheetIds = new Set(Object.values(ev?.labour?.expIds || {}));
   return live.filter(x => !sheetIds.has(x.id) && x.cat === cat && x.head === head && (x.venId || '') === (r.venId || ''));
 };
 const evidenceFp = xs => xs.map(x => [x.id, toPaise(x.amt), x.cat, x.head || '', x.venId || '', x.split?.total ?? null]).sort();
@@ -666,8 +669,11 @@ export function labourCostCheck(ev, expenses = [], now = new Date()) {
     const vens = new Set();
     for (const o of ordersOf(ev)) if ((o.draft?.lines || []).some(l => l.kind === 'shift' && l.need === n.id && !l.gone) && !o.cancel) vens.add(o.venId);
     for (const v of vens) {
-      const when = venMoment(v); if (!when || when > now) continue;   // each contractor at their own reporting time
+      const when = venMoment(v); if (!when) continue;
       const has = entries.some(a => (rowById(ev, a.row)?.venId || '') === v);
+      // Stage 5 R1: each contractor at their own reporting time. One contractor's attendance never covers another who has
+      // not reported yet: after the event started, that contractor's work is open as still to come.
+      if (when > now) { if (held) add(`ord:${n.id}:${v}`, 'ord', has, 'Work still to come: record its attendance, or call it off', { need: n.id, venId: v, later: true, basis: has }); continue; }
       add(`ord:${n.id}:${v}`, 'ord', has, 'Ordered from this contractor, attendance not recorded', { need: n.id, venId: v, basis: has });
     }
   }
@@ -690,7 +696,10 @@ export function labourCostCheck(ev, expenses = [], now = new Date()) {
   //     no recorded expense (deleted, never saved, a package price not saved): Bill expected later, or an explained No charge.
   const charged = r => isExtraRow(r) ? Number(r.count) > 0 && Number(r.rate) > 0 : isJobRow(r) ? Number(r.rate) > 0 || Number(r.final) > 0
     : Number(r.rate) > 0 && (att.some(a => a.row === r.id && a.n > 0) || rowHeads(r) > 0);
-  const byKey = new Map(); for (const r of rows.filter(charged)) { const k = labExpKey(r); if (!byKey.has(k)) byKey.set(k, []); byKey.get(k).push(r); }
+  // Stage 5 R1: a by-order cook's separately charged transport (fare, not included) is saved on the contractor's transport
+  // expense, so it needs that expense too, and it is a transport line of that contractor for the extras check
+  const fares = rows.filter(r => isJobRow(r) && !r.fareIn && Number(r.fare) > 0).map(r => ({ id: r.id + '~fare', kind: 'x', extra: 'travel', label: '', count: 1, rate: Number(r.fare), ...(r.venId ? { venId: r.venId } : {}) }));
+  const byKey = new Map(); for (const r of [...rows, ...fares].filter(charged)) { const k = labExpKey(r); if (!byKey.has(k)) byKey.set(k, []); byKey.get(k).push(r); }
   const hasEvidence = new Map([...byKey].map(([k, rs]) => [k, lineEvidence(ev, expenses, rs[0]).length > 0]));
   for (const [k, rs] of byKey) if (!hasEvidence.get(k))
     add('exp:' + k, 'exp', false, 'Priced, but no expense recorded', { venId: rs[0].venId || '', row: rs[0].id, basis: [k, rs.map(r => [r.id, r.rate || 0, r.final || 0, r.count || 0, rowHeads(r)])] });
@@ -708,7 +717,7 @@ export function labourCostCheck(ev, expenses = [], now = new Date()) {
     // CD-654-01: an extra line counts only with its expense recorded (a rate and the sheet's or a hand-typed expense, or
     // this contractor's bill total recorded); a count with no amount, or a deleted expense, leaves the extra open.
     const billed = Number(ev.labour?.billTotal) > 0 && venCostP(ev, expenses, v) > 0;
-    const extraRows = k => rows.filter(r => isExtraRow(r) && (r.venId || '') === v && r.extra === k && Number(r.count) > 0);
+    const extraRows = k => [...rows, ...fares].filter(r => isExtraRow(r) && (r.venId || '') === v && r.extra === k && Number(r.count) > 0);
     const lines = k => extraRows(k).map(r => [r.id, r.count, r.rate || 0, recordedLine(r) || billed]);
     const other = lines('other');
     for (const k of EXTRA_CATS) {
