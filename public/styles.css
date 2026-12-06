@@ -966,6 +966,11 @@ span.mo-dish { cursor: default; text-decoration: none; }
 .lab-views button { flex: 1 1 0; min-width: 0; }
 .lab-need { padding: var(--s3) 0; }
 .lab-need + .lab-need { border-top: 1px solid var(--line); }
+/* v6.5.0 Stage 4: the labour cost check (Costs view) and a warning's target */
+.lab-check-card { margin-bottom: var(--s3); }
+.lab-chk { padding: var(--s3) 0 0; margin-top: var(--s3); border-top: 1px solid var(--line); }
+.lab-chk-d { margin-top: var(--s2); flex-wrap: wrap; }
+.lab-focus { outline: 2px solid var(--brand-text); outline-offset: 2px; border-radius: var(--r-sm); }
 .lab-need.off { opacity: .7; }
 .lab-need-h { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); }
 .lab-need-row, .lab-att-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); align-items: end; margin-top: var(--s2); }

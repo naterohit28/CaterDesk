@@ -224,6 +224,7 @@ const { chromium } = require('playwright');
       let chk = L.labourCostCheck(ev, [], AFTER); const item = chk.items.find(i => i.key === 'rate:B2'); ok(item && !item.resolved);
       throws(() => L.decide(item, 'nocharge', ''), /reason/); ev.labourPlan.review.push(L.decide(item, 'nocharge', 'Family helpers', T)); ok(L.labourCostCheck(ev, [], AFTER).items.find(i => i.key === 'rate:B2').resolved);
       const ev2 = base(); ev2.labour.rows.find(r => r.id === 'B2').rate = 0; ev2.labourPlan.att = [{ id: 'A1', need: 'N3', row: 'B2', n: 5 }];
+      ev2.labour.rows.find(r => r.id === 'CH').venId = 'kb';   // Stage 4: a package counts only on its own contractor's price line
       ev2.labourPlan.pkgs = [{ id: 'P1', row: 'CH', venId: 'kb', covers: [{ need: 'N3', row: 'B2' }] }]; ok(!L.labourCostCheck(ev2, [], AFTER).items.some(i => i.key === 'rate:B2'), 'covered by a package');
     });
     await test('a cook job done with no charge is open', () => { const ev = base(); Object.assign(ev.labour.rows.find(r => r.id === 'CH'), { rate: 0, fare: 0 }); ok(keys(L.labourCostCheck(ev, [], AFTER)).includes('cook:CH')); });
@@ -255,7 +256,7 @@ const { chromium } = require('playwright');
       const ks = keys(L.labourCostCheck(ev, [], AFTER));
       ok(ks.includes('pkgincl:P1:travel'), 'transport included but entered'); ok(ks.includes('pkgover:P1:N3'), '16 above the package\'s 15'); ok(!ks.includes('rate:B2'), 'B is charged normally at its rate');
       ev.labour.rows.find(r => r.id === 'BK').rate = 600; ok(keys(L.labourCostCheck(ev, [], AFTER)).includes('pkgrate:P1:N3:BK'), 'covered line on a rate');
-      ev.labourPlan.pkgs[0].covers.push({ need: 'N3', row: 'B2' }); ok(keys(L.labourCostCheck(ev, [], AFTER)).includes('pkgrate:P1:N3:B2'), 'another contractor\'s line can never be covered');
+      ev.labourPlan.pkgs[0].covers.push({ need: 'N3', row: 'B2' }); ok(keys(L.labourCostCheck(ev, [], AFTER)).includes('pkg:P1'), 'another contractor\'s line can never be covered: the package stops counting');
     });
     await test('S-A: work cancelled after the contractor was told asks about any charge; cancelled before telling asks nothing', () => {
       const ev = base(); const a = mkOrder('OA', 'ka', [{ id: 'LA', kind: 'shift', need: 'N3', qty: 16 }]), b = mkOrder('OB', 'kb', [{ id: 'LB', kind: 'shift', need: 'N3', qty: 4 }]);
@@ -265,6 +266,11 @@ const { chromium } = require('playwright');
     await test('a dated line changed in an older version is a cost check item until reviewed', () => {
       const ev = dated(); ev.labour.rows.find(r => r.id === 'GE').counts.e = 7; const item = L.labourCostCheck(ev, [], AFTER).items.find(i => i.key === 'drift:GE'); ok(item && !item.resolved);
       ev.labourPlan.review.push(L.decide(item, 'final', '', T)); ok(L.labourCostCheck(ev, [], AFTER).items.find(i => i.key === 'drift:GE').resolved);
+    });
+    await test('Stage 4 readiness: attendance changed in an older version is shown as unverified, not as recorded', () => {
+      const ev = dated(); ev.labour.rows.find(r => r.id === 'GE').counts.e = 7;
+      const iss = L.labourReadiness(ev, AFTER).issues.filter(i => i.need === 'N1').map(i => i.kind).sort();
+      eq(iss, ['att-missing', 'att-unverified']); eq(L.labourReadiness(dated(), AFTER).issues.filter(i => i.need === 'N1').length, 0);
     });
     await test('decisions are refused where they do not apply', () => { const item = L.labourCostCheck(dated(), [], AFTER).items.find(i => i.kind === 'need'); throws(() => L.decide(item, 'final'), /does not apply/); });
 
@@ -408,8 +414,12 @@ const { chromium } = require('playwright');
       eq(ks(at('2026-12-12', '18:00')), ['ord:N2:ka']); eq(ks(at('2026-12-13', '01:00')).sort(), ['need:N2', 'ord:N2:ka', 'ord:N2:kb']);
     });
     await test('labour meals: recorded separately, included in food costs or not applicable', () => {
-      const item = L.labourCostCheck(dated(), [], AFTER).items.find(i => i.key === 'meals');
-      for (const d of ['recorded', 'included']) L.decide(item, d); L.decide(item, 'na', 'No labour on site at meal times'); throws(() => L.decide(item, 'final'), /does not apply/);
+      const xs = [{ id: 'F1', evId: 'E', cat: 'Raw Material', head: 'Grocery – किराणा', amt: 4000 }, { id: 'M1', evId: 'E', cat: 'Operations', head: 'Other', amt: 900 }];
+      const none = L.labourCostCheck(dated(), [], AFTER).items.find(i => i.key === 'meals');
+      throws(() => L.decide(none, 'included'), /does not apply/); throws(() => L.decide(none, 'recorded'), /does not apply/);
+      const item = L.labourCostCheck(dated(), xs, AFTER).items.find(i => i.key === 'meals');
+      L.decide(item, 'included'); throws(() => L.decide(item, 'recorded'), /Choose the expenses/); eq(L.decide(item, 'recorded', '', T, { exp: ['M1'] }).exp, ['M1']);
+      L.decide(item, 'na', 'No labour on site at meal times'); throws(() => L.decide(item, 'final'), /does not apply/);
     });
 
     /* ── the database refuses an invalid plan or history, on save and on import; nothing is half-saved ── */

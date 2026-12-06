@@ -4,6 +4,7 @@
  */
 
 /* ── APP CONSTANTS ───────────────────────────────── */
+import { labourBlockers, labourSummary } from './labour-orders.js';   // v6.5.0 Stage 4: labour completeness joins reconciliation
 export const EXPENSE_HEADS = {
   'Raw Material': [
     'Grocery – किराणा','Other Grocery – इतर किराणा','Vegetable – भाजी','Fruits',
@@ -1444,20 +1445,27 @@ export function eventStage(ev) {
 
 function costRows(evId, expenses) { return expenses.filter(x => x.evId === evId && !x.draft); }
 const fnv = keys => { let h = 2166136261; for (const ch of keys.join('|')) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619) >>> 0; } return h.toString(36); };
-function snapshotOf(ev, rows) {
+function snapshotOf(ev, rows, lab = labourSummary(ev, rows)) {
   // sig: each cost's id and amount (reconciliations made by 4.2–4.4 hold only this one)
   // sig2: also its vendor, category and item, so a cost moved to another vendor or item with the same amount is caught
+  // labSig (v6.5.0 Stage 4): what the labour cost check rested on (each item and the decision that resolved it), so a
+  // changed labour decision reopens the event even when no amount changed. Only events with a labour plan or orders.
+  const labSig = lab.sig;
   return { n: rows.length, costPaise: rows.reduce((s, x) => s + toPaise(x.amt), 0),
     sig: fnv(rows.map(x => `${x.id}:${toPaise(x.amt)}`).sort()),
     sig2: fnv(rows.map(x => `${x.id}:${toPaise(x.amt)}:${x.venId || ''}:${x.cat || ''}:${x.head || ''}`).sort()),
-    billPaise: toPaise(ev.billing), guests: Number(ev.guests) || 0 };
+    billPaise: toPaise(ev.billing), guests: Number(ev.guests) || 0, ...(labSig ? { labSig } : {}) };
 }
 export function reconSnapshot(ev, expenses) { return snapshotOf(ev, costRows(ev.id, expenses)); }
 
-function compare(ev, snap) {
+function compare(ev, snap, lab) {
   const r = ev.recon;
   if (!r || typeof r !== 'object') return { state: 'pending', changes: [] };
   const changes = [];
+  /* v6.5.0 Stage 4: labour cost completeness. A labour item open again (a late bill expected, a stale decision, a package
+     that stopped counting, attendance not recorded) or a changed labour decision makes the event "changed after
+     reconciling", whatever the amounts. A reconciliation from before Stage 4 has no labSig: only open items count. */
+  if (lab.blockers.length || (r.labSig !== undefined && (snap.labSig || '') !== r.labSig)) changes.push({ what: 'labour' });
   if (snap.sig !== r.sig || snap.n !== r.n || snap.costPaise !== r.costPaise) changes.push({ what: 'costs', from: fromPaise(r.costPaise || 0), to: fromPaise(snap.costPaise) });
   else if (r.sig2 && snap.sig2 !== r.sig2) changes.push({ what: 'details' });   // same amounts, but a vendor, category or item changed
   if (snap.billPaise !== r.billPaise) changes.push({ what: 'bill', from: fromPaise(r.billPaise || 0), to: fromPaise(snap.billPaise) });
@@ -1465,12 +1473,13 @@ function compare(ev, snap) {
   return changes.length ? { state: 'reopened', changes, at: r.at } : { state: 'reconciled', changes, at: r.at };
 }
 // { state: 'pending' | 'reconciled' | 'reopened', changes: [{ what: 'costs'|'bill'|'guests', from, to }], at }
-export function reconStatus(ev, expenses) { return compare(ev, reconSnapshot(ev, expenses)); }
+export function reconStatus(ev, expenses) { const rows = costRows(ev.id, expenses), lab = labourSummary(ev, rows); return compare(ev, snapshotOf(ev, rows, lab), lab); }
 
 export function reconciledIds(events, expenses) {
   const by = new Map();
   for (const x of expenses) { if (x.draft) continue; if (!by.has(x.evId)) by.set(x.evId, []); by.get(x.evId).push(x); }
-  return new Set(events.filter(e => e.recon && compare(e, snapshotOf(e, by.get(e.id) || [])).state === 'reconciled').map(e => e.id));
+  // Only reconciled events with no open labour item feed usual costs, cost checklists, benchmarks and quote suggestions
+  return new Set(events.filter(e => { if (!e.recon) return false; const rows = by.get(e.id) || [], lab = labourSummary(e, rows); return compare(e, snapshotOf(e, rows, lab), lab).state === 'reconciled'; }).map(e => e.id));
 }
 
 // What stops an event being reconciled right now (shown in the checklist; the ticks are the owner's to give)
@@ -1479,6 +1488,8 @@ export function reconBlockers(ev, expenses, drafts = []) {
   if (!billSet(ev)) out.push({ en: 'The bill is not set yet', mr: 'बिल अजून ठरलेले नाही' });
   if (eventStage(ev) === 'upcoming') out.push({ en: 'The event has not happened yet', mr: 'कार्यक्रम अजून झालेला नाही' });
   if (!costRows(ev.id, expenses).length) out.push({ en: 'No costs are recorded for this event', mr: 'या कार्यक्रमाचा खर्च नोंदवलेला नाही' });
+  // v6.5.0 Stage 4: an event with a labour plan or orders waits for its labour cost check (an unpaid recorded bill never does)
+  out.push(...labourBlockers(ev, costRows(ev.id, expenses)));
   const open = drafts.filter(d => d.evId === ev.id).length;
   if (open) out.push({ en: `${open} bill photo${open > 1 ? 's' : ''} for this event still to be filled in`, mr: `या कार्यक्रमाची ${open} बिले भरायची बाकी` });
   const all = deliveredWithoutBill(ev, expenses), toLink = all.filter(o => o.toLink);
@@ -1494,8 +1505,8 @@ export function reconBlockers(ev, expenses, drafts = []) {
 
 // The record fields to save when the owner reconciles: a new snapshot, and the history with this entry added
 export function reconcileFields(ev, expenses, checks, at = new Date().toISOString()) {
-  const snap = reconSnapshot(ev, expenses);
-  const prior = compare(ev, snap);
+  const rows = costRows(ev.id, expenses), lab = labourSummary(ev, rows), snap = snapshotOf(ev, rows, lab);
+  const prior = compare(ev, snap, lab);
   const history = Array.isArray(ev.reconHistory) ? [...ev.reconHistory] : [];
   if (prior.state === 'reopened') history.push({ action: 'reopened', at, since: prior.at, changes: prior.changes });
   history.push({ action: 'reconciled', at, checks: [...checks], costPaise: snap.costPaise, billPaise: snap.billPaise, guests: snap.guests });
@@ -1561,7 +1572,9 @@ export function costGaps(ev, events, expenses) {
   }
   const labourMissing = !mine.some(x => x.cat === 'Labour') && !usual.some(i => i.cat === 'Labour');
   if (labourMissing) out.push({ kind: 'labour', n: 1, en: 'No labour cost recorded', mr: 'मजुरीचा खर्च नोंदवलेला नाही' });
-  const rows = ev.labour?.rows || [], noRate = rows.filter(labourUnpriced).length;
+  // v6.5.0 Stage 4: with a labour plan or orders, the labour cost check decides about rates (a valid package or an explained
+  // "No charge" resolves a line); this older warning stays for quick sheets only
+  const rows = labourSummary(ev, mine).applies ? [] : ev.labour?.rows || [], noRate = rows.filter(labourUnpriced).length;
   if (noRate && !(Number(ev.labour?.billTotal) > 0)) out.push({ kind: 'rates', n: noRate,
     en: `${noRate} labour line${noRate > 1 ? 's have' : ' has'} no rate yet`, mr: `${noRate} मजूर ओळींचा दर बाकी` });
   return out;
@@ -1572,6 +1585,8 @@ export function costGaps(ev, events, expenses) {
    kind, count, the events concerned (soonest or oldest first) and plain words. Deliveries, bill photos, payments,
    collections, missing costs and backups keep their own Home cards; these complete them. Reusable for v6 voice. */
 export function pendingWork(events, expenses, now = today()) {
+  const byEv = new Map(); for (const x of expenses) { if (!byEv.has(x.evId)) byEv.set(x.evId, []); byEv.get(x.evId).push(x); }
+  const labMemo = new Map(), labOf = e => labMemo.get(e.id) || labMemo.set(e.id, labourSummary(e, (byEv.get(e.id) || []).filter(x => !x.draft))).get(e.id);
   const out = [], name = e => e.name, up = events.filter(e => e.date >= now).sort((a, b) => a.date.localeCompare(b.date));
   const past = events.filter(e => e.date < now).sort((a, b) => a.date.localeCompare(b.date));
   const add = (kind, list, n, en, mr) => { if (n) out.push({ kind, n, evIds: list.map(e => e.id), names: list.map(name), en, mr }); };
@@ -1584,11 +1599,14 @@ export function pendingWork(events, expenses, now = today()) {
   const ords = up.filter(e => !e.outsourced && open(e).length), no = ords.reduce((s, e) => s + open(e).length, 0);
   add('orders', ords, no, `${no} supplier order${no > 1 ? 's' : ''} to confirm`, `${no} ऑर्डर पक्क्या करायच्या`);
   // Labour lines of past events with no rate (and no contractor's bill total) — their cost is not counted yet
-  const noRate = e => (e.labour?.rows || []).filter(labourUnpriced).length;
+  const noRate = e => labOf(e).applies ? 0 : (e.labour?.rows || []).filter(labourUnpriced).length;   // Stage 4: checked below instead
   const lab = past.filter(e => !(Number(e.labour?.billTotal) > 0) && noRate(e)), nl = lab.reduce((s, e) => s + noRate(e), 0);
   add('labour', lab, nl, `${nl} labour cost${nl > 1 ? 's' : ''} without a rate`, `${nl} मजुरीचा दर बाकी`);
+  // v6.5.0 Stage 4: events whose labour cost check is still open (attendance, rates, final amounts, extras, packages, meals)
+  const chk = events.filter(e => e.date <= now && labOf(e).blockers.length).sort((a, b) => a.date.localeCompare(b.date));
+  add('labourcheck', chk, chk.length, `${chk.length} event${chk.length > 1 ? 's' : ''} with labour costs to check`, `${chk.length} कार्यक्रमांचा मजुरी खर्च तपासायचा`);
   // Past events with a bill, not reconciled (or reopened by a change)
-  const rec = past.filter(e => billSet(e) && reconStatus(e, expenses).state !== 'reconciled');
+  const rec = past.filter(e => billSet(e) && reconStatus(e, byEv.get(e.id) || []).state !== 'reconciled');
   add('recon', rec, rec.length, `${rec.length} event${rec.length > 1 ? 's' : ''} to reconcile`, `${rec.length} कार्यक्रमांचा हिशोब बाकी`);
   return out;
 }
@@ -1628,6 +1646,7 @@ export function closureReport(ev, { events = [], expenses = [], cPays = [], vPay
     ...deliveredWithoutBill(ev, expenses).map(o => ({ kind: 'nobill', en: `Delivered, bill not recorded: ${o.kind === 'purchase' ? o.item : String(o.head || '').split(' – ')[0]}${ven(o.venId) ? ` (${ven(o.venId).name})` : ''}`, mr: 'माल आला, बिल नोंदवले नाही' })),
     ...(estimates.length ? [{ kind: 'estimate', en: `${estimates.length} order price${estimates.length > 1 ? 's are' : ' is'} still an estimate, not a final bill`, mr: 'ऑर्डरची किंमत अंदाजे' }] : []),
     ...(drafts ? [{ kind: 'drafts', en: `${drafts} bill photo${drafts > 1 ? 's' : ''} not filled in`, mr: 'बिल फोटो भरायचे बाकी' }] : []),
+    ...labourBlockers(ev, mine).map(b => ({ kind: b.pending ? 'labourpending' : 'labourcheck', en: b.en, mr: b.mr })),
   ];
   const usedVendors = [...new Set(withVen.map(x => x.venId))];
   const balances = usedVendors.map(id => ({ venId: id, name: ven(id).name, balance: calcVendorBalance(id, expenses, vPays).balance })).filter(b => b.balance > 0);

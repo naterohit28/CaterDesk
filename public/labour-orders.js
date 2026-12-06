@@ -5,12 +5,12 @@
      ev.labourOrders = [ LabourOrder ]
    Money is never calculated here. Expenses are still made only by the labour sheet's existing save (saveLabour); this
    module only works out the totals that save is given, and what is still unresolved. */
-import { eventServices, toPaise } from './utils.js';
+import { eventServices, toPaise, labourDuplicates } from './utils.js';
 
 export const SHIFT_KEYS = ['m', 'e', 'n', 'f', 'l', 't'];
 export const EXTRA_KINDS = ['travel', 'fee', 'other'];
-export const REVIEW_D = ['final', 'na', 'nocharge', 'included', 'expected', 'paiddirect', 'extra', 'recorded'];
-const REASON_NEEDED = ['na', 'nocharge', 'expected', 'paiddirect'];
+export const REVIEW_D = ['final', 'na', 'nocharge', 'included', 'expected', 'paiddirect', 'extra', 'recorded', 'distinct'];
+export const REASON_NEEDED = ['na', 'nocharge', 'expected', 'paiddirect', 'distinct'];
 export const LOG_KINDS = ['created', 'qty', 'time', 'added', 'gone', 'exposed', 'sent', 'confirmed', 'declined',
   'transfer-out', 'transfer-in', 'cancel-prepared', 'cancel-sent', 'cancel-ack', 'reopened', 'reviewed', 'removal-ack'];
 export const MSG_KINDS = ['order', 'revision', 'reduction', 'cancel'];
@@ -120,6 +120,7 @@ export function checkLabourPlan(p) {
   }
   for (const r of review) {
     if (!isObj(r) || !isStr(r.key, 120, 1) || !REVIEW_D.includes(r.d) || !optStr(r.reason, 200) || !isStr(r.fp, 64) || !isIso(r.at)
+      || !(r.exp === undefined || (Array.isArray(r.exp) && r.exp.length >= 1 && r.exp.length <= 20 && r.exp.every(x => isStr(x, 40, 1))))
       || (REASON_NEEDED.includes(r.d) && !String(r.reason || '').trim())) fail('Invalid labour cost decision');
   }
 }
@@ -576,31 +577,65 @@ export function needTimingDetail(ev, need, now, vendors = null) {
 }
 export const needTiming = (ev, need, now, vendors = null) => needTimingDetail(ev, need, now, vendors).state;
 
-/* ═════════════ 6. Labour cost check (§9, S-A to S-F) ═════════════
+/* ═════════════ 6. Labour cost check (§9, S-A to S-F; Stage 4: register D, G, H and labour meals) ═════════════
    Lists every labour cost item; each is resolved by data or by the owner's decision in labourPlan.review. A decision
-   resolves its item only while the item's fingerprint is unchanged (S-F). Nothing here creates an expense. */
-const ALLOWED = { need: [], ord: [], rate: ['nocharge'], cook: ['nocharge'], bill: ['final', 'paiddirect', 'expected'], extras: ['included', 'na'],
-  pkgrate: ['extra'], pkgincl: ['extra'], pkgover: ['extra', 'included'], cxl: ['nocharge', 'final'], meals: ['recorded', 'included', 'na'], drift: ['final'] };
+   resolves its item only while it is still allowed for the facts now (`allow`) and its fingerprint is unchanged (S-F).
+   Nothing here creates an expense. Stage 4:
+   - D: transport, loading/unloading, overtime, mukadam fee and other work are five items per contractor, each resolved
+     on its own (a line of that kind, a valid package that includes it, or a decision); one never resolves another.
+   - G: "Final amount confirmed" (and "Paid directly") needs that contractor's labour cost recorded on the event;
+     otherwise only "Bill expected" or an explained "No charge" are offered.
+   - Packages count only while valid (price line present, by order with a charge, same contractor, covering that
+     contractor's own shift lines, no line in two packages, one package per price line). An invalid one reopens
+     everything it was covering.
+   - Labour meals: recorded separately (linked to the existing expenses they were recorded under), included in the
+     event's food costs (needs food costs on the event), or not applicable. Never an automatic expense.
+   - H: each item's fingerprint holds the facts its decision rests on. */
+export const EXTRA_CATS = ['travel', 'loading', 'overtime', 'fee', 'other'];
+const NO_LINE_CATS = ['loading', 'overtime'];   // no sheet line of their own: recorded on an "other work" line, or decided
+const EXTRA_EN = { travel: 'Transport', loading: 'Loading and unloading', overtime: 'Overtime', fee: 'Mukadam or contractor fee', other: 'Other work' };
+const ALLOWED = { need: [], ord: [], rate: ['nocharge'], cook: ['nocharge'], bill: ['final', 'paiddirect', 'expected', 'nocharge'], extra: ['included', 'na', 'recorded'],
+  pkg: [], pkgrate: ['extra'], pkgincl: ['extra'], pkgover: ['extra', 'included'], cxl: ['nocharge', 'final'], meals: ['recorded', 'included', 'na'], drift: ['final'], dup: ['distinct'] };
 const latestDecision = (ev, key) => reviewOf(ev).filter(r => r.key === key).slice(-1)[0] || null;
 const labourExpensesOf = (ev, expenses) => {
   const ids = new Set(Object.values(ev?.labour?.expIds || {}));
   return expenses.filter(x => x.evId === ev.id && !x.draft && (ids.has(x.id) || x.cat === 'Labour'));
 };
+const venCostP = (ev, expenses, venId) => labourExpensesOf(ev, expenses).filter(x => (x.venId || '') === venId).reduce((s, x) => s + toPaise(x.amt), 0);
+/* Why each package does not count (package id → reason); a package not listed is valid */
+export function packageProblems(ev) {
+  const pkgs = pkgsOf(ev), out = new Map(), uses = new Map();
+  for (const p of pkgs) for (const c of p.covers || []) { const k = c.need + '|' + c.row; uses.set(k, (uses.get(k) || 0) + 1); }
+  for (const p of pkgs) {
+    const price = rowById(ev, p.row);
+    let why = '';
+    if (!price) why = 'price-removed';
+    else if (!isJobRow(price) || !(Number(price.rate) > 0 || Number(price.final) > 0)) why = 'no-price';
+    else if (!p.venId || (price.venId || '') !== p.venId) why = 'contractor';
+    else if (!(p.covers || []).length) why = 'empty';
+    else if (p.covers.some(c => { const r = rowById(ev, c.row); return !r || !needById(ev, c.need) || isExtraRow(r) || isJobRow(r) || (r.venId || '') !== p.venId; })) why = 'cover';
+    else if (p.covers.some(c => uses.get(c.need + '|' + c.row) > 1) || pkgs.filter(o => o.row === p.row).length > 1) why = 'overlap';
+    if (why) out.set(p.id, why);
+  }
+  return out;
+}
 export function contractorFp(ev, expenses, venId) {
   const rows = sheetRows(ev).filter(r => (r.venId || '') === venId);
-  const ids = new Set(rows.map(r => r.id));
+  const ids = new Set(rows.map(r => r.id)), bad = packageProblems(ev);
   return fingerprint({
     rows: rows.map(r => ({ ...r })), att: attOf(ev).filter(a => ids.has(a.row)).map(a => [a.need, a.row, a.n]),
-    pkgs: pkgsOf(ev).filter(p => p.venId === venId).map(p => [p.row, p.covers, p.incl || []]), bill: ev?.labour?.billTotal || 0,
+    pkgs: pkgsOf(ev).filter(p => p.venId === venId).map(p => [p.row, p.covers, p.incl || [], bad.get(p.id) || '']), bill: ev?.labour?.billTotal || 0,
     exp: labourExpensesOf(ev, expenses).filter(x => (x.venId || '') === venId).map(x => [x.id, toPaise(x.amt), x.split?.total ?? null]).sort()
   });
 }
 export function labourCostCheck(ev, expenses = [], now = new Date()) {
   const items = [];
-  if (!hasPlan(ev)) return { applies: false, items, open: [], pending: [], stale: [] };
-  const rows = sheetRows(ev), att = attOf(ev), pkgs = pkgsOf(ev);
+  expenses = expenses.filter(x => x.evId === ev?.id);   // every item is about this event's own costs (and Home calls this per event)
+  // Stage 4: an event with labour orders is checked too, even before any shift was planned (quick sheets stay as they are)
+  if (!hasPlan(ev) && !ordersOf(ev).length) return { applies: false, items, open: [], pending: [], stale: [] };
+  const rows = sheetRows(ev), att = attOf(ev), pkgs = pkgsOf(ev), bad = packageProblems(ev), good = pkgs.filter(p => !bad.has(p.id));
   const add = (key, kind, data, en, extra = {}) => items.push({ key, kind, data, en, fp: extra.fp ?? fingerprint([key, extra.basis ?? null]), ...extra });
-  const covered = new Set(pkgs.flatMap(p => p.covers.map(c => c.need + '|' + c.row)));
+  const covered = new Set(good.flatMap(p => p.covers.map(c => c.need + '|' + c.row)));
   const pastNeed = n => { const at = reportingMoment(n.date, n.time || ''); return at && at <= now; };
   // 1. A need whose reporting moment has passed with no attendance entry at all, order or not (S-E)
   for (const n of needsOf(ev)) {
@@ -621,14 +656,14 @@ export function labourCostCheck(ev, expenses = [], now = new Date()) {
       add(`ord:${n.id}:${v}`, 'ord', has, 'Ordered from this contractor, attendance not recorded', { need: n.id, venId: v, basis: has });
     }
   }
-  // 3. Attended worker-shifts on a line with no rate, no package and no bill total
+  // 3. Attended worker-shifts on a line with no rate, no valid package and no bill total
   for (const r of rows.filter(r => !isExtraRow(r) && !isJobRow(r))) {
     const worked = att.filter(a => a.row === r.id && a.n > 0);
     const heads = worked.length ? worked.reduce((s, a) => s + a.n, 0) : rowHeads(r);
     if (!heads || Number(r.rate) > 0 || ev.labour?.billTotal) continue;
     if (worked.length && worked.every(a => covered.has(a.need + '|' + r.id))) continue;
-    if (!worked.length && pkgs.some(p => p.covers.some(c => c.row === r.id))) continue;
-    add('rate:' + r.id, 'rate', false, 'Workers recorded with no rate', { row: r.id, venId: r.venId || '', basis: [r.role, r.venId || '', heads] });
+    if (!worked.length && good.some(p => p.covers.some(c => c.row === r.id))) continue;
+    add('rate:' + r.id, 'rate', false, 'Workers recorded with no rate', { row: r.id, venId: r.venId || '', basis: [r.role, r.venId || '', heads, [...covered].filter(k => k.endsWith('|' + r.id))] });
   }
   // 4. A cook job done with no agreed or final charge
   for (const r of rows.filter(isJobRow)) {
@@ -636,24 +671,31 @@ export function labourCostCheck(ev, expenses = [], now = new Date()) {
     if (!due || Number(r.rate) > 0 || Number(r.final) > 0 || !(Number(r.people) > 0 || r.confirmed || (r.dishes || []).length || r.items)) continue;
     add('cook:' + r.id, 'cook', false, 'Cook job with no charge', { row: r.id, venId: r.venId || '', basis: [r.role, r.venId || '', r.people || 0] });
   }
-  // 5 & 6. Per contractor with labour on the event: the final amount (never assumed from a bill photo or a rate, S-E), and extras
+  // 5 & 6. Per contractor with labour on the event: the final amount (G) and each kind of extra (D)
   const vens = new Set();
   for (const r of rows) if (isExtraRow(r) ? Number(r.count) > 0 : rowHeads(r) > 0 || (isJobRow(r) && (Number(r.rate) > 0 || Number(r.final) > 0))) vens.add(r.venId || '');
   for (const a of att) if (a.n > 0) vens.add(rowById(ev, a.row)?.venId || '');
   for (const v of vens) {
-    const fp = contractorFp(ev, expenses, v);
-    add('bill:' + (v || '-'), 'bill', false, v ? 'Final amount from this contractor' : 'Final amount for workers paid directly', { venId: v, fp });
-    const hasExtra = rows.some(r => isExtraRow(r) && (r.venId || '') === v && Number(r.count) > 0);
-    add('extras:' + (v || '-'), 'extras', hasExtra, 'Transport, mukadam fee, overtime, loading', { venId: v, fp });
+    const fp = contractorFp(ev, expenses, v), recP = venCostP(ev, expenses, v);
+    add('bill:' + (v || '-'), 'bill', false, v ? 'Final amount from this contractor' : 'Final amount for workers paid directly',
+      { venId: v, fp, recorded: recP / 100, allow: recP > 0 ? ['final', 'paiddirect', 'expected', 'nocharge'] : ['expected', 'nocharge'] });
+    const lines = k => rows.filter(r => isExtraRow(r) && (r.venId || '') === v && r.extra === k && Number(r.count) > 0).map(r => [r.id, r.count, r.rate || 0]);
+    const other = lines('other');
+    for (const k of EXTRA_CATS) {
+      const own = NO_LINE_CATS.includes(k) ? [] : lines(k), inPkg = good.some(p => p.venId === v && (p.incl || []).includes(k));
+      add(`extra:${k}:${v || '-'}`, 'extra', own.length > 0 || inPkg, EXTRA_EN[k], { venId: v, cat: k, inPkg,
+        allow: NO_LINE_CATS.includes(k) && other.length ? ['included', 'na', 'recorded'] : ['included', 'na'],
+        basis: [k, own, inPkg, NO_LINE_CATS.includes(k) ? other : null] });
+    }
   }
-  // 7. Package double-charge guards (S-C)
+  // 7. Packages: an invalid one is an item of its own (fix or remove it); valid ones keep the double-charge guards (S-C)
   for (const p of pkgs) {
+    if (bad.has(p.id)) { add('pkg:' + p.id, 'pkg', false, 'This package no longer counts', { venId: p.venId, pkg: p.id, why: bad.get(p.id), basis: [p.row, bad.get(p.id)] }); continue; }
     const price = rowById(ev, p.row);
     for (const c of p.covers) {
       const r = rowById(ev, c.row);
       if (r && Number(r.rate) > 0 && att.some(a => a.need === c.need && a.row === c.row && a.n > 0))
         add(`pkgrate:${p.id}:${c.need}:${c.row}`, 'pkgrate', false, 'Covered by the package but also charged a rate', { venId: p.venId, basis: [r.rate, att.filter(a => a.need === c.need && a.row === c.row).map(a => a.n)] });
-      if (r && (r.venId || '') !== p.venId) add(`pkgrate:${p.id}:${c.need}:${c.row}`, 'pkgrate', false, 'A package covers another contractor\'s line', { venId: p.venId, basis: [r.venId || ''] });
     }
     for (const k of p.incl || []) {
       const dup = rows.filter(r => isExtraRow(r) && r.extra === k && (r.venId || '') === p.venId && Number(r.count) > 0);
@@ -662,48 +704,145 @@ export function labourCostCheck(ev, expenses = [], now = new Date()) {
     const agreed = Number(price?.people) || 0;
     if (agreed) for (const needId of new Set(p.covers.map(c => c.need))) {
       const n = att.filter(a => a.need === needId && p.covers.some(c => c.need === needId && c.row === a.row)).reduce((s, a) => s + a.n, 0);
-      if (n > agreed) add(`pkgover:${p.id}:${needId}`, 'pkgover', false, `More than the package (${agreed}): extra charge?`, { venId: p.venId, need: needId, agreed, actual: n, basis: [agreed, n] });
+      if (n > agreed) add(`pkgover:${p.id}:${needId}`, 'pkgover', false, `More than the package (${agreed}): extra charge?`, { venId: p.venId, need: needId, agreed, actual: n, basis: [agreed, n, price.rate || 0, price.final || 0] });
     }
   }
-  // 8. Work cancelled after the contractor was told: any charge? (S-A: cancelling never deletes cost)
+  // 8. Work cancelled after the contractor was told: any charge? (S-A: cancelling never deletes cost). "Charge recorded"
+  //    needs that contractor's cost on the event. The fingerprint holds the cancellation, the messages shown and attendance.
+  const sentOf = o => exposedMsgs(o).map(m => [m.v, m.kind, m.status]);
+  const attOn = (v, needIds) => att.filter(a => needIds.includes(a.need) && (rowById(ev, a.row)?.venId || '') === v).map(a => [a.need, a.row, a.n]);
   for (const o of ordersOf(ev)) {
-    const told = exposedMsgs(o).some(m => m.kind !== 'cancel');
-    if (o.cancel && told) add('cxl:' + o.id, 'cxl', false, 'Cancelled after the contractor was told: any charge?', { venId: o.venId, basis: [o.cancel.at] });
+    const told = exposedMsgs(o).some(m => m.kind !== 'cancel'), allow = venCostP(ev, expenses, o.venId) > 0 ? ['nocharge', 'final'] : ['nocharge'];
+    const needIds = (o.draft?.lines || []).filter(l => l.kind === 'shift').map(l => l.need);
+    if (o.cancel && told) add('cxl:' + o.id, 'cxl', false, 'Cancelled after the contractor was told: any charge?', { venId: o.venId, allow, basis: [o.cancel.at, sentOf(o), attOn(o.venId, needIds)] });
     else if (!o.cancel && told) for (const l of o.draft?.lines || []) {
       const n = l.kind === 'shift' ? needById(ev, l.need) : null;
-      if (n?.cancel && toldQty(o, l) > 0) add(`cxl:${o.id}:${l.id}`, 'cxl', false, 'Shift cancelled after the contractor was told: any charge?', { venId: o.venId, need: n.id, basis: [n.cancel.at] });
+      if (n?.cancel && toldQty(o, l) > 0) add(`cxl:${o.id}:${l.id}`, 'cxl', false, 'Shift cancelled after the contractor was told: any charge?', { venId: o.venId, need: n.id, allow, basis: [n.cancel.at, toldQty(o, l), sentOf(o), attOn(o.venId, [n.id])] });
     }
   }
-  // 9. Staff meals for labour
-  // Labour meals: bought and recorded separately, included in the event's own food costs, or not applicable (never auto-created)
-  if ((reportingMoment(ev.date, '') || now) <= now) add('meals', 'meals', false, 'Meals for labour', { basis: null });
+  // 9. Labour meals: recorded separately (linked to their expenses), included in the event's food costs, or not applicable
+  if ((reportingMoment(ev.date, '') || now) <= now) {
+    const evExp = expenses.filter(x => x.evId === ev.id && !x.draft);
+    const food = evExp.filter(x => x.cat === 'Raw Material').map(x => [x.id, toPaise(x.amt)]).sort();
+    const linkable = evExp.filter(x => x.cat !== 'Labour').map(x => x.id);
+    const linked = ids => (ids || []).map(id => { const x = evExp.find(y => y.id === id); return x ? [id, toPaise(x.amt), x.cat, x.head || ''] : [id, null]; });
+    add('meals', 'meals', false, 'Meals for labour', { linkable, allow: ['na', ...(food.length ? ['included'] : []), ...(linkable.length ? ['recorded'] : [])],
+      fpFor: dec => fingerprint(['meals', dec?.d === 'recorded' ? linked(dec.exp) : dec?.d === 'included' ? food : null]) });
+  }
+  // 10. A hand-typed expense the labour sheet may already cover (G-14): explained, or marked additional on the expense
+  const keys = [...new Set(rows.map(labBaseKey).filter(Boolean))];
+  for (const x of labourDuplicates(ev, expenses, keys))
+    add('dup:' + x.id, 'dup', false, 'May duplicate the labour sheet', { venId: x.venId || '', exp: x.id, basis: [x.id, toPaise(x.amt), x.cat, x.head || '', x.venId || ''] });
   // Lines a rolled-back 6.4.0 changed after 6.5.0 last wrote them: to review (§3.3)
   for (const d of datedDrift(ev)) add('drift:' + d.row, 'drift', false, d.gone ? 'A dated line was removed in an older version' : 'Changed in an older version: ' + d.fields.join(', '), { row: d.row, basis: [d.to || null, d.from || null] });
 
-  // Resolve each item: data, or the latest decision for its key with the same fingerprint (S-F)
+  // Resolve each item: data, or the latest decision for its key, still allowed now, with the same fingerprint (S-F)
   const seen = new Set();
   const list = items.filter(i => !seen.has(i.key) && seen.add(i.key)).map(i => {
-    const dec = latestDecision(ev, i.key), allowed = (ALLOWED[i.kind] || []).includes(dec?.d);
-    const current = !!dec && allowed && dec.fp === i.fp;
-    const pending = current && dec.d === 'expected';
-    return { ...i, decision: dec, resolved: i.data || (current && !pending), pending, stale: !i.data && !!dec && allowed && dec.fp !== i.fp };
+    const dec = latestDecision(ev, i.key), allow = i.allow || ALLOWED[i.kind] || [];
+    const fp = i.fpFor ? i.fpFor(dec) : i.fp;
+    const allowed = !!dec && allow.includes(dec.d), current = allowed && dec.fp === fp;
+    const pending = !i.data && current && dec.d === 'expected';
+    return { ...i, fp, allow, decision: dec, resolved: i.data || (current && !pending), pending, stale: !i.data && !!dec && !current };
   });
   return { applies: true, items: list, open: list.filter(i => !i.resolved), pending: list.filter(i => i.pending), stale: list.filter(i => i.stale) };
 }
-/* A decision record for an item, ready to append (the caller saves it through a checked event save) */
-export function decide(item, d, reason = '', at = new Date().toISOString()) {
-  if (!(ALLOWED[item.kind] || []).includes(d)) throw new Error('This decision does not apply here');
+/* A decision record for an item, ready to append (the caller saves it through a checked event save). `exp`: for labour
+   meals recorded separately, the existing expenses on this event they were recorded under. */
+export function decide(item, d, reason = '', at = new Date().toISOString(), { exp = [] } = {}) {
+  if (!(item.allow || ALLOWED[item.kind] || []).includes(d)) throw new Error('This decision does not apply here');
   if (REASON_NEEDED.includes(d) && !String(reason).trim()) throw new Error('Please give a reason');
-  return { key: item.key, d, reason: String(reason).trim().slice(0, 200), fp: item.fp, at };
+  const ids = [...new Set(exp)];
+  if (item.kind === 'meals' && d === 'recorded' && (!ids.length || ids.some(id => !(item.linkable || []).includes(id)))) throw new Error('Choose the expenses the labour meals were recorded under');
+  const rec = { key: item.key, d, reason: String(reason).trim().slice(0, 200), at, ...(item.kind === 'meals' && d === 'recorded' ? { exp: ids } : {}) };
+  return { ...rec, fp: item.fpFor ? item.fpFor(rec) : item.fp };
 }
-/* For reconciliation (Stage 4 joins these into reconBlockers): an event with a v6.5.0 labour plan cannot be reconciled
-   while any labour cost item is open; "Bill expected later" keeps it cost-pending (S-D). Older events: none. */
-export function labourBlockers(ev, expenses, now = new Date()) {
-  const chk = labourCostCheck(ev, expenses, now);
+/* For reconciliation (Stage 4: joined into reconBlockers and reconciledIds): an event with a v6.5.0 labour plan or orders
+   cannot be reconciled while any labour cost item is open; "Bill expected later" keeps it cost-pending (S-D). */
+export function labourBlockers(ev, expenses, now = new Date()) { return labourSummary(ev, expenses, now).blockers; }
+function blockersOf(chk) {
   if (!chk.applies || !chk.open.length) return [];
   const pending = chk.pending.length, rest = chk.open.length - pending;
-  return [...(rest ? [{ en: `${rest} labour cost item${rest > 1 ? 's' : ''} to resolve`, mr: `मजुरीच्या खर्चाच्या ${rest} बाबी बाकी` }] : []),
-    ...(pending ? [{ en: 'Costs pending – labour bill expected', mr: 'खर्च बाकी – मजुरीचे बिल यायचे आहे', pending: true }] : [])];
+  return [...(rest ? [{ en: `${rest} labour cost item${rest > 1 ? 's' : ''} to resolve`, mr: `मजुरीच्या खर्चाच्या ${rest} बाबी बाकी`, labour: true }] : []),
+    ...(pending ? [{ en: 'Costs pending – labour bill expected', mr: 'खर्च बाकी – मजुरीचे बिल यायचे आहे', pending: true, labour: true }] : [])];
+}
+/* What a reconciliation of the labour costs rested on: each item, whether it was resolved, and the decision that did it.
+   Stored in the reconciliation snapshot, so a changed decision reopens the event even when no amount changed. */
+export function labourReconSig(ev, expenses, now = new Date()) { return sigOf(labourCostCheck(ev, expenses, now)); }
+const sigOf = chk => chk.applies ? fingerprint(chk.items.map(i => [i.key, i.resolved, i.resolved && !i.data && i.decision ? [i.decision.d, i.decision.fp] : null])) : '';
+// Both at once, from one run of the check (reconciliation needs both for every event it looks at)
+/* Home, Reports and reconciliation ask this for every event on each screen. The answer is kept per event record (a
+   saved change makes a new record) together with a stamp of that event's expenses and the minute, so any change to the
+   event, its costs or the time gives a fresh answer. Events with no labour plan or orders answer at once. */
+const summaryMemo = new WeakMap();
+export function labourSummary(ev, expenses, now = new Date()) {
+  if (!ev || (!hasPlan(ev) && !ordersOf(ev).length)) return { applies: false, blockers: [], sig: '' };
+  const mine = expenses.filter(x => x.evId === ev.id);
+  const stamp = Math.floor(+now / 60000) + '|' + stable(mine.map(x => [x.id, x.amt, x.venId || '', x.cat || '', x.head || '', x.split || null, !!x.draft, !!x.additional, x._rev ?? null]));
+  const hit = summaryMemo.get(ev); if (hit && hit.stamp === stamp) return hit.out;
+  const chk = labourCostCheck(ev, mine, now), out = { applies: chk.applies, blockers: blockersOf(chk), sig: sigOf(chk) };
+  summaryMemo.set(ev, { stamp, out }); return out;
+}
+
+/* ═════════════ 6b. Readiness before the event (Stage 4A) ═════════════
+   One list of what still needs doing about the labour of an event, worked out from the stored plan and orders at `now`.
+   Timing (48 h / 24 h) is from each working day and the contractor's own reporting time (CD-651-04), so preparation the
+   day before, overnight shifts and next-day loading are each warned about on their own day. One issue per kind and
+   need (need issues) or per kind and order (contractor issues), so the same problem is never listed twice. Nothing is
+   sent, confirmed or recorded here. `target` says where in the Labour workspace the issue is fixed. */
+export const READY_EN = {
+  'not-decided': 'How many is not decided', 'not-ordered': 'Needed but not ordered', 'not-sent': 'Order prepared but not sent',
+  untold: 'Changes not sent to the contractor', awaiting: 'Waiting for the contractor’s reply', partly: 'Partly confirmed', short: 'Short of people',
+  over: 'More people confirmed than needed', ack: 'Waiting for them to accept a change', 'still-expected': 'Contractor still expects the old numbers',
+  review: 'Order to check', 'att-missing': 'Attendance not recorded', 'att-unverified': 'Attendance changed in an older version: place it again' };
+const DUE_RANK = { urgent: 0, warning: 1, later: 2, after: 3 };
+const dueOf = (at, now) => { if (!at) return 'later'; const h = (at - now) / 3600000; return h <= 0 ? 'after' : h <= 24 ? 'urgent' : h <= 48 ? 'warning' : 'later'; };
+export function labourReadiness(ev, now, vendors = null) {
+  const issues = [], seen = new Set(), unver = unverifiedRows(ev);
+  const push = (kind, o) => { const k = [kind, o.order || '', o.order ? '' : o.need || ''].join('|'); if (seen.has(k)) return; seen.add(k); issues.push({ kind, en: READY_EN[kind], ...o }); };
+  const view = { 'not-decided': 'plan', 'not-ordered': 'plan', short: 'plan', over: 'plan', 'att-missing': 'att', 'att-unverified': 'att' };
+  for (const n of needsOf(ev)) {
+    const rd = needReadiness(ev, n, vendors), at = reportingMoment(n.date, n.time || '');
+    const lineAt = (o, l) => lineMoment(n, l) || at, started = !!at && at <= now;
+    /* Told but no longer wanted (or fewer), cancellations and removals waiting for their reply: also on called-off shifts,
+       until the shift starts (afterwards any charge is the cost check's question). A contractor who only offered more
+       than was ever sent is over-committed, reported once as such, not as "still expects". */
+    if (!started) {
+      for (const e of rd.stillExpected) { const o = ordersOf(ev).find(x => x.id === e.order), l = o?.draft?.lines?.find(x => x.id === e.line);
+        if (e.now > 0 && o && l && toldQty(o, l) <= e.now) continue;
+        push('still-expected', { order: e.order, venId: e.venId, need: n.id, at }); }
+      for (const e of rd.ackPending) push('ack', { order: e.order, venId: e.venId, need: n.id, at, sub: e.kind });
+    }
+    if (n.cancel) continue;
+    if (started) {
+      if (!attOf(ev).some(a => a.need === n.id && !unver.has(a.row))) push('att-missing', { need: n.id, at });
+      if (rd.unverified > 0) push('att-unverified', { need: n.id, at });
+      continue;   // the shift has started: ordering warnings are over
+    }
+    for (const e of rd.review) push('review', { order: e.order, venId: e.venId, need: n.id, at });
+    const waiting = new Set();
+    for (const o of ordersOf(ev)) {
+      if (o.cancel) continue;
+      const ls = (o.draft?.lines || []).filter(l => l.kind === 'shift' && l.need === n.id && lineCounts(ev, o, l, vendors));
+      if (!ls.length) continue;
+      const st = orderState(ev, o, vendors).state, when = new Date(Math.min(...ls.map(l => lineAt(o, l))));
+      const kind = ['draft', 'prepared', 'opened', 'copied'].includes(st) ? 'not-sent' : st === 'untold' ? 'untold' : st === 'sent' ? 'awaiting' : st === 'partly' ? 'partly' : st === 'ack' ? 'ack' : '';
+      if (kind) { push(kind, { order: o.id, venId: o.venId, need: n.id, at: when }); if (kind !== 'partly') waiting.add(o.id); }
+    }
+    if (rd.required === null) { if (!rd.ordered) push('not-decided', { need: n.id, at }); }
+    else if (rd.required > rd.ordered) push('not-ordered', { need: n.id, at, n: rd.required - rd.ordered });
+    else if (rd.short > 0 && !waiting.size) push('short', { need: n.id, at, n: rd.short });
+    if (rd.overCommitted > 0) push('over', { need: n.id, at, n: rd.overCommitted });
+  }
+  // An order issue keeps the earliest reporting moment among its needs (it was pushed once, at the first need seen)
+  for (const i of issues) if (i.order) {
+    const o = ordersOf(ev).find(x => x.id === i.order);
+    const ms = (o?.draft?.lines || []).filter(l => l.kind === 'shift' && !l.gone).map(l => { const n = needById(ev, l.need); return n && !n.cancel ? lineMoment(n, l) : null; }).filter(m => m && m > now);
+    if (ms.length) i.at = new Date(Math.min(...ms));
+  }
+  for (const i of issues) { i.due = i.kind.startsWith('att-') ? 'after' : dueOf(i.at, now); i.target = { view: view[i.kind] || 'orders', need: i.need || '', venId: i.venId || '' }; }
+  issues.sort((a, b) => DUE_RANK[a.due] - DUE_RANK[b.due] || (a.at || 0) - (b.at || 0));
+  return { issues, due: issues.filter(i => i.due !== 'after').map(i => i.due)[0] || (issues.length ? 'after' : '') };
 }
 
 /* ═════════════ 7. Contractor identity is historical (S-B) ═════════════ */
