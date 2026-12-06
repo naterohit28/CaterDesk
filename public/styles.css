@@ -963,7 +963,8 @@ span.mo-dish { cursor: default; text-decoration: none; }
 .lab-line + .lab-line { border-top: 1px solid var(--line); }
 /* v6.5.0 Stage 3 workspace (design §13): one row per need, one box per contractor line under it */
 .lab-views { margin-bottom: var(--s3); }
-.lab-views button { flex: 1 1 0; min-width: 0; }
+/* Stage 5 R5: with larger Android text a long label breaks inside its own tab (Atten-dance) instead of overlapping the next */
+.lab-views button { flex: 1 1 0; min-width: 0; padding-inline: 2px; text-align: center; line-height: 1.2; hyphens: auto; overflow-wrap: anywhere; }
 .lab-need { padding: var(--s3) 0; }
 .lab-need + .lab-need { border-top: 1px solid var(--line); }
 /* v6.5.0 Stage 4: the labour cost check (Costs view) and a warning's target */
@@ -974,7 +975,8 @@ span.mo-dish { cursor: default; text-decoration: none; }
 .lab-need.off { opacity: .7; }
 .lab-need-h { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); }
 .lab-need-row, .lab-att-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); align-items: end; margin-top: var(--s2); }
-.lab-att-row { grid-template-columns: minmax(96px, 1fr) auto auto; }
+.lab-att-row { grid-template-columns: minmax(80px, 1fr) minmax(0, auto) minmax(0, auto); }
+.lab-att-row .btn-sm { min-width: 0; } /* Stage 5 R5: buttons wrap within the screen at larger text */
 .lab-att { margin-top: var(--s2); padding: var(--s2) var(--s3); background: var(--surface-2); border-radius: var(--r-md, 10px); }
 .lab-att-who { font-size: var(--fs-sm); color: var(--text-2); }
 .lab-locked { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2); min-height: 44px; }
