@@ -6,6 +6,7 @@
  */
 
 import { gstinValid } from './utils.js';
+import { checkLabourPlan, checkLabourOrders, labourHistoryProblem } from './labour-orders.js';
 const DB_NAME    = 'FlavorFusionDB';
 /* Version 4 is kept on purpose: raising it breaks an older app version still open in another tab or window (its save
    would be refused by the browser). New kinds of records go into existing stores instead – the menu library lives in
@@ -142,6 +143,8 @@ export async function getOne(store, id) {
 
 // Every write resolves only after the entire transaction commits.
 export async function commitChanges(changes, opts = {}) {
+  // v6.5.0: an event's labour plan and orders are checked on every save; an invalid one refuses the whole save
+  for (const c of changes) if (c.store === 'events' && c.record) { checkLabourPlan(c.record.labourPlan); checkLabourOrders(c.record.labourOrders); }
   if (!changes.some(c => c.store === 'menus') && !(opts.extraStores || []).includes('menus')) return commitPhysical(changes, opts);
   const mapped = changes.map(c => c.store !== 'menus' ? c : { ...c, store: 'meta', record: c.record && fromMenu(c.record), id: c.id != null ? MENU_PREFIX + c.id : c.id, expected: c.expected && fromMenu(c.expected) });
   await commitPhysical(mapped, { ...opts, extraStores: (opts.extraStores || []).map(phys) });
@@ -155,6 +158,8 @@ async function commitPhysical(changes, { clear = [], check = false, extraStores 
   return withTx(db => new Promise((resolve, reject) => {
     const tx = transaction(db, names, 'readwrite');
     let failure; const purchaseChecked = new Set();
+    // The first reason is the one reported; aborting an already finished transaction is not a second error
+    const fail = e => { if (!failure) failure = e; try { tx.abort(); } catch { /* already aborted */ } };
     tx.oncomplete = () => {
       changes.forEach(c => { if (c.record && c.nextRev) c.record._rev = c.nextRev; });
       resolve();
@@ -172,14 +177,14 @@ async function commitPhysical(changes, { clear = [], check = false, extraStores 
             if (c.store === 'expenses' && c.record?.purchase !== undefined && !purchaseChecked.has(c)) {
               const verdict = ev => {
                 if (typeof c.record.purchase === 'string' && !c.record.order && (ev?.purchases || []).some(x => x.id === c.record.purchase)) return true;
-                failure = new Error('This bill is linked to a purchase on another event. Nothing was saved.'); tx.abort(); return false;
+                fail(new Error('This bill is linked to a purchase on another event. Nothing was saved.')); return false;
               };
               const own = changes.find(op => op.store === 'events' && op.record?.id === c.record.evId);
               if (own) { if (!verdict(own.record)) return; }
               else {
                 const er = tx.objectStore('events').get(c.record.evId ?? '');
                 er.onsuccess = () => { if (verdict(er.result)) { purchaseChecked.add(c); req.onsuccess(); } };
-                er.onerror = e => { e.preventDefault?.(); failure = new Error('Could not verify the linked purchase. Nothing was saved.'); tx.abort(); };
+                er.onerror = e => { e.preventDefault?.(); fail(new Error('Could not verify the linked purchase. Nothing was saved.')); };
                 return;
               }
             }
@@ -190,6 +195,9 @@ async function commitPhysical(changes, { clear = [], check = false, extraStores 
                 revMismatch || canonicalObj(current) !== canonicalObj(c.expected)))) {
               throw new Error('This record changed in another window. Close this form, refresh, and try again.');
             }
+            // v6.5.0: what the contractor was shown, the order history and cost decisions can only be added to
+            const history = c.store === 'events' && c.record && current ? labourHistoryProblem(current, c.record) : '';
+            if (history) throw new Error(history + '. Nothing was saved.');
             const write = () => {
               if (c.record) {
                 c.nextRev = (Number(current?._rev) || 0) + 1;
@@ -209,7 +217,7 @@ async function commitPhysical(changes, { clear = [], check = false, extraStores 
                 const children = tx.objectStore(store).getAll();
                 children.onsuccess = () => {
                   const linked = children.result.some(r => r[c.store === 'events' ? 'evId' : 'venId'] === id && !changes.some(op => op.store === store && !op.record && op.id === r.id));
-                  if (linked) { failure = new Error('This record has linked entries. Refresh before deleting.'); tx.abort(); return; }
+                  if (linked) { fail(new Error('This record has linked entries. Refresh before deleting.')); return; }
                   if (!--pending) write();
                 };
               }
@@ -247,21 +255,20 @@ async function commitPhysical(changes, { clear = [], check = false, extraStores 
                           if (!--waiting) write();
                           return;
                         }
-                        failure = new Error('The linked event or vendor was removed. Close this form and refresh.');
-                        tx.abort();
+                        fail(new Error('The linked event or vendor was removed. Close this form and refresh.'));
                       };
-                      allReq.onerror = () => { failure = new Error('Could not verify the linked record. Nothing was saved.'); tx.abort(); };
-                    } catch (e) { failure = e; tx.abort(); }
+                      allReq.onerror = () => { fail(new Error('Could not verify the linked record. Nothing was saved.')); };
+                    } catch (e) { fail(e); }
                   };
                   if (altKey !== null) checkKey(altKey, tryScan);
                   else tryScan();
                 });
               }
             }
-          } catch (e) { failure = e; tx.abort(); }
+          } catch (e) { fail(e); }
         };
       }
-    } catch (e) { failure = e; tx.abort(); }
+    } catch (e) { fail(e); }
   }));
 }
 export async function putOne(store, record) { await commitChanges([{ store, record }]); return record.id; }
@@ -547,6 +554,7 @@ export async function prepareImport(payload) {
       if (row.pay && !['paid', 'credit'].includes(row.pay)) throw new Error('Invalid payment state');
       if (row.outsourced !== undefined && typeof row.outsourced !== 'boolean') throw new Error('Invalid outsourced flag');
       if (row.meals !== undefined && (!Array.isArray(row.meals) || row.meals.some(m => !['breakfast', 'lunch', 'hightea', 'dinner', 'latenight'].includes(m)))) throw new Error('Invalid meals');
+      if (name === 'events') { checkLabourPlan(row.labourPlan); checkLabourOrders(row.labourOrders); }   // v6.5.0
       if (row.labour !== undefined && (typeof row.labour !== 'object' || !Array.isArray(row.labour?.rows)
         || row.labour.rows.some(r => r?.venId !== undefined && (typeof r.venId !== 'string' || !r.venId || r.venId.length > 40))
         || row.labour.rows.some(r => r?.asked !== undefined && (!Number.isSafeInteger(r.asked) || r.asked < 0 || r.asked > 10000))
@@ -757,7 +765,7 @@ export async function importAllData(payload, mode = 'replace', { migration = fal
     });
   }));
 }
-export const APP_VERSION = '6.4.0';
+export const APP_VERSION = '6.5.0';
 const COUNT_METHOD_IDS = ['tokens', 'tally', 'gate', 'coupons', 'joint', 'other'];
 // v4.18.0 kept menus in their own store (database version 5): copy them into meta once and empty that store
 export async function migrateLegacyMenus() {
