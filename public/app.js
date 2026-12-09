@@ -29,7 +29,7 @@ import * as LO from './labour-orders.js';
 import { DRIVE_CLIENT_ID, DRIVE_ORIGINS } from './drive-config.js';
 
 // Shown in Settings; bump with each release so the phone can confirm which code it runs
-const APP_BUILD = '6.6.2';
+const APP_BUILD = '6.6.3';
 
 /* ── STATE ───────────────────────────────────────── */
 // drafts: bills snapped but not filled in yet. Stored in the expenses store with
@@ -363,6 +363,7 @@ function saveExpSnapshot() {
    the app so it works offline. Each release adds one entry (version, release date, English and Marathi). No popup after
    updates: only an entry marked `intro` (a notable change) shows a small card on Home once, which can be dismissed. */
 const WHATS_NEW = [
+  { v: '6.6.3', date: '2026-12-09', intro: true, en: 'A shift added in the labour Plan now has a Choose contractor button. Pick the contractor and tap Save sheet; the contractor then appears under Orders, ready for Make order, even before anyone has come.', mr: 'मजूर नियोजनात जोडलेल्या शिफ्टला आता “ठेकेदार निवडा” बटण आहे. ठेकेदार निवडा आणि जतन करा; तो ठेकेदार ऑर्डर मध्ये दिसेल, कोणी आले नसले तरी.' },
   { v: '6.6.2', date: '2026-12-06', intro: true, en: 'You can now check and change the words of every WhatsApp message before it goes: orders to vendors and contractors, reminders, the cook’s menu, dues, receipts, payment reminders, and the quote, menu, function sheet and closing report you share (the saved copy stays as it is). If you change a box after editing the words, tap Keep my words or Use CaterDesk’s words; your words are no longer lost. For extras like a counter setup, write the quantity in your own words (e.g. Hall setup). Menus you give a cook are kept: see them under Send menu.', mr: 'आता प्रत्येक WhatsApp संदेशाचे शब्द पाठवण्याआधी तपासून बदलता येतात: विक्रेते व ठेकेदारांना ऑर्डर, आठवण, आचाऱ्याचा मेनू, देणी, पावती, पेमेंट आठवण, आणि तुम्ही पाठवलेले कोटेशन, मेनू, फंक्शन शीट व अहवाल (जतन केलेली प्रत तशीच राहते). शब्द बदलल्यानंतर बॉक्स बदलला तर “माझे शब्द ठेवा” किंवा “CaterDesk चे शब्द वापरा” दाबा; तुमचे शब्द आता हरवत नाहीत. काउंटर सेटअपसारख्या अतिरिक्त वस्तूंसाठी संख्या तुमच्या शब्दांत लिहा (उदा. हॉल सेटअप). आचाऱ्याला दिलेले मेनू जतन होतात: मेनू पाठवा मध्ये पाहा.' },
   { v: '6.6.1', date: '2026-12-06', intro: true, en: 'Booking staff is quicker: before the event, the order now takes the people and shift from the labour sheet, so you do not type them again (numbers of who came or what is paid are never used), and the separate “Asked for” box is gone. You can change the words of the WhatsApp message before sending. Changing the message language now gives a new message in that language. Messages say “Staff booking” and “team” instead of “labour”. Extras and other items (counter setup, rented utensils…) can now be ordered from their vendor on WhatsApp, in English, Marathi or Hindi.', mr: 'स्टाफ बुकिंग सोपे: कार्यक्रमाआधी किती जण आणि शिफ्ट आता मजूर यादीतूनच घेतले जातात (आलेले किंवा पैसे दिलेले आकडे कधीच नाहीत), पुन्हा टाइप करायची गरज नाही; वेगळा “मागितले” बॉक्स काढला. WhatsApp संदेशाचे शब्द पाठवण्याआधी बदलता येतात. भाषा बदलली की त्या भाषेत नवीन संदेश तयार होतो. संदेशात “मजूर” ऐवजी “स्टाफ बुकिंग” आणि “टीम”. अतिरिक्त आणि इतर वस्तू (काउंटर सेटअप, भाड्याची भांडी…) आता विक्रेत्याकडून WhatsApp वर मागवा, इंग्रजी, मराठी किंवा हिंदीत.' },
   { v: '6.6.0', date: '2026-12-06', intro: true, en: 'Hindi is now one of the app languages (Settings → Language); English, Marathi, both and Hinglish stay. Labour orders and menus can be sent in English, Marathi or Hindi, with dish names written in Hindi or Marathi letters. On the labour card, “+ Cook” adds a cook, and each cook has its own Send menu and Order buttons: the main cook gets the whole menu, a specialist cook only their dishes.', mr: 'ॲपमध्ये आता हिंदी भाषाही (सेटिंग → भाषा); इंग्रजी, मराठी, दोन्ही आणि Hinglish तसेच राहतात. मजूर ऑर्डर आणि मेनू इंग्रजी, मराठी किंवा हिंदीत पाठवा; पदार्थांची नावे देवनागरीत. मजूर कार्डवर “+ आचारी” ने आचारी जोडा; प्रत्येक आचाऱ्याला स्वतःचे मेनू पाठवा आणि ऑर्डर बटण: मुख्य आचाऱ्याला पूर्ण मेनू, स्पेशल आचाऱ्याला फक्त त्याचे पदार्थ.' },
@@ -2498,7 +2499,7 @@ function renderLabPlan(ev) {
         <div class="field" style="margin:0"><label for="ln-req-${esc(n.id)}">${tr('How many', 'किती')}</label><input type="number" id="ln-req-${esc(n.id)}" data-ln="req" min="1" step="1" inputmode="numeric" placeholder="not decided" value="${n.req ?? ''}"${n.cancel ? ' disabled' : ''}></div>
         <div class="field" style="margin:0"><label for="ln-time-${esc(n.id)}">${tr('Time', 'वेळ')}</label><input type="time" id="ln-time-${esc(n.id)}" data-ln="time" value="${esc(n.time || '')}"${n.cancel ? ' disabled' : ''}></div>
       </div>
-      <div class="btn-row" style="margin-top:var(--s2)">${n.cancel
+      <div class="btn-row" style="margin-top:var(--s2)">${!n.cancel && !labRows.some(r => r.role === n.role && r.venId && !isExtra(r) && !isJob(r)) ? `<button type="button" class="btn-sm" data-ln-act="ven">${tr('Choose contractor', 'ठेकेदार निवडा')}</button>` : ''}${n.cancel
         ? `<button type="button" class="btn-sm" data-ln-act="restore">${tr('Bring back', 'परत घ्या')}</button>`
         : `<button type="button" class="btn-sm" data-ln-act="cancel">${tr('Call off', 'रद्द करा')}</button>`}${!worked(n.id) ? `<button type="button" class="btn-sm" data-ln-act="remove">${tr('Remove', 'काढा')}</button>` : ''}</div>
     </div>`; };
@@ -2549,6 +2550,11 @@ async function labPlanDo(fn, ok) {
   });
 }
 function labPlanAction(act, needId) {
+  // 6.6.3 (owner): a shift added in Plan gets its contractor here; the worker line opens in Costs with the contractor box, then Save sheet
+  if (act === 'ven') {
+    const n = LO.planOf(labEvent())?.needs.find(x => x.id === needId); if (!n) return;
+    setLabView('costs'); labRows.push(newWorkerRow(n.role)); openLabLine(labRows.length - 1, true); return;
+  }
   if (act === 'add') {
     const f = { role: qv('ln-role'), date: qv('ln-date'), shift: qv('ln-shift'), time: qv('ln-time'), req: qv('ln-req'), purpose: qv('ln-purpose'),
       ends: q('ln-ends').checked ? 'next' : 'same', extra: q('ln-extra').checked };
@@ -2842,7 +2848,7 @@ async function saveLabour(opts = {}) {
           ...((r.dishes || []).length ? { dishes: [...new Set(r.dishes.map(n => String(n).trim().slice(0, 80)).filter(Boolean))].slice(0, 40) } : {}),
           ...Object.fromEntries(['meal', 'svc', 'items', 'date', 'time', 'note'].map(k => [k, String(r[k] || '').trim().slice(0, 200)]).filter(([, v]) => v)), ...withVen(r) }
       : { id: r.id, role: r.role, rate: Number(r.rate) || 0, counts: clean(r.counts), ...(Number(r.asked) > 0 ? { asked: Math.min(10000, Math.round(Number(r.asked))) } : {}), ...withVen(r) })
-    .filter(r => isExtra(r) ? r.count > 0 : isJob(r) ? r.people > 0 || r.rate > 0 || r.final > 0 || r.fare > 0 || !!(r.items || r.note || r.meal || r.dishes || r.confirmed) || LO.pkgPriceRow(plan, r.id) : heads(r) > 0 || r.asked > 0 || attRows.has(r.id));   // a line with people but no rate yet is kept (owner, 4.31.24)
+    .filter(r => isExtra(r) ? r.count > 0 : isJob(r) ? r.people > 0 || r.rate > 0 || r.final > 0 || r.fare > 0 || !!(r.items || r.note || r.meal || r.dishes || r.confirmed) || LO.pkgPriceRow(plan, r.id) : heads(r) > 0 || r.asked > 0 || attRows.has(r.id) || !!(r.venId && (plan?.needs || []).some(x => x.role === r.role && !x.cancel)));   // 6.6.3: a contractor chosen for a planned shift is kept before anyone has come   // a line with people but no rate yet is kept (owner, 4.31.24)
   // Dated lines: their shift totals are the sum of their entries by day, written in this same save (§3.3)
   let rows = rows0;
   if (plan && (opts.touched?.length || Object.keys(plan.dated || {}).length)) {
