@@ -4,7 +4,7 @@
 
 An offline-first app for catering events, expenses, vendor credit, client collections, menus and vendor orders. Business records stay in the device's browser storage; the hosted app also sends limited error diagnostics to its server.
 
-**Current source and hosted web build: v6.6.2.** Documentation checked on **6 December 2026**.
+**Current source and hosted web build: v6.6.3.** Documentation checked on **9 December 2026**.
 
 **Development status: Active — focused improvements (from v5.2.0).** v5.0.0 was the stable internal release (the owner's full 25-check event test passed on their Android phone, the owner confirmed the installed app, and the money is checked against hand-worked figures); 5.1.x then fixed defects found in use. Since the owner's development directive of 26 Nov 2026, small recording-first improvements ship one at a time, each in its own reviewed PR with tests, following [AGENTS.md](AGENTS.md) and the [product roadmap](docs/PRODUCT_ROADMAP.md). Financial rules, stored data and backups stay compatible; nothing is merged or released without the owner's approval.
 
@@ -34,16 +34,16 @@ Four things carry version numbers, and they are **independent**: the **hosted we
 
 | Component | State (checked 20 November 2026 unless noted) | Meaning |
 | --- | --- | --- |
-| Source and hosted web app | **6.6.2** | Current UI, data/export version, service worker and error reporter |
+| Source and hosted web app | **6.6.3** | Current UI, data/export version, service worker and error reporter |
 | Service-worker release cache | `flavor-fusion-v2-cache-v135` | Installed web assets; this number is not the database schema version |
 | Android wrapper in the owner's local workspace | **3.0.0**, versionCode **9** (inspected 3 November 2026) | APK package inspected locally; launches the hosted app, which can run 4.31.16 |
 | Android requirements for that local wrapper | min API **24**, target API **36** | Android 7.0+ and a compatible browser provider |
 | Latest GitHub Release with downloadable binaries | **2.4.7** | APK and desktop ZIP; later source tags do not imply newer binaries were uploaded |
 | Desktop package currently in the owner's `Apps/Desktop` folder | **2.4.7** | A static older bundle, not the current source build |
-| Desktop launcher source/instructions | **6.6.2** | Build a new bundle to use the current source on desktop; see the packaging caveat below |
+| Desktop launcher source/instructions | **6.6.3** | Build a new bundle to use the current source on desktop; see the packaging caveat below |
 | IndexedDB schema | **4** | Kept separate from application version changes |
 
-Do not relabel an older package as 6.6.2. Use the [release assets](https://github.com/naterohit28/CaterDesk/releases) and their verification files for the actual binary you distribute. Source tags and release downloads serve different purposes.
+Do not relabel an older package as 6.6.3. Use the [release assets](https://github.com/naterohit28/CaterDesk/releases) and their verification files for the actual binary you distribute. Source tags and release downloads serve different purposes.
 
 ## Current features
 
@@ -161,13 +161,13 @@ The APK is a **Trusted Web Activity** wrapper around the hosted site. It does no
 1. Keep a business-data backup.
 2. Obtain the intended APK from its actual release assets or the owner's prepared local package. Install over the existing app with the same package/signing identity.
 3. Open online to download updates. Check the **web build in Settings**, not just Android App info.
-4. After saving/closing entries, choose **Check for app updates → Reload saved app**, or reopen the app. The current web build is **6.6.2**.
+4. After saving/closing entries, choose **Check for app updates → Reload saved app**, or reopen the app. The current web build is **6.6.3**.
 
 A newer web release may reload automatically during the first 20 seconds of startup when no active form/save/overlay prevents it, at most once per release per session. Otherwise it waits for a later start or explicit reload. Refresh can also switch versions when no form/save is open. Service-worker cache mappings preserve matching assets for older open pages until navigation.
 
 Do not uninstall or clear browser/site storage to force an update. If Android rejects an APK, check package, versionCode and signing certificate before proceeding. The public certificate association is [`public/.well-known/assetlinks.json`](public/.well-known/assetlinks.json).
 
-The local wrapper currently has package version **3.0.0**, versionCode **9**, while the hosted app is **6.6.2**. That distinction is expected. The latest downloadable GitHub APK is older still; consult the version table rather than assuming a source tag includes a binary.
+The local wrapper currently has package version **3.0.0**, versionCode **9**, while the hosted app is **6.6.3**. That distinction is expected. The latest downloadable GitHub APK is older still; consult the version table rather than assuming a source tag includes a binary.
 
 ## Windows desktop testing
 
@@ -369,6 +369,7 @@ This is a short source-feature history, not a list of available binary downloads
 
 | Version | Main changes |
 | --- | --- |
+| 6.6.3 | **Contractor for a planned shift (owner, 9 Dec 2026).** A shift added in the labour Plan shows **Choose contractor** until its worker type has a contractor line; it opens a new line for that worker type in Costs with the contractor box. Saving the sheet now keeps a line that has a contractor for a planned (not called off) shift even before anyone came; before, such a line was dropped on save, so the contractor never reached Orders. Cache v138. DB_VERSION, accounting, expense grouping and payment allocation unchanged. |
 | 6.6.2 | **Every message can be checked and changed (owner, 6 Dec 2026).** After a box changes under edited words, the order sheets (staff booking, item orders, and now vendor orders) offer **Keep my words** beside Use CaterDesk's words, so an edit is never thrown away; the warning shows once. Vendor (counter) orders get the same editable message. Every other WhatsApp message to a vendor, contractor or client (reminders, cook menu, dues, rate questions, receipts, payment reminders, extra-plates request) opens in a sheet where the words can be changed first; the extra-plates request saves the words that are sent. The shared documents (quote, menu card, function sheet, closing report) open in the same sheet: changing the words changes only what is sent, never the saved document. Extras and other items can carry their quantity in words (e.g. Hall setup; stored as `qtyText`, the record keeps 1 piece for older versions). Menus given to a cook are kept on the event (`sentLog`) and shown in Send menu. Cache v137. DB_VERSION, accounting, expense grouping and payment allocation unchanged. |
 | 6.6.1 | **Staff booking fixes (owner's phone test, 6 Dec 2026).** The order starts from the labour sheet: People from “Asked for”, else from the shift count, and Shift from each shift with a count (a second shift gets its own line), so nothing is typed twice. The shift counts are read only while they are still a plan: not once attendance by day is kept for the line, a labour cost is recorded for its worker type, or the event has started (then they are who came and what is payable). A change to one item of a multi-item purchase order sends the whole order again; the separate “Asked for (people)” box is gone from new sheet lines (a line saved with one keeps it). The message can be edited before sending (the edited words are sent and saved; the people, days and shifts kept still come from the boxes; a warning when the order changes after an edit; “Use CaterDesk's words”). Changing the message language on an order the contractor already has prepares a new message in that language (same kind, same terms). Messages no longer call anyone labour: “Staff booking”, “Team needed”, “Rojiya team” (स्टाफ बुकिंग / टीम). Edited words are checked once before they go, and an edit made before the order changed is not sent until looked at again. A comma typed at the end of the venue no longer doubles (stored venue unchanged). Item orders: each client extra has “Order from a vendor”, and “Order items” orders anything else (counter setup, rented utensils…) through the purchase order, several items in one message, in English, Marathi or Hindi, editable; a new language alone keeps the order's status, a real change is sent again; no new stored fields; nothing becomes an expense by itself. Test `order-ux-661`. Service-worker cache v136. |
 | 6.6.0 | **Hindi and cooks (owner, 6 Dec 2026).** Hindi (Devanagari) as a fifth interface language beside English, Marathi, both and Hinglish (`hd`; words not listed stay in English). Labour order messages in English, Marathi or Hindi (`lang: 'hi'`, worker types, shifts and meals named in Hindi). Dish and item names in Devanagari in Hindi and Marathi messages, only when every word is known (`devName`), stored names unchanged. Labour card: “+ Cook”, and Send menu / Order for each cook; the main cook gets the whole menu (other cooks' and ready-made dishes marked), a specialist only their dishes; no client name, rates or costs; nothing saved. A main cook with no dishes means the whole menu. Test `hindi-cook-menu`. Service-worker cache v135. |
