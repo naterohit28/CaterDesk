@@ -1582,7 +1582,7 @@ const labOvShiftLine = (n, right, note = '', day = true) => `<div class="lab-ov-
    line); "to book" = still needed beyond what is booked. A contractor is shown as the one to book only when they are
    the only contractor with a line of that worker type, and then always marked "not booked yet". Confirmed is what the
    contractor confirmed (0 stays 0), never the ordered number; came is recorded attendance (0 stays 0). */
-// Declined lines are not booked: the shift needs another contractor (or the same one asked again)
+// Still to book: the one rule above (labOutstanding)
 const labOvHeld = rd => rd.ordered - Object.values(rd.byContractor).reduce((t, b) => t + (b.declined || 0), 0);
 const labOvToBook = (n, rd) => n.req == null ? (labOvHeld(rd) ? 0 : null) : Math.max(0, n.req - labOvHeld(rd));
 const labOvRoleVens = (ev, role) => [...new Set((ev.labour?.rows || []).filter(r => r.role === role && r.venId && D.vendors.some(v => v.id === r.venId) && !isExtra(r) && !isJob(r)).map(r => r.venId))];
@@ -1592,6 +1592,7 @@ function labOvBooked(b, came = true) {
   if (b.ordered) {
     p.push(tr(`${b.ordered} ordered`, `${b.ordered} मागवले`));
     if ((b.declined || 0) >= b.ordered) p.push(`<span class="due" data-declined>${tr('declined', 'नाकारले')}</span>`);
+    else if (b.stale && !b.confirmed) p.push(`<span class="due" data-stale>${tr('changed since they confirmed: ask again', 'पक्के केल्यानंतर बदल: पुन्हा विचारा')}</span>`);
     else if (!b.replied) p.push(`<span class="due" data-no-reply>${tr('no reply yet', 'उत्तर नाही')}</span>`);
     else { const c = tr(`${b.confirmed} confirmed`, `${b.confirmed} पक्के`); p.push(b.confirmed < b.ordered ? `<span class="due" data-confirmed>${c}</span>` : `<span data-confirmed>${c}</span>`);
       if (b.declined) p.push(`<span class="due">${tr(`${b.declined} declined`, `${b.declined} नाकारले`)}</span>`); }
@@ -1841,15 +1842,19 @@ let loDraft = null;   // the shown contractor's draft
 const loNow = () => new Date().toISOString();
 const loEv = () => D.events.find(e => e.id === loState?.evId) || null;
 const loNeed = (ev, id) => (ev.labourPlan?.needs || []).find(n => n.id === id) || null;
-// Planned, upcoming shifts of this line's worker type not yet booked from anyone, with how many are still to book, when
-// this contractor is the only one with a line of that type (B-23). Shifts already on this contractor's booking are left out.
-function labPlanToBook(ev, r, venId, o = null) {
-  const rows = ev.labour?.rows || [];
-  if (rows.some(x => x.role === r.role && x.venId && x.venId !== venId && !LO.isExtraRow(x) && !LO.isJobRow(x))) return [];
-  return (LO.planOf(ev)?.needs || []).filter(n => !n.cancel && n.role === r.role && Number(n.req) > 0 && n.date >= today()
-      && !(o?.draft.lines || []).some(l => l.need === n.id && !l.gone))
-    .map(n => [n, n.req - LO.needReadiness(ev, n, D.vendors).ordered]).filter(([, left]) => left > 0)
-    .sort(([x], [y]) => (x.date + x.time).localeCompare(y.date + y.time));
+/* One rule for "still to book", used by the event page and by a new booking alike (review of PR #141, 10 Dec): the planned
+   number minus what is on a booking and not declined. A declined shift is still to book; its messages and reply stay. */
+function labOutstanding(ev, n) {
+  const rd = LO.needReadiness(ev, n, D.vendors);
+  return { rd, held: labOvHeld(rd), left: labOvToBook(n, rd) };   // the same two helpers the event page uses
+}
+// Planned, upcoming shifts of this worker type still to book (B-23), soonest first. Shifts already on this contractor's
+// open booking are left out: a shift they declined is offered to another contractor, never added twice to the same booking.
+function labPlanToBook(ev, role, o = null) {
+  return (LO.planOf(ev)?.needs || []).filter(n => !n.cancel && n.role === role && Number(n.req) > 0 && n.date >= today()
+      && !(o?.draft.lines || []).some(l => l.kind === 'shift' && l.need === n.id && !l.gone))
+    .map(n => [n, labOutstanding(ev, n).left]).filter(([, left]) => left > 0)
+    .sort(([x], [y]) => (x.date + (x.time || '')).localeCompare(y.date + (y.time || '')));
 }
 function loNewDraft(ev, venId) {
   const o = LO.openOrderFor(ev, venId), rows = {};
@@ -1864,8 +1869,19 @@ function loNewDraft(ev, venId) {
       rows[k] = { on: true, qty: String(l.qty), shift: n?.shift || '', time: l.time || '', role: n?.role || '', src: l.src || '', lineId: l.id, date: n && n.date !== date ? n.date : '' };
     }
   }
+  /* B-23: planned shifts still to book are offered once per booking, on the first line of their worker type (two rate
+     lines of one type never both get the same 10). Ticked only on a new booking from the only contractor of that type;
+     otherwise offered unticked, so nothing is asked twice unless the owner ticks it. */
+  const offered = new Set(), sheetRows = ev.labour?.rows || [];
+  const offerPlan = (r, keyFirst) => {
+    const pn = labPlanToBook(ev, r.role, o).filter(([n]) => !offered.has(n.id));
+    const sole = !sheetRows.some(x => x.role === r.role && x.venId && x.venId !== venId && !LO.isExtraRow(x) && !LO.isJobRow(x));
+    pn.forEach(([n, left], i) => { offered.add(n.id);
+      rows[i === 0 && keyFirst ? r.id : `${r.id}#p${n.id}`] = { on: !o && sole, qty: String(left), shift: n.shift, time: n.time || '', role: r.role, src: r.id, date: n.date }; });
+    return pn.length;
+  };
   for (const r of loRows(ev, venId)) {
-    if (rows[r.id]) { if (!rows[r.id].cook) rows[r.id].role = r.role; continue; }
+    if (rows[r.id]) { if (!rows[r.id].cook) { rows[r.id].role = r.role; offerPlan(r, false); } continue; }   // Book the rest: this line is on the booking already
     if (isJob(r)) { rows[r.id] = { on: !o, cook: true }; continue; }
     /* 6.6.1 (owner): the order starts from what the sheet already says, so nothing is typed twice. People: "Asked for",
        else the shift's own count; Shift: each shift with a count (a second shift on the same day gets its own line).
@@ -1878,8 +1894,7 @@ function loNewDraft(ev, venId) {
     /* B-23 (phone test, 10 Dec): a line with no numbers of its own starts from the planned shifts of its worker type that
        nobody has been booked for yet, when this contractor is the only one supplying that type. Ticked for a new booking,
        unticked when a booking already exists; the owner still checks every box and sends it. */
-    const pn = plan && !shifts.length && !asked ? labPlanToBook(ev, r, venId, o) : [];
-    if (pn.length) { pn.forEach(([n, left], i) => { rows[i ? `${r.id}#p${n.id}` : r.id] = { on: !o, qty: String(left), shift: n.shift, time: n.time || '', role: r.role, src: r.id, date: n.date }; }); continue; }
+    if (plan && !shifts.length && !asked && offerPlan(r, true)) continue;
     rows[r.id] = { on: !o, qty: qtyFor(shifts[0]), shift: shifts[0] || '', time: '', role: r.role, src: r.id };
     for (const s of shifts.slice(1)) rows[`${r.id}#s${s}`] = { on: !o, qty: qtyFor(s), shift: s, time: '', role: r.role, src: r.id, date: '' };
   }

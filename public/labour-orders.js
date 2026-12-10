@@ -454,7 +454,8 @@ export function needReadiness(ev, need, vendors = null) {
       const c = lineConfirmation(ev, order, line);
       const by = out.byContractor[order.venId] ||= { ordered: 0, confirmed: 0, actual: 0 };
       by.ordered += line.qty;
-      if (c.state !== 'none') by.replied = true;
+      if (c.state === 'valid' || c.state === 'declined') by.replied = true;
+      if (c.state === 'changed') by.stale = true;   // a confirmation of terms that changed since: not a reply of 0
       if (c.state === 'declined') by.declined = (by.declined || 0) + line.qty;
       if (c.state === 'valid') { const to = c.to ?? 0; out.confirmed += Math.min(to, line.qty); out.offeredAbove += Math.max(0, to - line.qty); by.confirmed += Math.min(to, line.qty); }
       // A reduction counts as told only once its message is marked sent: until then the contractor still expects more
