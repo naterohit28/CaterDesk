@@ -148,6 +148,76 @@ const ev = (id, rows) => ({ id, name: 'Sample ' + id, date: day(8), venue: 'Samp
     assert.match(await flat('#labour-card'), /Total · 3 shifts\s*₹8,300/);
   });
 
+  const fld = (k, f) => p.locator(`[id="lo-${f}-${k}"]`);
+  const closeLo = async () => { await p.locator('#lo-modal [data-action="close-modal"]').first().click(); await p.waitForTimeout(300);
+    if (await p.locator('#ask-modal.active').count()) { await p.locator('#ask-actions button').first().click(); await p.waitForTimeout(200); } };
+  const addEvent = (e, needs) => p.evaluate(async ({ e, needs }) => { const db = await import('./db.js'), LO = await import('./labour-orders.js'), x = await db.exportAllData();
+    let k = 0; const mk = s => `${s}${e.id}${++k}`;
+    for (const n of needs) e = { ...e, ...LO.addNeed(e, n, mk, new Date().toISOString()) };
+    x.events.push(e); delete x.manifest; await db.importAllData(x, 'replace'); return e.labourPlan.needs.map(n => n.id); }, { e, needs });
+
+  await test('Book the rest: an existing booking offers the unbooked shift of the same line, unticked, with its own day, number and time', async () => {
+    await openEvent('A');
+    await p.locator('[data-lab-contractor="kb"] [data-action="lab-send"]').click(); await p.waitForSelector('#lo-modal.active'); await p.waitForTimeout(300);
+    const k = `b1#p${N.bnext}`;
+    assert.equal(await fld(k, 'd').inputValue(), day(9));
+    assert.equal(await fld(k, 'q').inputValue(), '10');
+    assert.equal(await fld(k, 's').inputValue(), 'e');
+    assert.equal(await fld(k, 't').inputValue(), '16:00');
+    assert.equal(await p.locator(`[data-lo-line="${k}"] input[data-lo-k="on"]`).isChecked(), false, 'offered, not ticked');
+    assert.equal(await p.locator('[data-lo-line="b1"] input[data-lo-k="on"]').isChecked(), true, 'the booked line stays on');
+    assert.equal(await p.locator('#lo-rows [data-lo-line]').count(), 3, 'the two booked shifts and the one offered');
+    await closeLo();
+  });
+
+  await test('two rate lines of one worker type from one contractor: the 10 planned are offered once, not 10 + 10', async () => {
+    await addEvent({ id: 'R', name: 'Sample R', date: day(8), venue: 'Sample Hall', type: 'Wedding – लग्न', billing: 100000, guests: 100, photoIds: [], meals: ['lunch'],
+      labour: { mode: '', expIds: {}, rows: [{ id: 'r1', role: GHATI, venId: 'ka', rate: 600, counts: {} }, { id: 'r2', role: GHATI, venId: 'ka', rate: 700, counts: {} }] } },
+      [{ role: GHATI, date: day(8), shift: 'm', time: '06:00', req: 10 }]);
+    await openEvent('R');
+    await p.locator('[data-lab-contractor="ka"] [data-action="lab-send"]').click(); await p.waitForSelector('#lo-modal.active'); await p.waitForTimeout(300);
+    assert.equal(await fld('r1', 'q').inputValue(), '10');
+    assert.equal(await fld('r1', 'd').inputValue(), day(8));
+    assert.equal(await fld('r2', 'q').inputValue(), '', 'the second rate line is not given the same 10');
+    const total = (await p.locator('#lo-rows input[id^="lo-q-"]').evaluateAll(xs => xs.map(x => Number(x.value) || 0))).reduce((a, b) => a + b, 0);
+    assert.equal(total, 10);
+    await closeLo();
+  });
+
+  await test('10 ordered, all 10 declined: still to book everywhere, offered to the other contractor; the declined booking and its messages stay', async () => {
+    await openEvent('A');
+    // gdec: Ghati Sat+1 morning, 5 needed, kc declined all 5; ka (the other Ghati contractor) is offered the 5
+    assert.match(await line('[data-lab-unassigned]', N.gdec), /5 to book/);
+    assert.match(await line('[data-lab-contractor="kc"]', N.gdec), /5 ordered · declined/);
+    await p.locator('[data-lab-contractor="ka"] [data-action="lab-send"]').click(); await p.waitForSelector('#lo-modal.active'); await p.waitForTimeout(300);
+    const k = `g1#p${N.gdec}`;
+    assert.equal(await fld(k, 'q').inputValue(), '5');
+    assert.equal(await fld(k, 'd').inputValue(), day(9));
+    assert.equal(await fld(k, 't').inputValue(), '06:00');
+    assert.equal(await p.locator(`[data-lo-line="${k}"] input[data-lo-k="on"]`).isChecked(), false, 'two Ghati contractors: offered, never ticked for you');
+    await closeLo();
+    const kc = (await dump()).events.find(e => e.id === 'A').labourOrders.find(o => o.venId === 'kc');
+    assert.ok(kc && !kc.cancel && kc.messages.length >= 1 && kc.log.some(x => x.k === 'declined'), 'the declined booking, its message and the reply are kept');
+    // kc's own booking does not get the declined shift a second time
+    await p.locator('[data-lab-contractor="kc"] [data-action="lab-send"]').click(); await p.waitForSelector('#lo-modal.active'); await p.waitForTimeout(300);
+    assert.equal(await p.locator(`[id="lo-q-g2#p${N.gdec}"]`).count(), 0);
+    await closeLo();
+  });
+
+  await test('a confirmation made out of date by a change is not shown as "0 confirmed"', async () => {
+    const id = await p.evaluate(async () => { const db = await import('./db.js'), LO = await import('./labour-orders.js'), x = await db.exportAllData();
+      const e = x.events.find(v => v.id === 'A'), o = e.labourOrders.find(v => v.venId === 'ka'), l = o.draft.lines.find(v => v.qty === 6);
+      // the night shift's time moves after ka confirmed 6: the confirmation no longer matches what they were told
+      const n = e.labourPlan.needs.find(v => v.id === l.need), lines = o.draft.lines.filter(v => !v.gone).map(v => { const m = e.labourPlan.needs.find(z => z.id === v.need);
+        return { kind: 'shift', src: v.src, role: m.role, date: m.date, shift: m.shift, time: v.id === l.id ? '23:00' : v.time, qty: v.qty }; });
+      Object.assign(e, LO.saveOrderDraft(e, { venId: 'ka', lang: 'en', note: '', rates: false, ingr: false, lines }, s => s + Math.random().toString(36).slice(2, 8), new Date().toISOString()));
+      delete x.manifest; await db.importAllData(x, 'replace'); return n.id; });
+    await openEvent('A');
+    const t = await line('[data-lab-contractor="ka"]', id);
+    assert.match(t, /6 ordered · changed since they confirmed: ask again/);
+    assert.doesNotMatch(t, /0 confirmed/);
+  });
+
   await test('B-23: a new booking starts from the planned shifts still to book, each with its own day; nothing is saved by opening it', async () => {
     await openEvent('A');
     await p.locator('[data-lab-contractor="kb"] [data-action="lab-send"]').click(); await p.waitForSelector('#lo-modal.active'); await p.waitForTimeout(300);
@@ -175,8 +245,9 @@ const ev = (id, rows) => ({ id, name: 'Sample ' + id, date: day(8), venue: 'Samp
   });
 
   await test('looking changes nothing that is saved', async () => {
-    const now = await dump(); now.events = now.events.filter(e => e.id !== 'C');
-    assert.deepEqual(now, before);
+    const now = await dump(), keep = e => !['A', 'C', 'R'].includes(e.id);
+    assert.deepEqual({ ...now, events: now.events.filter(keep) }, { ...before, events: before.events.filter(keep) });
+    assert.deepEqual(now.expenses, before.expenses, 'no expense from planning, booking or replies');
   });
 
   await test('no page errors', async () => { assert.deepEqual(errors, []); });

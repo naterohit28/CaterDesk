@@ -1877,7 +1877,7 @@ function loNewDraft(ev, venId) {
     const pn = labPlanToBook(ev, r.role, o).filter(([n]) => !offered.has(n.id));
     const sole = !sheetRows.some(x => x.role === r.role && x.venId && x.venId !== venId && !LO.isExtraRow(x) && !LO.isJobRow(x));
     pn.forEach(([n, left], i) => { offered.add(n.id);
-      rows[i === 0 && keyFirst ? r.id : `${r.id}#p${n.id}`] = { on: !o && sole, qty: String(left), shift: n.shift, time: n.time || '', role: r.role, src: r.id, date: n.date }; });
+      rows[i === 0 && keyFirst ? r.id : `${r.id}#p${n.id}`] = { on: !o && sole, offer: true, qty: String(left), shift: n.shift, time: n.time || '', role: r.role, src: r.id, date: n.date }; });
     return pn.length;
   };
   for (const r of loRows(ev, venId)) {
@@ -2189,7 +2189,7 @@ function renderLabourOrder(rebuild) {
           ${live ? on : ''}${loLineHtml(ev, live, x.lineId)}</div></div>` : `
       <div class="lo-line" data-lo-line="${esc(k)}">
         <div class="title-sm" data-nl>${esc(short(x.role))}${!r ? ` <span class="meta">${tr('· not on your sheet for this contractor', '· या ठेकेदाराच्या यादीत नाही')}</span>` : Number(r.asked) > 0 || Object.values(r.counts || {}).some(n => Number(n) > 0) ? '' : ` <span class="meta">${tr('· no numbers on the sheet yet', '· यादीत संख्या नाही')}</span>`}</div>
-        ${live && !(k.includes('#') && !x.lineId) ? on : ''}
+        ${live && !(k.includes('#') && !x.lineId && !x.offer) ? on : ''}
         <div class="lo-day">
           <div class="field" style="margin:0"><label for="lo-d-${esc(k)}">${tr('Day', 'दिवस')}</label><input type="date" id="lo-d-${esc(k)}" data-lo-k="date" value="${esc(loDay(x))}"></div>
           <button type="button" class="btn-sm" data-action="lo-add-day" data-id="${esc(k)}">${tr('+ Another day', '+ दुसरा दिवस')}</button>
