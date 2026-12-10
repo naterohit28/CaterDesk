@@ -1570,68 +1570,115 @@ const LAB_VEN_ST = { 'not-sent': ['Booking not sent', 'बुकिंग पा
   'still-expected': ['Expects the old numbers', 'जुनी संख्या धरून', 'due'], review: ['Booking to check', 'बुकिंग तपासा', 'neg'] };
 // The booking button's words follow the order's state; it always opens the same order sheet
 function labOvBooking(ev, venId, st) {
-  const [en, mr, main] = !st || st === 'draft' || st === 'prepared' ? ['Send booking', 'बुकिंग पाठवा', true]
+  const [en, mr, main] = st === 'more' ? ['Book the rest', 'बाकी बुक करा', true] : !st || st === 'draft' || st === 'prepared' || st === 'cancelled' ? ['Send booking', 'बुकिंग पाठवा', true]
     : st === 'opened' || st === 'copied' ? ['Mark sent or record reply', 'पाठवले / उत्तर नोंदवा', true]
     : st === 'untold' ? ['Send changes', 'बदल पाठवा', true] : st === 'review' ? ['Check booking', 'बुकिंग तपासा', true]
-    : st === 'confirmed' || st === 'cancelled' ? ['View booking', 'बुकिंग पहा', false] : ['Record reply', 'उत्तर नोंदवा', false];
+    : st === 'confirmed' ? ['View booking', 'बुकिंग पहा', false] : ['Record reply', 'उत्तर नोंदवा', false];
   return `<button type="button" class="btn-sm${main ? ' lab-ov-main' : ''}" data-action="lab-send" data-id="${esc(venId)}" aria-label="${esc(`Labour order for ${venName(venId)}`)}">${icon('message', 16)}${tr(en, mr)}</button>`;
 }
 // A planned shift as one line: "Ghati · 11 Dec · Loading · 4 PM   4"
 const labOvShiftLine = (n, right, note = '', day = true) => `<div class="lab-ov-shift" data-need="${esc(n.id)}"><span data-nl>${esc([short(n.role), day ? fmtDayDate(n.date, 'en') : '', shiftName(n.shift), n.time ? fmtTime(n.time) : ''].filter(Boolean).join(' · '))}${note ? ` <span class="meta">· ${note}</span>` : ''}</span><b>${right}</b></div>`;
-// This contractor's planned shifts: every shift of a worker type only they supply, or the part ordered from them
-function labOvShifts(ev, venId, rows) {
-  const plan = LO.planOf(ev); if (!plan) return '';
-  const all = ev.labour?.rows || [], roles = new Set(rows.filter(r => !isExtra(r) && !isJob(r)).map(r => r.role));
-  const out = [];
-  for (const [, ns] of needsByDay(plan)) for (const n of ns) {
-    if (n.cancel || !roles.has(n.role)) continue;
-    const by = LO.needReadiness(ev, n, D.vendors).byContractor[venId];
-    const sole = !all.some(r => r.role === n.role && r.venId && r.venId !== venId && !isExtra(r) && !isJob(r));
-    if (!sole && !by) continue;
-    out.push(labOvShiftLine(n, sole ? (n.req ?? '–') : by.ordered, by?.confirmed ? tr(`${by.confirmed} confirmed`, `${by.confirmed} पक्के`) : ''));
+/* 6.7 review (10 Dec): what the overview may say about one planned shift. Booked = on a contractor's booking (an order
+   line); "to book" = still needed beyond what is booked. A contractor is shown as the one to book only when they are
+   the only contractor with a line of that worker type, and then always marked "not booked yet". Confirmed is what the
+   contractor confirmed (0 stays 0), never the ordered number; came is recorded attendance (0 stays 0). */
+// Declined lines are not booked: the shift needs another contractor (or the same one asked again)
+const labOvHeld = rd => rd.ordered - Object.values(rd.byContractor).reduce((t, b) => t + (b.declined || 0), 0);
+const labOvToBook = (n, rd) => n.req == null ? (labOvHeld(rd) ? 0 : null) : Math.max(0, n.req - labOvHeld(rd));
+const labOvRoleVens = (ev, role) => [...new Set((ev.labour?.rows || []).filter(r => r.role === role && r.venId && D.vendors.some(v => v.id === r.venId) && !isExtra(r) && !isJob(r)).map(r => r.venId))];
+function labOvBooked(b, came = true) {
+  if (!b) return '';
+  const p = [];
+  if (b.ordered) {
+    p.push(tr(`${b.ordered} ordered`, `${b.ordered} मागवले`));
+    if ((b.declined || 0) >= b.ordered) p.push(`<span class="due" data-declined>${tr('declined', 'नाकारले')}</span>`);
+    else if (!b.replied) p.push(`<span class="due" data-no-reply>${tr('no reply yet', 'उत्तर नाही')}</span>`);
+    else { const c = tr(`${b.confirmed} confirmed`, `${b.confirmed} पक्के`); p.push(b.confirmed < b.ordered ? `<span class="due" data-confirmed>${c}</span>` : `<span data-confirmed>${c}</span>`);
+      if (b.declined) p.push(`<span class="due">${tr(`${b.declined} declined`, `${b.declined} नाकारले`)}</span>`); }
   }
-  return out.length ? `<div class="lab-ov-shifts">${out.join('')}</div>` : '';
+  if (came && b.att) p.push(`<span data-came>${tr(`came ${b.actual}`, `आले ${b.actual}`)}</span>`);
+  return p.join(' · ');
+}
+const labOvLeft = left => `<span class="due" data-to-book>${tr(`${left} not booked yet`, `${left} बुक नाही`)}</span>`;
+// This contractor's planned shifts: what is on their booking, and (only when they are the sole contractor of that type)
+// what is still to book. Returns the lines and how many shifts still need booking.
+function labOvShifts(ev, venId) {
+  const plan = LO.planOf(ev); if (!plan) return { html: '', toBook: 0 };
+  const out = []; let toBook = 0;
+  for (const [, ns] of needsByDay(plan)) for (const n of ns) {
+    if (n.cancel) continue;
+    const rd = LO.needReadiness(ev, n, D.vendors), b = rd.byContractor[venId], left = labOvToBook(n, rd);
+    const sole = labOvRoleVens(ev, n.role).length === 1 && labOvRoleVens(ev, n.role)[0] === venId;
+    const mineLeft = sole && left ? left : 0;
+    if (!(b?.ordered || b?.att || mineLeft)) continue;
+    if (mineLeft) toBook++;
+    out.push(labOvShiftLine(n, '', [labOvBooked(b), mineLeft ? labOvLeft(mineLeft) : ''].filter(Boolean).join(' · ')));
+  }
+  return { html: out.length ? `<div class="lab-ov-shifts">${out.join('')}</div>` : '', toBook };
 }
 function labOvCard(ev, venId, rows, iss, all) {
   const known = venId && D.vendors.some(v => v.id === venId);
   if (!known) return `<div class="card list lab-ov" data-lab-direct><div class="row lab-ov-h"><div class="row-body"><div class="title-sm">${tr('No contractor on these lines', 'ठेकेदार नाही')}</div>
       <div class="meta">${tr('Workers paid directly, or a contractor still to choose in the sheet', 'थेट दिलेले मजूर, किंवा ठेकेदार निवडायचा आहे')}</div></div></div>${rows.map(r => labLineRow(ev, all, r)).join('')}</div>`;
   const d = labDue(ev, venId), o = LO.openOrderFor(ev, venId) || LO.ordersOf(ev).filter(x => x.venId === venId).at(-1);
-  const st = o ? LO.orderState(ev, o, D.vendors).state : '', shifts = labOvShifts(ev, venId, rows), mine = iss.find(i => i.venId === venId);
-  const chip = (mine && LAB_VEN_ST[mine.kind]) || (st === 'confirmed' ? ['Confirmed', 'पक्के', 'pos'] : !o && shifts ? ['Not booked', 'बुक नाही', 'due'] : null);
+  const st = o ? LO.orderState(ev, o, D.vendors).state : '', { html: shifts, toBook } = labOvShifts(ev, venId), mine = iss.find(i => i.venId === venId);
+  // The chip speaks of the booking; shifts still to book are said separately, never hidden behind "confirmed"
+  const chip = (mine && LAB_VEN_ST[mine.kind]) || (toBook && (!o || st === 'cancelled') ? ['Not booked', 'बुक नाही', 'due']
+    : st === 'cancelled' ? ['Booking cancelled', 'बुकिंग रद्द', 'neg'] : st === 'confirmed' ? ['Booking confirmed', 'बुकिंग पक्के', 'pos'] : null);
   return `<div class="card list lab-ov" data-lab-contractor="${esc(venId)}">
     <div class="row lab-ov-h"><div class="row-body"><div class="title-sm" data-nl style="overflow-wrap:anywhere">${esc(venName(venId))}</div>
       <div class="meta" data-lab-due>${d.left > 0 ? `<span class="due">${tr(`${fmtCurrency(d.left)} to pay`, `${fmtCurrency(d.left)} देणे`)}</span>` : d.billed ? tr('Paid', 'दिले') : tr('Rate not set yet', 'दर नाही')}</div></div>
       ${chip ? `<span class="chip ${chip[2]}" data-lab-state>${tr(chip[0], chip[1])}</span>` : ''}</div>
-    ${shifts}${rows.filter(r => !(shifts && !isExtra(r) && !isJob(r) && !heads(r) && !(r.rate > 0) && !labKept(ev, all, r))).map(r => labLineRow(ev, all, r)).join('')}
-    <div class="row-btns lab-ov-acts">${loVens(ev).includes(venId) ? labOvBooking(ev, venId, st) : ''}${d.left > 0 ? `<button type="button" class="btn-sm" data-action="open-vpay" data-id="${esc(venId)}" data-bill="${esc(d.bills.length === 1 ? d.bills[0].key : '')}" data-amt="${d.left}" data-ev="${esc(ev.id)}">${tr('Pay', 'द्या')}</button>` : ''}</div>
+    ${o && toBook && st !== 'cancelled' ? `<div class="row lab-ov-note"><div class="row-body meta"><span class="due" data-lab-more>${tr(`${toBook} more shift${toBook === 1 ? '' : 's'} not booked yet`, `आणखी ${toBook} शिफ्ट बुक नाहीत`)}</span></div></div>` : ''}${shifts}${rows.filter(r => !(shifts && !isExtra(r) && !isJob(r) && !heads(r) && !(r.rate > 0) && !labKept(ev, all, r))).map(r => labLineRow(ev, all, r)).join('')}
+    <div class="row-btns lab-ov-acts">${loVens(ev).includes(venId) ? labOvBooking(ev, venId, toBook && o && !['draft', 'prepared', 'cancelled'].includes(st) ? 'more' : st) : ''}${d.left > 0 ? `<button type="button" class="btn-sm" data-action="open-vpay" data-id="${esc(venId)}" data-bill="${esc(d.bills.length === 1 ? d.bills[0].key : '')}" data-amt="${d.left}" data-ev="${esc(ev.id)}">${tr('Pay', 'द्या')}</button>` : ''}</div>
   </div>`;
 }
-// Planned shifts whose worker type has no contractor line yet: one card, opening the Plan at the first of them
+// Planned shifts still to book that no single contractor answers for: no contractor of that type yet, or several
+// (then the owner chooses). One card, opening the Plan at the first of them.
 function labOvUnassigned(ev) {
-  const all = ev.labour?.rows || [], plan = LO.planOf(ev); if (!plan) return '';
-  const ns = [...needsByDay(plan)].flatMap(([, x]) => x).filter(n => !n.cancel && !all.some(r => r.role === n.role && r.venId && !isExtra(r) && !isJob(r)));
-  if (!ns.length) return '';
-  return `<div class="card list lab-ov" data-lab-unassigned><div class="row lab-ov-h"><div class="row-body"><div class="title-sm">${tr('No contractor yet', 'ठेकेदार अजून नाही')}</div></div>
+  const plan = LO.planOf(ev); if (!plan) return '';
+  const ls = [];
+  for (const n of [...needsByDay(plan)].flatMap(([, x]) => x)) {
+    if (n.cancel) continue;
+    const rd = LO.needReadiness(ev, n, D.vendors), left = labOvToBook(n, rd), vs = labOvRoleVens(ev, n.role);
+    if (vs.length === 1 || left === 0) continue;
+    const names = vs.map(v => esc(venName(v)));   // names escaped here; tr() returns markup, which must not be escaped again (as B-22)
+    const note = [vs.length ? tr(`choose ${names.join(' or ')}`, `निवडा: ${names.join(' / ')}`) : tr('no contractor yet', 'ठेकेदार नाही'),
+      labOvHeld(rd) ? tr(`${labOvHeld(rd)} of ${n.req} ordered`, `${n.req} पैकी ${labOvHeld(rd)} मागवले`) : ''].filter(Boolean).join(' · ');
+    ls.push([n, labOvShiftLine(n, left == null ? '–' : tr(`${left} to book`, `${left} बुक करा`), note)]);
+  }
+  if (!ls.length) return '';
+  return `<div class="card list lab-ov" data-lab-unassigned><div class="row lab-ov-h"><div class="row-body"><div class="title-sm">${tr('Not booked yet', 'अजून बुक नाही')}</div></div>
       <span class="chip neg">${tr('Not booked', 'बुक नाही')}</span></div>
-    <div class="lab-ov-shifts">${ns.map(n => labOvShiftLine(n, n.req ?? '–')).join('')}</div>
-    <div class="row-btns lab-ov-acts"><button type="button" class="btn-sm lab-ov-main" data-action="lab-go" data-id="${esc([ev.id, 'plan', ns[0].id, ''].join('|'))}">${tr('Choose contractor', 'ठेकेदार निवडा')}</button></div></div>`;
+    <div class="lab-ov-shifts">${ls.map(x => x[1]).join('')}</div>
+    <div class="row-btns lab-ov-acts"><button type="button" class="btn-sm lab-ov-main" data-action="lab-go" data-id="${esc([ev.id, 'plan', ls[0][0].id, ''].join('|'))}">${tr('Choose contractor', 'ठेकेदार निवडा')}</button></div></div>`;
 }
-// By day: each working day's shifts (how many, from whom, confirmed, came) and the cooks of that day
+// By day: each working day's shifts (needed, booked from whom, confirmed, came) and that day's cooks; lines with no
+// working day (quick entries, other charges, undated cooks) stay visible under "No day given", never hidden
 function labOvByDay(ev) {
-  const plan = LO.planOf(ev), all = (ev.labour?.rows || []).map(labRow), days = new Map();
+  const plan = LO.planOf(ev), all = (ev.labour?.rows || []).map(labRow), days = new Map(), roles = new Set();
   const put = (d, html) => (days.get(d) || days.set(d, []).get(d)).push(html);
   for (const [d, ns] of needsByDay(plan)) for (const n of ns) {
     if (n.cancel) continue;
-    const rd = LO.needReadiness(ev, n, D.vendors), vs = Object.entries(rd.byContractor);
-    const solo = all.filter(r => r.role === n.role && r.venId && !isExtra(r) && !isJob(r)).map(r => r.venId);
-    const who = vs.length ? vs.map(([v, b]) => `${venName(v)} ${b.confirmed || b.ordered}`).join(', ') : solo.length ? [...new Set(solo)].map(venName).join(', ') : '';
-    const note = [who ? esc(who) : `<span class="due">${tr('No contractor yet', 'ठेकेदार नाही')}</span>`,
-      rd.ordered > 0 && rd.short > 0 ? `<span class="due">${tr(`${rd.short} short`, `${rd.short} कमी`)}</span>` : '', rd.recorded ? tr(`came ${rd.actual}`, `आले ${rd.actual}`) : ''].filter(Boolean).join(' · ');
-    put(d, labOvShiftLine(n, n.req ?? '–', note, false));
+    roles.add(n.role);
+    const rd = LO.needReadiness(ev, n, D.vendors), left = labOvToBook(n, rd), vs = labOvRoleVens(ev, n.role);
+    const booked = Object.entries(rd.byContractor).filter(([, b]) => b.ordered).map(([v, b]) => `${esc(venName(v))} ${labOvBooked(b, false)}`);
+    const note = [...booked,
+      left ? (booked.length ? labOvLeft(left) : `<span class="due" data-to-book>${vs.length === 1 ? tr(`${esc(venName(vs[0]))} · not booked yet`, `${esc(venName(vs[0]))} · बुक नाही`) : vs.length ? tr('not booked yet', 'बुक नाही') : tr('No contractor yet', 'ठेकेदार नाही')}</span>`) : '',
+      rd.recorded ? `<span data-came>${tr(`came ${rd.actual}`, `आले ${rd.actual}`)}</span>` : ''].filter(Boolean).join(' · ');
+    put(d, labOvShiftLine(n, n.req == null ? '–' : tr(`${n.req} needed`, `${n.req} हवे`), note, false));
   }
-  for (const r of all) if (isJob(r)) put(r.date || ev.date, `<div class="lab-ov-shift"><span data-nl>${esc([labName(r), jobWhat(r)].filter(Boolean).join(' · '))}${r.venId ? ` <span class="meta">· ${esc(venName(r.venId))}</span>` : ''} ${stageChip(r)}</span><b>${Number(r.people) || '–'}</b></div>`);
-  return [...days].sort(([x], [y]) => x.localeCompare(y)).map(([d, html]) => `<div class="lab-grp"><span>${dayHead(ev, d)}</span></div><div class="card lab-ov lab-ov-shifts">${html.join('')}</div>`).join('');
+  const other = [];
+  for (const r of all) {
+    if (isJob(r)) { const d = r.date || ev.date;
+      const html = `<div class="lab-ov-shift"><span data-nl>${esc([labName(r), jobWhat(r)].filter(Boolean).join(' · '))}${r.venId ? ` <span class="meta">· ${esc(venName(r.venId))}</span>` : ''} ${stageChip(r)}</span><b>${Number(r.people) ? tr(`${r.people} people`, `${r.people} जण`) : '–'}</b></div>`;
+      d ? put(d, html) : other.push(labLineRow(ev, all, r)); continue; }
+    // Worker lines already shown through their planned shifts (dated attendance, or no numbers of their own) are not repeated
+    if (!isExtra(r) && roles.has(r.role) && (LO.isDated(ev, r.id) || !(heads(r) || labKept(ev, all, r)))) continue;
+    other.push(labLineRow(ev, all, r));
+  }
+  return [...days].sort(([x], [y]) => x.localeCompare(y)).map(([d, html]) => `<div class="lab-grp"><span>${dayHead(ev, d)}</span></div><div class="card lab-ov lab-ov-shifts">${html.join('')}</div>`).join('')
+    + (other.length ? `<div class="lab-grp"><span>${tr('No day given', 'दिवस दिलेला नाही')}</span></div><div class="card list lab-ov" data-lab-undated>${other.join('')}</div>` : '');
 }
 function labourCard(ev) {
   if (ev.outsourced) return '';
@@ -1639,11 +1686,12 @@ function labourCard(ev) {
   const lines = money(rows.reduce((s, r) => s + lineAmt(r) + labKept(ev, rows, r), 0));
   const bill = ev.labour?.billTotal || 0, adj = bill ? money(bill - lines) : 0;
   const shifts = rows.filter(r => !isExtra(r) && !isJob(r)).reduce((s, r) => s + heads(r), 0);
-  const hasNeeds = (LO.planOf(ev)?.needs || []).some(n => !n.cancel);
+  const hasNeeds = (LO.planOf(ev)?.needs || []).some(n => !n.cancel), hasOrders = LO.ordersOf(ev).length > 0;
   const iss = labHasCheck(ev) && eventStage(ev) !== 'held' ? LO.labourReadiness(ev, new Date(), D.vendors).issues : [];
   // Contractors in the order their lines were added; lines with no (or a removed) contractor last
   const groups = new Map();
   for (const r of rows) { const k = r.venId && D.vendors.some(v => v.id === r.venId) ? r.venId : ''; (groups.get(k) || groups.set(k, []).get(k)).push(r); }
+  for (const v of loVens(ev)) if (!groups.has(v)) groups.set(v, []);
   const keys = [...groups.keys()].sort((x, y) => (x === '') - (y === ''));
   const byDay = labOvBy === 'day' && hasNeeds;
   return `<section id="lab-ov">
@@ -1656,7 +1704,7 @@ function labourCard(ev) {
       <button type="button" class="btn-sm" data-action="lab-extra" aria-label="Add another charge">${icon('plus', 16)}${tr('Other charge', 'इतर खर्च')}</button></div>
     ${labourIssuesBlock(ev)}
     ${hasNeeds ? `<div class="seg lab-ov-by" role="group" aria-label="Show labour"><button type="button" data-action="lab-ov-by" data-id="ven" aria-pressed="${!byDay}">${tr('By contractor', 'ठेकेदारानुसार')}</button><button type="button" data-action="lab-ov-by" data-id="day" aria-pressed="${byDay}">${tr('By day', 'दिवसानुसार')}</button></div>` : ''}
-    ${rows.length || hasNeeds ? `<div id="labour-card">${byDay ? labOvByDay(ev) : `<div id="lab-send">${keys.map(k => labOvCard(ev, k, groups.get(k), iss, rows)).join('')}</div>${labOvUnassigned(ev)}`}
+    ${rows.length || hasNeeds || hasOrders ? `<div id="labour-card">${byDay ? labOvByDay(ev) : `<div id="lab-send">${keys.map(k => labOvCard(ev, k, groups.get(k), iss, rows)).join('')}</div>${labOvUnassigned(ev)}`}
       ${rows.length ? `<div class="card list lab-ov-total">${adj ? `<div class="row" style="min-height:44px">
         <div class="row-ic">${icon('pencil', 18)}</div>
         <div class="row-body"><div class="title-sm">${tr('Bill adjustment', 'बिल फरक')}</div><div class="meta">${tr(`Contractor's bill ${fmtCurrency(bill)}`, `ठेकेदाराचे बिल ${fmtCurrency(bill)}`)}</div></div>
@@ -1666,6 +1714,8 @@ function labourCard(ev) {
   </section>`;
 }
 // Redraws only the labour section of the open event (the By contractor / By day switch, the add choices)
+// A choice under + Add was made: the choices close (phone test, 10 Dec)
+function labOvDone() { if (labOvAdd) { labOvAdd = false; redrawLabourCard(); } }
 function redrawLabourCard() { const ev = D.events.find(e => e.id === curRef), el = q('lab-ov'); if (ev && el) el.outerHTML = labourCard(ev); }
 
 /* 6.6.0 (owner, 6 Dec 2026): send the menu to a cook on WhatsApp. The main cook gets the whole menu of the event, a
@@ -1791,6 +1841,16 @@ let loDraft = null;   // the shown contractor's draft
 const loNow = () => new Date().toISOString();
 const loEv = () => D.events.find(e => e.id === loState?.evId) || null;
 const loNeed = (ev, id) => (ev.labourPlan?.needs || []).find(n => n.id === id) || null;
+// Planned, upcoming shifts of this line's worker type not yet booked from anyone, with how many are still to book, when
+// this contractor is the only one with a line of that type (B-23). Shifts already on this contractor's booking are left out.
+function labPlanToBook(ev, r, venId, o = null) {
+  const rows = ev.labour?.rows || [];
+  if (rows.some(x => x.role === r.role && x.venId && x.venId !== venId && !LO.isExtraRow(x) && !LO.isJobRow(x))) return [];
+  return (LO.planOf(ev)?.needs || []).filter(n => !n.cancel && n.role === r.role && Number(n.req) > 0 && n.date >= today()
+      && !(o?.draft.lines || []).some(l => l.need === n.id && !l.gone))
+    .map(n => [n, n.req - LO.needReadiness(ev, n, D.vendors).ordered]).filter(([, left]) => left > 0)
+    .sort(([x], [y]) => (x.date + x.time).localeCompare(y.date + y.time));
+}
 function loNewDraft(ev, venId) {
   const o = LO.openOrderFor(ev, venId), rows = {};
   let date = ev.date;
@@ -1815,6 +1875,11 @@ function loNewDraft(ev, venId) {
     const plan = !(LO.isDated(ev, r.id) || paid || (ev.date && ev.date <= today()));
     const shifts = plan ? SHIFT_ORDER.filter(s => Number(r.counts?.[s]) > 0) : [];
     const qtyFor = s => asked && shifts.length < 2 ? asked : s ? String(r.counts[s]) : asked;
+    /* B-23 (phone test, 10 Dec): a line with no numbers of its own starts from the planned shifts of its worker type that
+       nobody has been booked for yet, when this contractor is the only one supplying that type. Ticked for a new booking,
+       unticked when a booking already exists; the owner still checks every box and sends it. */
+    const pn = plan && !shifts.length && !asked ? labPlanToBook(ev, r, venId, o) : [];
+    if (pn.length) { pn.forEach(([n, left], i) => { rows[i ? `${r.id}#p${n.id}` : r.id] = { on: !o, qty: String(left), shift: n.shift, time: n.time || '', role: r.role, src: r.id, date: n.date }; }); continue; }
     rows[r.id] = { on: !o, qty: qtyFor(shifts[0]), shift: shifts[0] || '', time: '', role: r.role, src: r.id };
     for (const s of shifts.slice(1)) rows[`${r.id}#s${s}`] = { on: !o, qty: qtyFor(s), shift: s, time: '', role: r.role, src: r.id, date: '' };
   }
@@ -9228,13 +9293,13 @@ function bindAllEvents() {
       case 'svc-use':      useServiceTemplate(id); break;
       case 'kitchen-out':  kitchenToCaterer(id); break;
       case 'lab-edit':     openLabModal(); break;
-      case 'lab-add':      labAddWorkers(); break;
+      case 'lab-add':      labOvDone(); labAddWorkers(); break;
       case 'lab-new':      labOvAdd = !labOvAdd; redrawLabourCard(); break;
       case 'lab-ov-by':    labOvBy = id === 'day' ? 'day' : 'ven'; redrawLabourCard(); break;
-      case 'lab-extra':    openLabModal(); setLabView('costs'); setTimeout(() => q('btn-lab-extra')?.click(), 320); break;
+      case 'lab-extra':    labOvDone(); openLabModal(); setLabView('costs'); setTimeout(() => q('btn-lab-extra')?.click(), 320); break;
       case 'dish-assign':  assignDish(Number(id)); break;
       case 'lab-send':     openLabourOrder(id); break;
-      case 'lab-cook':     openLabModal(); setTimeout(() => addLabWorker(true), 320); break;   // 6.6.0: straight to a new cook line
+      case 'lab-cook':     labOvDone(); openLabModal(); setTimeout(() => addLabWorker(true), 320); break;   // 6.6.0: straight to a new cook line
       case 'cook-menu':    { const ev = D.events.find(e => e.id === curRef); openCookMenu(ev, (ev?.labour?.rows || []).find(r => r.id === id)); break; }
       case 'lab-go':       labGo(id); break;
       case 'lab-view':     setLabView(id); break;

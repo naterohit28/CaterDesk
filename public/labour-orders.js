@@ -454,6 +454,8 @@ export function needReadiness(ev, need, vendors = null) {
       const c = lineConfirmation(ev, order, line);
       const by = out.byContractor[order.venId] ||= { ordered: 0, confirmed: 0, actual: 0 };
       by.ordered += line.qty;
+      if (c.state !== 'none') by.replied = true;
+      if (c.state === 'declined') by.declined = (by.declined || 0) + line.qty;
       if (c.state === 'valid') { const to = c.to ?? 0; out.confirmed += Math.min(to, line.qty); out.offeredAbove += Math.max(0, to - line.qty); by.confirmed += Math.min(to, line.qty); }
       // A reduction counts as told only once its message is marked sent: until then the contractor still expects more
       const ack = reductionAck(order, line);
@@ -476,7 +478,8 @@ export function needReadiness(ev, need, vendors = null) {
     if (unverified.has(a.row)) { out.unverified = money(out.unverified + a.n); continue; }
     out.actual = money(out.actual + a.n); out.recorded = true;
     const venId = rowById(ev, a.row)?.venId || '';
-    (out.byContractor[venId] ||= { ordered: 0, confirmed: 0, actual: 0 }).actual = money(out.byContractor[venId].actual + a.n);
+    const by = out.byContractor[venId] ||= { ordered: 0, confirmed: 0, actual: 0 };
+    by.actual = money(by.actual + a.n); by.att = true;
   }
   if (out.required !== null && !out.cancelled) {
     out.short = Math.max(0, out.required - out.confirmed);
