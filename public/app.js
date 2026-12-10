@@ -2923,7 +2923,7 @@ function awInput(el) {
   x[k] = el.type === 'checkbox' ? el.checked : el.value;
   if (k === 'req' || k === 'date') { const t = q('aw-modal').querySelector('[data-aw-total]'); if (t) t.innerHTML = awCountText(d); }
 }
-const awNextDay = date => { if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return ''; const x = new Date(date + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + 1); return x.toISOString().slice(0, 10); };
+const awNextDay = date => { if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return ''; const [y, m, d] = date.split('-').map(Number), x = new Date(y, m - 1, d + 1); return x.toLocaleDateString('en-CA'); };   // local calendar day, as the date boxes show
 function awAct(act, arg, el) {
   const d = awDraft, ev = labEvent(); if (!d || !ev) return;
   const g = d.groups[+arg];
