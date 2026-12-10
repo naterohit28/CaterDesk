@@ -1987,7 +1987,7 @@ function labourOrderText(ev, venId, d = loDraft, kind = 'order', gone = [], save
       return { role: x.role, day: loDay(x, d), shift: x.shift, time: x.time || n?.time || '', ends: n?.ends || 'same', qty: qty(k), rate: Number(r?.rate) || 0 }; });
   const lineOf = t => { const when = [SHIFTS[t.shift] ? loHalf(SHIFTS[t.shift], L) : '', t.time && loTimeOk(t.time) ? `${W.report} ${fmtTime(t.time)}` : '', t.ends === 'next' ? W.late : ''].filter(Boolean).join(', ');
     return `• ${loHalf(t.role, L)} – ${t.qty || '?'}${when ? ` (${when})` : ''}${d.rates && t.rate > 0 ? ` @ ${fmtCurrency(t.rate)} ${W.per}` : ''}`; };
-  const SO = ['m', 'f', 'e', 'n', 'l', 't'], byShift = (a, b) => SO.indexOf(a.shift) - SO.indexOf(b.shift);
+  const SO = ['m', 'f', 'e', 'n', 'l', 't'], byShift = (a, b) => (a.time && b.time && loTimeOk(a.time) && loTimeOk(b.time) ? a.time.localeCompare(b.time) : 0) || SO.indexOf(a.shift) - SO.indexOf(b.shift);   // within a day: by reporting time when both have one
   const days = [...new Set(items.map(t => t.day))].sort(), multi = days.length > 1;
   const lines = multi ? days.flatMap(day => [`${loDateOk(day) ? fmtDayDate(day, L) : '?'}:`, ...items.filter(t => t.day === day).sort(byShift).map(lineOf)]) : items.map(lineOf);
   const total = items.reduce((s, t) => s + (t.qty || 0), 0);
@@ -2643,7 +2643,7 @@ function labReload() {
   renderLabView();
 }
 const needsByDay = plan => { const m = new Map();
-  for (const n of [...(plan?.needs || [])].sort((a, b) => a.date.localeCompare(b.date) || SHIFT_ORDER.indexOf(a.shift) - SHIFT_ORDER.indexOf(b.shift) || a.role.localeCompare(b.role)))
+  for (const n of [...(plan?.needs || [])].sort((a, b) => a.date.localeCompare(b.date) || (a.time && b.time ? a.time.localeCompare(b.time) : 0) || SHIFT_ORDER.indexOf(a.shift) - SHIFT_ORDER.indexOf(b.shift) || a.role.localeCompare(b.role)))   // within a day by reporting time when both have one
     (m.get(n.date) || m.set(n.date, []).get(n.date)).push(n);
   return m; };
 const dayHead = (ev, d) => `${esc(fmtDayDate(d, 'en'))}${d === ev.date ? ` · ${tr('event day', 'कार्यक्रमाचा दिवस')}` : d < ev.date ? ` · ${tr('day before', 'आदल्या दिवशी')}` : ''}`;
@@ -2911,7 +2911,7 @@ function renderAddWorkers() {
     ${!(LO.planOf(ev)?.needs || []).length ? `<div class="row-btns" style="margin-top:var(--s2)"><button type="button" class="btn-sm" data-aw-act="old">${tr('Just record a worker line instead', 'फक्त मजूर ओळ नोंदवा')}</button></div>` : ''}
     <div class="meta" id="aw-err" role="alert" style="color:var(--neg)">${esc(d.err || '')}</div>`;
   q('aw-book').hidden = !d.venId;
-  fitSelects(q('aw-modal'));
+  requestAnimationFrame(() => fitSelects(q('aw-modal')));   // after the language pass has shortened the option names
 }
 // Typing updates the draft without redrawing (the keyboard stays); a new worker type or contractor redraws for its suggestions
 function awInput(el) {
@@ -2929,7 +2929,8 @@ function awAct(act, arg, el) {
   const g = d.groups[+arg];
   if (act === 'use-ven') d.venId = arg;
   else if (act === 'use-rate' && g) g.rate = el.dataset.awV;
-  else if (act === 'add-shift' && g) { const l = g.shifts.at(-1); g.shifts.push(awShift(l?.date || ev.date, l?.shift === 'l' ? 'n' : 'e')); }
+  else if (act === 'add-shift' && g) { const l = g.shifts.at(-1);   // what usually follows: loading → night; night → next morning; morning → evening
+    g.shifts.push(l?.shift === 'n' ? awShift(awNextDay(l.date) || ev.date, 'm') : awShift(l?.date || ev.date, l?.shift === 'l' ? 'n' : 'e')); }
   else if (act === 'next-day' && g) { const lastDay = g.shifts.map(x => x.date).filter(Boolean).sort().at(-1);
     g.shifts.push(...g.shifts.filter(x => x.date === lastDay).map(x => ({ ...x, date: awNextDay(x.date) }))); }
   else if (act === 'del-shift') { const [i, j] = arg.split('.').map(Number); d.groups[i]?.shifts.splice(j, 1); }
