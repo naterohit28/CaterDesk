@@ -1019,3 +1019,8 @@ span.mo-dish { cursor: default; text-decoration: none; }
 .lab-ov-add { display: flex; flex-wrap: wrap; gap: var(--s2); margin: 0 0 var(--s3); }
 .lab-ov-add[hidden] { display: none; }
 .lab-ov-shift b { white-space: nowrap; }
+/* 6.7 Stage 2a: Add workers */
+.aw-shift { padding: var(--s3) var(--s3) var(--s1); margin-bottom: var(--s2); }
+.aw-shift .field { margin-bottom: var(--s2); }
+.aw-sug { margin: calc(-1 * var(--s2)) 0 var(--s3); }
+.aw-group + .aw-group { margin-top: var(--s4); padding-top: var(--s3); border-top: 1px solid var(--line); }

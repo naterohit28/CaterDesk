@@ -363,7 +363,7 @@ function saveExpSnapshot() {
    the app so it works offline. Each release adds one entry (version, release date, English and Marathi). No popup after
    updates: only an entry marked `intro` (a notable change) shows a small card on Home once, which can be dismissed. */
 const WHATS_NEW = [
-  { v: '6.7.0', date: '2026-12-10', intro: true, en: 'Labour & cooks on the event page is simpler. One line at the top shows what is pending (not booked, waiting for reply, short). Each contractor has one card with their shifts, cooks and charges, a Send booking button and what you owe them. Switch to By day to see each day. + Add gives Workers, Cook or Other charge; Workers opens the plan when the event has one.', mr: 'कार्यक्रमातील मजूर व आचारी विभाग सोपा झाला. वर एका ओळीत बाकी कामे दिसतात (बुक नाही, उत्तराची वाट, कमी). प्रत्येक ठेकेदाराचे एक कार्ड: त्याच्या शिफ्ट, आचारी, खर्च, बुकिंग पाठवा बटण आणि देणे. दिवसानुसार पाहण्याचीही सोय. + जोडा मध्ये मजूर, आचारी किंवा इतर खर्च.' },
+  { v: '6.7.0', date: '2026-12-10', intro: true, en: 'Labour & cooks on the event page is simpler. One line at the top shows what is pending (not booked, waiting for reply, short). Each contractor has one card with their shifts, cooks and charges, a Send booking button and what you owe them. Switch to By day to see each day. + Add → Workers is one short form: worker type, contractor and rate if you know them, and every day and shift with how many and the reporting time. One Save, then Prepare booking sends those shifts to the contractor. Nothing is counted as attendance or cost until it happens.', mr: 'कार्यक्रमातील मजूर व आचारी विभाग सोपा झाला. वर एका ओळीत बाकी कामे दिसतात (बुक नाही, उत्तराची वाट, कमी). प्रत्येक ठेकेदाराचे एक कार्ड: त्याच्या शिफ्ट, आचारी, खर्च, बुकिंग पाठवा बटण आणि देणे. दिवसानुसार पाहण्याचीही सोय. + जोडा → मजूर: एकाच फॉर्ममध्ये मजूर प्रकार, ठेकेदार व दर (माहीत असल्यास), प्रत्येक दिवस व शिफ्ट, किती व हजर वेळ. एकदा जतन करा, मग बुकिंग तयार करा. काम होईपर्यंत हजेरी किंवा खर्च धरला जात नाही.' },
   { v: '6.6.3', date: '2026-12-09', intro: true, en: 'A shift added in the labour Plan now has a Choose contractor button. Pick the contractor and tap Save sheet; the contractor then appears under Orders, ready for Make order, even before anyone has come.', mr: 'मजूर नियोजनात जोडलेल्या शिफ्टला आता “ठेकेदार निवडा” बटण आहे. ठेकेदार निवडा आणि जतन करा; तो ठेकेदार ऑर्डर मध्ये दिसेल, कोणी आले नसले तरी.' },
   { v: '6.6.2', date: '2026-12-06', intro: true, en: 'You can now check and change the words of every WhatsApp message before it goes: orders to vendors and contractors, reminders, the cook’s menu, dues, receipts, payment reminders, and the quote, menu, function sheet and closing report you share (the saved copy stays as it is). If you change a box after editing the words, tap Keep my words or Use CaterDesk’s words; your words are no longer lost. For extras like a counter setup, write the quantity in your own words (e.g. Hall setup). Menus you give a cook are kept: see them under Send menu.', mr: 'आता प्रत्येक WhatsApp संदेशाचे शब्द पाठवण्याआधी तपासून बदलता येतात: विक्रेते व ठेकेदारांना ऑर्डर, आठवण, आचाऱ्याचा मेनू, देणी, पावती, पेमेंट आठवण, आणि तुम्ही पाठवलेले कोटेशन, मेनू, फंक्शन शीट व अहवाल (जतन केलेली प्रत तशीच राहते). शब्द बदलल्यानंतर बॉक्स बदलला तर “माझे शब्द ठेवा” किंवा “CaterDesk चे शब्द वापरा” दाबा; तुमचे शब्द आता हरवत नाहीत. काउंटर सेटअपसारख्या अतिरिक्त वस्तूंसाठी संख्या तुमच्या शब्दांत लिहा (उदा. हॉल सेटअप). आचाऱ्याला दिलेले मेनू जतन होतात: मेनू पाठवा मध्ये पाहा.' },
   { v: '6.6.1', date: '2026-12-06', intro: true, en: 'Booking staff is quicker: before the event, the order now takes the people and shift from the labour sheet, so you do not type them again (numbers of who came or what is paid are never used), and the separate “Asked for” box is gone. You can change the words of the WhatsApp message before sending. Changing the message language now gives a new message in that language. Messages say “Staff booking” and “team” instead of “labour”. Extras and other items (counter setup, rented utensils…) can now be ordered from their vendor on WhatsApp, in English, Marathi or Hindi.', mr: 'स्टाफ बुकिंग सोपे: कार्यक्रमाआधी किती जण आणि शिफ्ट आता मजूर यादीतूनच घेतले जातात (आलेले किंवा पैसे दिलेले आकडे कधीच नाहीत), पुन्हा टाइप करायची गरज नाही; वेगळा “मागितले” बॉक्स काढला. WhatsApp संदेशाचे शब्द पाठवण्याआधी बदलता येतात. भाषा बदलली की त्या भाषेत नवीन संदेश तयार होतो. संदेशात “मजूर” ऐवजी “स्टाफ बुकिंग” आणि “टीम”. अतिरिक्त आणि इतर वस्तू (काउंटर सेटअप, भाड्याची भांडी…) आता विक्रेत्याकडून WhatsApp वर मागवा, इंग्रजी, मराठी किंवा हिंदीत.' },
@@ -1617,6 +1617,8 @@ function labOvShifts(ev, venId) {
   }
   return { html: out.length ? `<div class="lab-ov-shifts">${out.join('')}</div>` : '', toBook };
 }
+// The agreed rate(s) on this contractor's worker lines, e.g. "Ghati ₹700 per worker-shift agreed"
+const labOvRates = rows => { const rs = rows.filter(r => !isExtra(r) && !isJob(r) && Number(r.rate) > 0); return rs.length ? esc(rs.map(r => `${short(r.role)} ${fmtCurrency(Number(r.rate))}`).join(', ')) + ' ' + tr('per worker-shift agreed', 'प्रति शिफ्ट ठरले') : ''; };
 function labOvCard(ev, venId, rows, iss, all) {
   const known = venId && D.vendors.some(v => v.id === venId);
   if (!known) return `<div class="card list lab-ov" data-lab-direct><div class="row lab-ov-h"><div class="row-body"><div class="title-sm">${tr('No contractor on these lines', 'ठेकेदार नाही')}</div>
@@ -1628,9 +1630,9 @@ function labOvCard(ev, venId, rows, iss, all) {
     : st === 'cancelled' ? ['Booking cancelled', 'बुकिंग रद्द', 'neg'] : st === 'confirmed' ? ['Booking confirmed', 'बुकिंग पक्के', 'pos'] : null);
   return `<div class="card list lab-ov" data-lab-contractor="${esc(venId)}">
     <div class="row lab-ov-h"><div class="row-body"><div class="title-sm" data-nl style="overflow-wrap:anywhere">${esc(venName(venId))}</div>
-      <div class="meta" data-lab-due>${d.left > 0 ? `<span class="due">${tr(`${fmtCurrency(d.left)} to pay`, `${fmtCurrency(d.left)} देणे`)}</span>` : d.billed ? tr('Paid', 'दिले') : tr('Rate not set yet', 'दर नाही')}</div></div>
+      <div class="meta" data-lab-due>${d.left > 0 ? `<span class="due">${tr(`${fmtCurrency(d.left)} to pay`, `${fmtCurrency(d.left)} देणे`)}</span>` : d.billed ? tr('Paid', 'दिले') : labOvRates(rows) || tr('Rate not set yet', 'दर नाही')}</div></div>
       ${chip ? `<span class="chip ${chip[2]}" data-lab-state>${tr(chip[0], chip[1])}</span>` : ''}</div>
-    ${o && toBook && st !== 'cancelled' ? `<div class="row lab-ov-note"><div class="row-body meta"><span class="due" data-lab-more>${tr(`${toBook} more shift${toBook === 1 ? '' : 's'} not booked yet`, `आणखी ${toBook} शिफ्ट बुक नाहीत`)}</span></div></div>` : ''}${shifts}${rows.filter(r => !(shifts && !isExtra(r) && !isJob(r) && !heads(r) && !(r.rate > 0) && !labKept(ev, all, r))).map(r => labLineRow(ev, all, r)).join('')}
+    ${o && toBook && st !== 'cancelled' ? `<div class="row lab-ov-note"><div class="row-body meta"><span class="due" data-lab-more>${tr(`${toBook} more shift${toBook === 1 ? '' : 's'} not booked yet`, `आणखी ${toBook} शिफ्ट बुक नाहीत`)}</span></div></div>` : ''}${shifts}${rows.filter(r => !(shifts && !isExtra(r) && !isJob(r) && !heads(r) && !labKept(ev, all, r))).map(r => labLineRow(ev, all, r)).join('')}
     <div class="row-btns lab-ov-acts">${loVens(ev).includes(venId) ? labOvBooking(ev, venId, toBook && o && !['draft', 'prepared', 'cancelled'].includes(st) ? 'more' : st) : ''}${d.left > 0 ? `<button type="button" class="btn-sm" data-action="open-vpay" data-id="${esc(venId)}" data-bill="${esc(d.bills.length === 1 ? d.bills[0].key : '')}" data-amt="${d.left}" data-ev="${esc(ev.id)}">${tr('Pay', 'द्या')}</button>` : ''}</div>
   </div>`;
 }
@@ -1877,7 +1879,7 @@ function loNewDraft(ev, venId) {
     const pn = labPlanToBook(ev, r.role, o).filter(([n]) => !offered.has(n.id));
     const sole = !sheetRows.some(x => x.role === r.role && x.venId && x.venId !== venId && !LO.isExtraRow(x) && !LO.isJobRow(x));
     pn.forEach(([n, left], i) => { offered.add(n.id);
-      rows[i === 0 && keyFirst ? r.id : `${r.id}#p${n.id}`] = { on: !o && sole, offer: true, qty: String(left), shift: n.shift, time: n.time || '', role: r.role, src: r.id, date: n.date }; });
+      rows[i === 0 && keyFirst ? r.id : `${r.id}#p${n.id}`] = { on: (!o && sole) || !!loTickNeeds?.has(n.id), offer: true, qty: String(left), shift: n.shift, time: n.time || '', role: r.role, src: r.id, date: n.date }; });
     return pn.length;
   };
   for (const r of loRows(ev, venId)) {
@@ -2188,7 +2190,7 @@ function renderLabourOrder(rebuild) {
           ${r ? `<div class="meta">${stageChip(r)} ${esc([heads(r) ? `${heads(r)} ${heads(r) === 1 ? 'person' : 'people'}` : '', jobWhat(r)].filter(Boolean).join(' · '))}${heads(r) ? '' : ` <span data-lo-team>${tr('team size: contractor tells us', 'किती जण: ठेकेदार सांगेल')}</span>`}</div>` : ''}
           ${live ? on : ''}${loLineHtml(ev, live, x.lineId)}</div></div>` : `
       <div class="lo-line" data-lo-line="${esc(k)}">
-        <div class="title-sm" data-nl>${esc(short(x.role))}${!r ? ` <span class="meta">${tr('· not on your sheet for this contractor', '· या ठेकेदाराच्या यादीत नाही')}</span>` : Number(r.asked) > 0 || Object.values(r.counts || {}).some(n => Number(n) > 0) ? '' : ` <span class="meta">${tr('· no numbers on the sheet yet', '· यादीत संख्या नाही')}</span>`}</div>
+        <div class="title-sm" data-nl>${esc(short(x.role))}${!r ? ` <span class="meta">${tr('· not on your sheet for this contractor', '· या ठेकेदाराच्या यादीत नाही')}</span>` : x.offer || Number(r.asked) > 0 || Object.values(r.counts || {}).some(n => Number(n) > 0) ? '' : ` <span class="meta">${tr('· no numbers on the sheet yet', '· यादीत संख्या नाही')}</span>`}</div>
         ${live && !(k.includes('#') && !x.lineId && !x.offer) ? on : ''}
         <div class="lo-day">
           <div class="field" style="margin:0"><label for="lo-d-${esc(k)}">${tr('Day', 'दिवस')}</label><input type="date" id="lo-d-${esc(k)}" data-lo-k="date" value="${esc(loDay(x))}"></div>
@@ -2852,6 +2854,138 @@ function labAddWorkers() {
   if (!(LO.planOf(ev)?.needs || []).length) { setTimeout(addLabWorker, 320); return; }
   setLabView('plan'); labPlanOpen = true; renderLabView();
   setTimeout(() => { const el = q('lab-add-need'); if (el) { el.open = true; el.scrollIntoView({ block: 'center' }); } }, 320);
+}
+/* 6.7 Stage 2a (owner + review, 10 Dec): Add workers. One form: worker type, contractor (optional), agreed rate (optional),
+   any number of days and shifts with how many and the reporting time; + Another worker type for a contractor who sends
+   several. One save writes the planned shifts (LO.addNeed, the plan's own checks) and, when a contractor is chosen, their
+   worker line, in one checked event write. Nothing else: no attendance, no expense, no payment, no booking until asked.
+   Suggestions (the contractor and rate used last time) are shown as taps, never filled in for you. The draft is a plain
+   object so voice can fill it and unfinished work can be kept later (B-8). */
+let awDraft = null, loTickNeeds = null;
+const AW_ROLES = () => LAB_ROLES().filter(h => !JOB_LABOUR.includes(h));
+const awShift = (date, shift = 'm') => ({ date: date || '', shift, time: '', req: '', ends: false });
+// The contractor and rate this worker type had on the most recent other event (a suggestion only)
+function awLastTime(role, evId) {
+  const evs = D.events.filter(e => e.id !== evId && e.date).sort((a, b) => b.date.localeCompare(a.date));
+  for (const e of evs) { const r = (e.labour?.rows || []).find(x => x.role === role && x.venId && !isExtra(x) && !isJob(x) && D.vendors.some(v => v.id === x.venId)); if (r) return { venId: r.venId, rate: Number(r.rate) > 0 ? Number(r.rate) : 0 }; }
+  return null;
+}
+function openAddWorkers() {
+  const ev = labEvent(); if (!ev) return;
+  awDraft = { evId: ev.id, venId: '', more: false, err: '', groups: [{ role: AW_ROLES()[0] || '', rate: '', shifts: [awShift(ev.date)] }] };
+  renderAddWorkers();
+  openSheet('aw-modal', () => { awDraft = null; });
+}
+const awTotal = d => d.groups.reduce((t, g) => t + g.shifts.reduce((s, x) => s + (Number(x.req) > 0 ? Number(x.req) : 0), 0), 0);
+const awCountText = d => { const total = awTotal(d), days = new Set(d.groups.flatMap(g => g.shifts.map(x => x.date)).filter(Boolean)).size;
+  return total ? tr(`${total} worker-shift${total === 1 ? '' : 's'} on ${days} day${days === 1 ? '' : 's'}`, `${days} दिवसांत ${total} शिफ्ट`) : tr('How many: fill in when you know', 'किती ते कळल्यावर भरा'); };
+function renderAddWorkers() {
+  const d = awDraft, ev = D.events.find(e => e.id === d?.evId); if (!d || !ev) return;
+  const opt = (v, l, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`;
+  const [mine, inCat, others] = labContractors(d.groups[0].role, d.venId);
+  const last = awLastTime(d.groups[0].role, ev.id);
+  const shiftCard = (g, i, x, j) => `<div class="card aw-shift" data-aw-shift="${i}.${j}">
+      <div class="pair"><div class="field"><label for="aw-d-${i}-${j}">${tr('Day', 'दिवस')}</label><input type="date" id="aw-d-${i}-${j}" data-aw-f="${i}.${j}.date" value="${esc(x.date)}"></div>
+        <div class="field"><label for="aw-s-${i}-${j}">${tr('Shift', 'शिफ्ट')}</label><select id="aw-s-${i}-${j}" data-aw-f="${i}.${j}.shift">${SHIFT_ORDER.map(k => opt(k, SHIFTS[k], x.shift)).join('')}</select></div></div>
+      <div class="pair"><div class="field"><label for="aw-q-${i}-${j}">${tr('How many', 'किती')}</label><input type="number" id="aw-q-${i}-${j}" data-aw-f="${i}.${j}.req" min="1" max="10000" step="1" inputmode="numeric" placeholder="not decided" value="${esc(x.req)}"></div>
+        <div class="field"><label for="aw-t-${i}-${j}">${tr('Report at', 'हजर वेळ')}</label><input type="time" id="aw-t-${i}-${j}" data-aw-f="${i}.${j}.time" value="${esc(x.time)}"></div></div>
+      ${d.more ? `<label class="check-row" style="margin:0"><input type="checkbox" data-aw-f="${i}.${j}.ends"${x.ends ? ' checked' : ''}><span>${tr('Ends after midnight', 'मध्यरात्रीनंतर संपेल')}</span></label>` : ''}
+      ${g.shifts.length > 1 ? `<div class="row-btns"><button type="button" class="btn-sm" data-aw-act="del-shift" data-aw-i="${i}.${j}" aria-label="Remove this shift">${icon('trash', 16)}${tr('Remove', 'काढा')}</button></div>` : ''}</div>`;
+  q('aw-body').innerHTML = `
+    <div class="field"><label for="aw-ven">${tr('Contractor', 'ठेकेदार')} <span class="meta">${tr('optional', 'ऐच्छिक')}</span></label><select id="aw-ven" data-aw-f="ven">
+      <option value="">Choose later – नंतर निवडा</option>${[...mine, ...inCat, ...others].map(v => opt(v.id, v.name, d.venId)).join('')}</select></div>
+    ${last && last.venId !== d.venId ? `<div class="row-btns aw-sug"><button type="button" class="btn-sm" data-aw-act="use-ven" data-aw-i="${esc(last.venId)}">${tr(`${esc(venName(last.venId))} supplied ${esc(short(d.groups[0].role))} last time · Use`, `मागच्या वेळी ${esc(venName(last.venId))} · वापरा`)}</button></div>` : ''}
+    ${d.groups.map((g, i) => { const lr = awLastTime(g.role, ev.id);
+      return `<div class="aw-group" data-aw-group="${i}">
+      ${d.groups.length > 1 ? `<div class="sec"><span class="sec-title">${tr(`Worker type ${i + 1}`, `मजूर प्रकार ${i + 1}`)}</span>${i ? `<button type="button" class="btn-sm" data-aw-act="del-group" data-aw-i="${i}">${tr('Remove', 'काढा')}</button>` : ''}</div>` : ''}
+      <div class="pair"><div class="field"><label for="aw-role-${i}">${tr('Worker type', 'मजूर प्रकार')}</label><select id="aw-role-${i}" data-aw-f="${i}.role">${AW_ROLES().map(r => opt(r, r, g.role)).join('')}</select></div>
+        <div class="field"><label for="aw-rate-${i}">${tr('Agreed rate', 'ठरलेला दर')} <span class="meta">${tr('optional', 'ऐच्छिक')}</span></label><input type="number" id="aw-rate-${i}" data-aw-f="${i}.rate" min="0" step="1" inputmode="numeric" placeholder="per worker-shift" value="${esc(g.rate)}"></div></div>
+      ${lr?.rate && String(lr.rate) !== String(g.rate) ? `<div class="row-btns aw-sug"><button type="button" class="btn-sm" data-aw-act="use-rate" data-aw-i="${i}" data-aw-v="${lr.rate}">${tr(`Last time ${fmtCurrency(lr.rate)} · Use`, `मागच्या वेळी ${fmtCurrency(lr.rate)} · वापरा`)}</button></div>` : ''}
+      <div class="sec"><span class="sec-title">${tr('Shifts', 'शिफ्ट')}</span></div>
+      ${g.shifts.map((x, j) => shiftCard(g, i, x, j)).join('')}
+      <div class="row-btns"><button type="button" class="btn-sm" data-aw-act="add-shift" data-aw-i="${i}">${icon('plus', 16)}${tr('Another shift', 'आणखी शिफ्ट')}</button>
+        <button type="button" class="btn-sm" data-aw-act="next-day" data-aw-i="${i}">${icon('plus', 16)}${tr('Same shifts next day', 'पुढच्या दिवशी याच शिफ्ट')}</button></div></div>`; }).join('')}
+    <div class="row-btns"><button type="button" class="btn-sm" data-aw-act="add-group">${icon('plus', 16)}${tr('Another worker type', 'आणखी मजूर प्रकार')}</button>
+      <button type="button" class="btn-sm" data-aw-act="more" aria-pressed="${d.more}">${tr(d.more ? 'Fewer options' : 'More', d.more ? 'कमी' : 'अधिक')}</button></div>
+    <div class="meta" style="margin-top:var(--s3)"><b data-aw-total>${awCountText(d)}</b>. ${tr('Saving makes a plan only: no attendance, no expense.', 'फक्त नियोजन: हजेरी किंवा खर्च नाही.')}</div>
+    ${!(LO.planOf(ev)?.needs || []).length ? `<div class="row-btns" style="margin-top:var(--s2)"><button type="button" class="btn-sm" data-aw-act="old">${tr('Just record a worker line instead', 'फक्त मजूर ओळ नोंदवा')}</button></div>` : ''}
+    <div class="meta" id="aw-err" role="alert" style="color:var(--neg)">${esc(d.err || '')}</div>`;
+  q('aw-book').hidden = !d.venId;
+  fitSelects(q('aw-modal'));
+}
+// Typing updates the draft without redrawing (the keyboard stays); a new worker type or contractor redraws for its suggestions
+function awInput(el) {
+  const d = awDraft, f = el.dataset.awF; if (!d || !f) return;
+  if (f === 'ven') { d.venId = el.value; renderAddWorkers(); return; }
+  const [i, j, k] = f.split('.'), g = d.groups[+i]; if (!g) return;
+  if (j === 'role' || j === 'rate') { g[j] = el.value; if (j === 'role' && el.type !== 'number') renderAddWorkers(); return; }
+  const x = g.shifts[+j]; if (!x) return;
+  x[k] = el.type === 'checkbox' ? el.checked : el.value;
+  if (k === 'req' || k === 'date') { const t = q('aw-modal').querySelector('[data-aw-total]'); if (t) t.innerHTML = awCountText(d); }
+}
+const awNextDay = date => { if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return ''; const x = new Date(date + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + 1); return x.toISOString().slice(0, 10); };
+function awAct(act, arg, el) {
+  const d = awDraft, ev = labEvent(); if (!d || !ev) return;
+  const g = d.groups[+arg];
+  if (act === 'use-ven') d.venId = arg;
+  else if (act === 'use-rate' && g) g.rate = el.dataset.awV;
+  else if (act === 'add-shift' && g) { const l = g.shifts.at(-1); g.shifts.push(awShift(l?.date || ev.date, l?.shift === 'l' ? 'n' : 'e')); }
+  else if (act === 'next-day' && g) { const lastDay = g.shifts.map(x => x.date).filter(Boolean).sort().at(-1);
+    g.shifts.push(...g.shifts.filter(x => x.date === lastDay).map(x => ({ ...x, date: awNextDay(x.date) }))); }
+  else if (act === 'del-shift') { const [i, j] = arg.split('.').map(Number); d.groups[i]?.shifts.splice(j, 1); }
+  else if (act === 'add-group') { const used = new Set(d.groups.map(x => x.role)); d.groups.push({ role: AW_ROLES().find(r => !used.has(r)) || AW_ROLES()[0], rate: '', shifts: d.groups[0].shifts.map(x => ({ ...x, req: '' })) }); }
+  else if (act === 'del-group') d.groups.splice(+arg, 1);
+  else if (act === 'more') d.more = !d.more;
+  else if (act === 'old') { closeOverlay().then(() => { openLabModal(); setTimeout(addLabWorker, 320); }); return; }   // after this sheet has closed
+  d.err = ''; renderAddWorkers();
+}
+/* The one save. Checks everything first and writes nothing when anything is wrong. */
+function awBuild(ev, d) {
+  const roles = d.groups.map(g => g.role);
+  if (roles.some(r => !AW_ROLES().includes(r))) throw new Error('Choose the worker type – मजूर प्रकार निवडा');
+  if (new Set(roles).size !== roles.length) throw new Error('The same worker type is chosen twice – एकच प्रकार दोनदा');
+  let e = ev; const ids = [], seen = new Set();
+  for (const g of d.groups) {
+    if (g.rate !== '' && !(Number(g.rate) >= 0 && Number.isFinite(Number(g.rate)))) throw new Error('The rate is not a number – दर चुकीचा');
+    if (!g.shifts.length) throw new Error(`Add at least one shift for ${short(g.role)}`);
+    for (const x of g.shifts) {
+      const where = `${short(g.role)} ${x.date ? fmtDayDate(x.date, 'en') : ''} ${(SHIFTS[x.shift] || '').split(' – ')[0]}`.trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(x.date || '')) throw new Error('Give each shift a day – प्रत्येक शिफ्टला दिवस द्या');
+      if (x.req !== '' && !(Number.isInteger(Number(x.req)) && Number(x.req) >= 1 && Number(x.req) <= 10000)) throw new Error(`${where}: how many must be a whole number from 1 to 10,000`);
+      const k = [g.role, x.date, x.shift].join('|'); if (seen.has(k)) throw new Error(`${where} is entered twice`); seen.add(k);
+      let out; try { out = LO.addNeed(e, { role: g.role, date: x.date, shift: x.shift, time: x.time || '', req: x.req === '' ? '' : Number(x.req), purpose: '', ends: x.ends ? 'next' : 'same', extra: false }, uid, labNow()); }
+      catch (err) { throw new Error(`${where}: ${err.message}`); }
+      e = { ...e, labourPlan: out.labourPlan }; ids.push(out.needId);
+    }
+  }
+  // The contractor's worker line for each type: reused when there is one; a different agreed rate on a line that already
+  // has work or a rate gets its own line (same contractor, same type), so nothing recorded changes. No contractor and
+  // no rate: the plan alone (shown under Not booked yet).
+  const rows = (ev.labour?.rows || []).map(r => ({ ...r }));
+  for (const g of d.groups) {
+    const rate = g.rate === '' ? 0 : Number(g.rate);
+    if (!d.venId && !rate) continue;
+    const mine = rows.filter(r => r.role === g.role && (r.venId || '') === d.venId && !isExtra(r) && !isJob(r));
+    const same = mine.find(r => rate && Number(r.rate) === rate) || (!rate ? mine[0] : null);
+    if (same) continue;
+    const blank = mine.find(r => !(Number(r.rate) > 0) && !heads(r) && !labKept(ev, rows, r) && !LO.isDated(ev, r.id));
+    if (blank) { blank.rate = rate; continue; }
+    rows.push({ ...newWorkerRow(g.role), rate: rate || '', ...(d.venId ? { venId: d.venId } : {}) });
+  }
+  return { labourPlan: e.labourPlan, rows, ids };
+}
+async function awSave(book) {
+  const d = awDraft, ev = labEvent(); if (!d || !ev) return;
+  let out; try { out = awBuild(ev, d); } catch (e) { d.err = e.message; const el = q('aw-err'); if (el) { el.textContent = d.err; el.scrollIntoView({ block: 'center' }); } return; }
+  const venId = d.venId, total = awTotal(d);
+  await runSave('labour-plan', async () => {
+    try { await patchEvent(ev.id, { labourPlan: out.labourPlan, labour: { ...(ev.labour || { mode: '', expIds: {} }), rows: out.rows } }); }
+    catch (e) { d.err = 'Nothing was saved: ' + (e.message || 'try again') + ' – जतन झाले नाही'; renderAddWorkers(); return; }
+    await closeOverlay();
+    showToast(total ? `${total} worker-shift${total === 1 ? '' : 's'} planned – नियोजन जतन` : 'Shifts planned – नियोजन जतन', 'success');
+    refreshCurrent();
+    if (book && venId) { loTickNeeds = new Set(out.ids); openLabourOrder(venId); loTickNeeds = null; }
+  });
 }
 async function labGo(spec) {
   const [evId, view, need, venId] = String(spec).split('|');
@@ -9308,7 +9442,7 @@ function bindAllEvents() {
       case 'svc-use':      useServiceTemplate(id); break;
       case 'kitchen-out':  kitchenToCaterer(id); break;
       case 'lab-edit':     openLabModal(); break;
-      case 'lab-add':      labOvDone(); labAddWorkers(); break;
+      case 'lab-add':      labOvDone(); openAddWorkers(); break;
       case 'lab-new':      labOvAdd = !labOvAdd; redrawLabourCard(); break;
       case 'lab-ov-by':    labOvBy = id === 'day' ? 'day' : 'ven'; redrawLabourCard(); break;
       case 'lab-extra':    labOvDone(); openLabModal(); setLabView('costs'); setTimeout(() => q('btn-lab-extra')?.click(), 320); break;
@@ -9458,6 +9592,11 @@ function bindAllEvents() {
 
   ['fs-timings', 'fs-setup'].forEach(id => q(id).addEventListener('input', renderFunctionSheet));
   // Labour order sheet: every box changes only the unsaved draft (saved by Save & send or Copy)
+  q('aw-modal').addEventListener('input', e => awInput(e.target));
+  q('aw-modal').addEventListener('change', e => { if (e.target.matches('select, input[type=checkbox]')) awInput(e.target); });
+  q('aw-modal').addEventListener('click', e => { const b = e.target.closest('[data-aw-act]'); if (b) awAct(b.dataset.awAct, b.dataset.awI || '', b); });
+  q('aw-save').addEventListener('click', () => awSave(false));
+  q('aw-book').addEventListener('click', () => awSave(true));
   q('lo-modal').addEventListener('input', e => { if (!loDraft) return; const t = e.target, line = t.closest('[data-lo-line]');
     if (t.id === 'lo-text') { loDraft.text = t.value; loDraft.base = loDraft.auto; renderLabourOrder(false); return; }   // typing = looked at against the order as it is now
     if (line && t.dataset.loK) loDraft.rows[line.dataset.loLine] = { ...loDraft.rows[line.dataset.loLine], [t.dataset.loK]: t.type === 'checkbox' ? t.checked : t.value };
