@@ -82,7 +82,8 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
   });
 
   await test('+ Cook adds a main cook line; its menu is the whole menu by default, with the specialist dish marked', async () => {
-    await p.locator('[data-action="lab-cook"]').click(); await p.waitForSelector('#lab-modal.active'); await p.waitForTimeout(500);
+    await p.locator('[data-action="lab-new"]').click(); await p.locator('[data-action="lab-cook"]').click();   // 6.7: + Add, then Cook
+    await p.waitForSelector('#lab-modal.active'); await p.waitForTimeout(500);
     const open = p.locator('#lab-rows .lab-line.open');
     assert.equal(await open.locator('[data-k="role"]').inputValue(), CK);
     assert.equal(await open.locator('[data-k="venId"]').inputValue(), 'mc', 'the main cook contractor picked');

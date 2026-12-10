@@ -49,7 +49,7 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [{ id: 'vp1', venI
 
   await test('the labour card offers an order per contractor with workers; a fare-only line is not an order', async () => {
     await openEvent();
-    assert.match(await p.locator('[data-lab-orders]').innerText(), /Labour orders/);
+    assert.match(await p.locator('#lab-send').innerText(), /Send booking/);   // 6.7: each contractor card books; no separate explanation row
     assert.deepEqual(await p.locator('#lab-send [data-action="lab-send"]').evaluateAll(b => b.map(x => x.dataset.id).sort()), ['ka', 'kb', 'kn']);
   });
 

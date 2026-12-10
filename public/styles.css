@@ -1001,3 +1001,20 @@ span.mo-dish { cursor: default; text-decoration: none; }
 /* 6.6.0: a cook's Send menu and Order, on their own line under the cook (left edge in line with the text) */
 .row.lab-cook-row { border-bottom: 0; padding-bottom: var(--s2); }
 .lab-cook-btns { padding: 0 0 var(--s3) calc(38px + var(--s3)); border-bottom: 1px solid var(--line); }
+
+/* 6.7 Stage 1: Labour & cooks on the event page (one pending line, contractor cards, one add button) */
+.lab-ov-sum { display: flex; flex-wrap: wrap; gap: var(--s2); padding: var(--s3); }
+.lab-ov-sum .meta { flex-basis: 100%; }
+.lab-ov-chip { border: 0; min-height: var(--h-compact); padding: 0 var(--s3); font: inherit; font-size: var(--fs-caption); font-weight: 600; cursor: pointer; white-space: normal; text-align: left; }
+.lab-ov-by { margin: 0 0 var(--s3); }
+.lab-ov { padding-bottom: var(--s3); }
+.lab-ov-h { align-items: flex-start; gap: var(--s2); }
+.lab-ov-shifts { padding: 0 var(--s4); }
+.card.lab-ov-shifts { padding: var(--s2) var(--s4); }
+.lab-ov-shift { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s2); padding: 6px 0; border-top: 1px dashed var(--line); font-size: var(--fs-label); }
+.lab-ov-shift:first-child { border-top: 0; }
+.lab-ov-shift b { font-variant-numeric: tabular-nums; }
+.lab-ov-acts { padding: var(--s2) var(--s4) 0; }
+.lab-ov-main { background: var(--brand); color: var(--on-brand); }
+.lab-ov-add { display: flex; flex-wrap: wrap; gap: var(--s2); margin: 0 0 var(--s3); }
+.lab-ov-add[hidden] { display: none; }

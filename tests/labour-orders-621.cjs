@@ -107,7 +107,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
 
   await test('labour card: "+ Add" opens the sheet with a new worker line in view and ready', async () => {
     await openEvent();
-    await p.locator('[data-action="lab-add"]').click(); await p.waitForSelector('#lab-modal.active'); await p.waitForTimeout(900);
+    await p.locator('[data-action="lab-new"]').click(); await p.locator('[data-action="lab-add"]').click(); await p.waitForSelector('#lab-modal.active'); await p.waitForTimeout(900);   // 6.7: + Add, then Workers
     assert.equal(await p.locator('#lab-rows [data-lab]').count(), 2);
     const box = await p.locator('#lab-rows [data-lab="1"]').boundingBox();
     assert.ok(box.y >= 0 && box.y < 600, `new line in view (top ${Math.round(box.y)})`);
