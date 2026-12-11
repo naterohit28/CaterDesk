@@ -1082,3 +1082,4 @@ span.mo-dish { cursor: default; text-decoration: none; }
 #ck-body .field > .meta { margin-top: var(--s1); }
 .ck-note { margin-bottom: var(--s4); }
 .ck-dishes > .field { margin-bottom: var(--s4) !important; }
+html[data-lang="mr"] .field > label:has(> .meta) .t-mr { display: inline; margin: 0; }   /* "optional" stays beside its label */

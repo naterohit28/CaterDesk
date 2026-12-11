@@ -3057,7 +3057,7 @@ function renderAddCook() {
       <option value="">Choose later – नंतर निवडा</option>${[...mine, ...inCat, ...others].map(v => opt(v.id, v.name, d.venId)).join('')}</select></div>
     ${last && last.venId !== d.venId ? `<div class="row-btns aw-sug"><button type="button" class="btn-sm" data-ck-act="use-ven" data-v="${esc(last.venId)}">${tr(`${esc(venName(last.venId))} cooked last time · Use`, `मागच्या वेळी ${esc(venName(last.venId))} · वापरा`)}</button></div>` : ''}
     <div class="pair">${mealBox}
-      <div class="field"><label for="ck-people">${tr('Team', 'किती जण')} <span class="meta">${tr('optional', 'ऐच्छिक')}</span></label><input type="number" id="ck-people" data-ck-f="people" min="1" max="1000" step="1" inputmode="numeric" placeholder="people" value="${esc(d.people)}"></div></div>
+      <div class="field"><label for="ck-people">${tr('Team', 'किती जण')} <span class="meta">${tr('optional', 'ऐच्छिक')}</span></label><input type="number" id="ck-people" data-ck-f="people" min="1" max="1000" step="1" inputmode="numeric" placeholder="e.g. 3" value="${esc(d.people)}"></div></div>
     <div class="pair"><div class="field"><label for="ck-date">${tr('Day', 'दिवस')}</label><input type="date" id="ck-date" data-ck-f="date" value="${esc(d.date)}"></div>
       <div class="field${d.time ? '' : ' t-empty'}"><label for="ck-time">${tr('Report at', 'हजर वेळ')}</label><input type="time" id="ck-time" data-ck-f="time" value="${esc(d.time)}">${timeHint()}</div></div>`}
     ${d.main ? `<div class="meta ck-note">${tr('The main cook gets the whole menu. Dishes given to another cook are marked.', 'मुख्य आचाऱ्याला पूर्ण मेनू जातो. इतर आचाऱ्यांचे पदार्थ त्यात दाखवले जातात.')}</div>`
