@@ -206,7 +206,8 @@ export function labourHistoryProblem(before, after) {
   const prev = ordersOf(before), next = new Map(ordersOf(after).map(o => [o.id, o]));
   for (const o of prev) {
     const n = next.get(o.id), wasExposed = (o.messages || []).some(m => EXPOSED.has(m.status));
-    if (!n) { if (wasExposed) return 'A labour order the contractor was told about cannot be removed: cancel it instead'; continue; }
+    // 11 Dec (owner): a cancelled order may be deleted; one still running never disappears in a save
+    if (!n) { if (wasExposed && !o.cancel) return 'A labour order the contractor was told about cannot be removed: cancel it instead'; continue; }
     if (n.venId !== o.venId) return 'The contractor of a labour order cannot be changed: cancel it and make a new order';
     const nm = n.messages || [];
     for (const m of o.messages || []) {
@@ -1126,7 +1127,7 @@ export function ackRemoval(ev, orderId, lineId, now) {
   o.upd = now;
   return { labourOrders: orders, changed: true };
 }
-/* Cancel an order the contractor was shown (a draft never shown is simply deleted: deleteDraftOrder). Nothing else is
+/* Cancel an order the contractor was shown (a draft never shown is simply deleted: deleteOrder). Nothing else is
    deleted: attendance and expenses stay, and the contractor still expects the people until the cancellation is sent. */
 export function cancelOrder(ev, orderId, reason, now) {
   const orders = clone(ordersOf(ev)), o = findOrder(orders, orderId);
@@ -1159,11 +1160,11 @@ export function ackCancel(ev, orderId, now) {
   o.upd = now;
   return { labourOrders: orders, changed: true };
 }
-/* A draft the contractor never saw can be deleted outright (nothing about it ever left the phone) */
-export function deleteDraftOrder(ev, orderId) {
+/* Delete an order: a draft the contractor never saw, or one already cancelled. The plan, attendance and expenses stay. */
+export function deleteOrder(ev, orderId) {
   const o = ordersOf(ev).find(x => x.id === orderId);
   if (!o) return { labourOrders: ordersOf(ev) };
-  if (wasShown(o)) fail('The contractor was shown this order: cancel it instead');
+  if (wasShown(o) && !o.cancel) fail('The contractor was shown this order: cancel it first');
   const orders = clone(ordersOf(ev)).filter(x => x.id !== orderId), plan = clone(planOf(ev));
   if (plan) { plan.needs ||= []; dropUnusedNeeds(plan, orders); }
   return { labourOrders: orders, ...(plan ? { labourPlan: plan } : {}) };

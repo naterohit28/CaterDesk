@@ -208,6 +208,21 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [],
     await p.keyboard.press('Escape').catch(() => {}); if (await p.locator('#lo-modal.active').count()) await closeOrder();
   });
 
+  await test('Delete order: warns first, Keep changes nothing, Delete removes it for good; plan and staff lines stay', async () => {
+    const at = async () => p.evaluate(async () => { const d = await (await import('/db.js')).exportAllData(), e = d.events[0]; return { ids: (e.labourOrders || []).map(o => o.venId + (o.cancel ? ':x' : '')).sort(), rows: e.labour.rows, exp: d.expenses.length, att: e.labourPlan?.att?.length || 0 }; });
+    const b = await at(), live = b.ids.find(x => !x.endsWith(':x'));
+    assert.ok(live, 'an order that is running'); await openOrder(live);
+    const del = () => p.locator('#lo-status [data-action="lo-delete"]').click();
+    await del(); await p.waitForSelector('#ask-modal.active');
+    assert.match(await p.locator('#ask-modal').innerText(), /will not be told[\s\S]*cannot be brought back/);
+    await p.locator('#ask-modal button', { hasText: 'Keep it' }).click(); await p.waitForTimeout(500); assert.deepEqual(await at(), b);
+    await del(); await p.locator('#ask-actions button', { hasText: 'Delete order' }).click(); await p.waitForTimeout(1200);
+    const a = await at(); assert.equal(a.ids.length, b.ids.length - 1); assert.ok(!a.ids.includes(live));
+    assert.deepEqual([a.rows, a.exp, a.att], [b.rows, b.exp, b.att]);
+    await p.keyboard.press('Escape'); await p.waitForTimeout(400); await p.reload(); await p.waitForTimeout(900);
+    assert.deepEqual((await at()).ids, a.ids, 'gone after reopening');
+  });
+
   await test('an extra is ordered from its vendor: quantity, time and item filled in; Hindi with the item in Devanagari; edited words saved', async () => {
     await openEvent();
     await p.locator('[data-action="extra-order"][data-id="x1"]').click(); await p.waitForSelector('#buy-modal.active'); await p.waitForTimeout(200);

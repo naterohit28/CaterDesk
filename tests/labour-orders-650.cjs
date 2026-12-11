@@ -65,7 +65,7 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [{ id: 'vp1', venI
     throws(() => LO.saveOrderDraft(ev, form([boys(2.5)]), mk, at()), /whole number/, 'people must be whole');
 
     // Delete a draft never shown: the order and the needs only it used go
-    const del = apply(ev, LO.deleteDraftOrder(ev, o0(ev).id));
+    const del = apply(ev, LO.deleteOrder(ev, o0(ev).id));
     ok(LO.ordersOf(del).length === 0 && del.labourPlan.needs.length === 0, 'a never-shown draft is deleted with its unused needs');
 
     // CD-651-01: prepared, opened, copied and sent are kept apart; only Mark sent makes it sent

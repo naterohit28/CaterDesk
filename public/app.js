@@ -2150,8 +2150,8 @@ function loStatusHtml(ev, o) {
     if (pend) parts.push(btn('lo-sent', 'Mark sent', 'पाठवले', ` data-id="${pend.v}"`));
     if ((o.messages || []).some(m => m.status === 'prepared')) parts.push(btn('lo-again', 'Send on WhatsApp', 'WhatsApp वर पाठवा'));
     if (LO.wasShown(o)) parts.push(btn('lo-cancel', 'Cancel order', 'ऑर्डर रद्द'));
-    else parts.push(btn('lo-delete', 'Delete draft', 'मसुदा काढा'));
   }
+  parts.push(btn('lo-delete', 'Delete order', 'ऑर्डर काढा'));
   // Lines removed after the contractor confirmed them: the removal was sent; record their acceptance (line stays removed)
   const removed = o.cancel ? [] : (o.draft.lines || []).filter(l => LO.removalAck(o, l).pending);
   const rmHtml = removed.map(l => { const a = LO.removalAck(o, l), role = short(l.kind === 'cook' ? loRowOf(ev, l.row)?.role : loNeed(ev, l.need)?.role);
@@ -2377,9 +2377,17 @@ async function loHistory() {
   await askSheet({ title: `History – ${venName(o.venId)}`, html: `<div class="card list" style="margin-top:var(--s2)" data-lo-history>${rows}</div>`, actions: [], cancel: 'Close – बंद' });
 }
 async function loDelete() {
-  const o = loOrder(); if (!o || LO.wasShown(o)) return;
-  const ok = await askSheet({ title: 'Delete this draft? – मसुदा काढायचा?', message: 'It was never shown to the contractor.', actions: [{ label: 'Delete – काढा', style: 'btn-danger', value: true }], cancel: 'Keep – ठेवा' });
-  if (ok) await loDo(ev => LO.deleteDraftOrder(ev, o.id), 'Draft deleted – मसुदा काढला');
+  const o = loOrder(); if (!o) return;
+  const shown = LO.wasShown(o), told = o.cancel?.comm === 'sent', live = shown && !o.cancel;
+  const ok = await askSheet({ title: 'Delete this order? – ऑर्डर काढायची?',
+    message: (!shown ? 'It was never shown to the contractor.' : told ? 'The contractor was told it is cancelled.'
+      : `${venName(o.venId)} will not be told and may still expect this work.`) + ' The order and its messages are removed from CaterDesk and cannot be brought back. The plan, attendance and expenses stay.',
+    actions: [...(live ? [{ label: 'Cancel and tell them – रद्द कळवा', value: 'cancel' }] : []), { label: 'Delete order – ऑर्डर काढा', style: 'btn-danger', value: 'delete' }], cancel: 'Keep it – ठेवा' });
+  if (ok === 'cancel') return loCancel();
+  if (ok !== 'delete') return;
+  // A running order is cancelled in its own save first (cooks it confirmed go back to not confirmed), then deleted
+  if (live && !await loDo(ev => LO.cancelOrder(ev, o.id, '', loNow()))) return;
+  await loDo(ev => LO.deleteOrder(ev, o.id), 'Order deleted – ऑर्डर काढली');
 }
 /* 6.2.1 compact sheet (owner: a big event has 4-5 types of labour plus specialist cooks): the lines are grouped as
    workers by shift, cooks by order, and fare and fees. Each line is one summary row; tapping it opens its boxes, one
