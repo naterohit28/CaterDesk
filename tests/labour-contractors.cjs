@@ -74,7 +74,7 @@ DATA.photos = [{ id: 'ph1', evId: 'E0', expId: 'old1', mime: 'image/png', data: 
     const x = (await dump()).expenses.filter(e => e.evId === 'E1'); assert.ok(x.every(e => e.pay === 'credit'));
     await openEvent('E1');
     const card = await p.locator('#labour-card').innerText();
-    assert.match(card, /Ghati · Sample Ghati Contractor/); assert.match(card, /Ghati · Sample Extra Ghati/); assert.match(card, /Boys · Sample Boys Two/);
+    assert.match(card, /Sample Ghati Contractor\n[^\n]*\nGhati\n/); assert.match(card, /Sample Extra Ghati\n[^\n]*\nGhati\n/); assert.match(card, /Sample Boys Two\n[^\n]*\nBoys\n/);
     // Each contractor's page shows only what is owed to them
     await p.evaluate(async () => {}); const dues = await p.evaluate(async () => { const u = await import('./utils.js'), db = await import('./db.js'); const d = await db.exportAllData();
       return Object.fromEntries(['ga', 'ge', 'b2'].map(id => [id, d.expenses.filter(x => x.venId === id && x.pay === 'credit').reduce((s, x) => s + x.amt, 0)])); });

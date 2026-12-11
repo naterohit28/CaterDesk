@@ -1073,3 +1073,6 @@ span.mo-dish { cursor: default; text-decoration: none; }
 #tab-evdetail > .card + #lab-ov, #tab-evdetail > .fold + #lab-ov { padding-top: 1px; }
 #today:empty { display: none; }
 .qa-grid + #nudges > .sec:first-child { margin-top: var(--s6); }
+/* Some phones already show --:-- in an empty time box: only the hint shows until it is tapped */
+@media not ((hover: hover) and (pointer: fine)) { .t-empty > input[type="time"]:not(:focus)::-webkit-datetime-edit { opacity: 0; } }
+.t-empty:focus-within > .time-hint { display: none; }
