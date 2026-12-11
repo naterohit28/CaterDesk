@@ -1076,3 +1076,9 @@ span.mo-dish { cursor: default; text-decoration: none; }
 /* Some phones already show --:-- in an empty time box: only the hint shows until it is tapped */
 @media not ((hover: hover) and (pointer: fine)) { .t-empty > input[type="time"]:not(:focus)::-webkit-datetime-edit { opacity: 0; } }
 .t-empty:focus-within > .time-hint { display: none; }
+/* Add cook (6.7 Stage 2b) */
+#ck-body .pair { align-items: start; margin-bottom: var(--s4); }
+#ck-body .pair .field { margin-bottom: 0; }
+#ck-body .field > .meta { margin-top: var(--s1); }
+.ck-note { margin-bottom: var(--s4); }
+.ck-dishes > .field { margin-bottom: var(--s4) !important; }
