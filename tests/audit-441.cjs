@@ -140,6 +140,7 @@ const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' +
     assert.deepEqual((await prompts()).filter(x => x[1]).length, 1);
     // Added from the equipment reminder: tagged, so that one is recorded and the kitchen stays as before
     await openEvent('Sample Reception');
+    await p.evaluate(() => document.querySelectorAll('details.fold').forEach(d => { d.open = true; }));
     const rows = p.locator('#logi-card .row');
     const idx = await rows.evaluateAll(rs => rs.findIndex(r => /Hired equipment/.test(r.innerText)));
     await rows.nth(idx).locator('[data-action="logi-add"]').click().catch(() => {});

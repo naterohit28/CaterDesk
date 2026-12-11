@@ -83,7 +83,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
     await openEvent();
     assert.equal(await p.locator('#menu-orders [data-off-date]').count(), 0);
     assert.match(await p.locator('#menu-orders [data-early-guess]').innerText(), /Delivery 1 day before – an older order: check it is planned/);
-    await p.locator('[data-action="open-ev-edit"]').first().click(); await p.waitForSelector('#ev-modal.active');
+    await p.locator('[data-action="open-ev-edit"]').first().dispatchEvent('click'); await p.waitForSelector('#ev-modal.active');
     await p.fill('#ev-date', day(9)); await p.locator('#btn-save-event').click(); await p.waitForTimeout(800);
     if (await p.locator('#ask-modal.active').count()) { await p.locator('#ask-actions button').first().click(); await p.waitForTimeout(500); }
     const ord = (await dump()).events[0].orders[0];

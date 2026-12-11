@@ -53,7 +53,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], vPays: [{ id: 'vp1', venId: '
   await test('the report on the event page: provisional, readable sections, nothing outside the event added', async () => {
     await p.locator('#n-events:visible').click(); await p.waitForTimeout(300);
     await p.locator('#ev-list [data-action="evdetail"][data-id="E"]:visible').first().click(); await p.waitForSelector('#tab-evdetail.active');
-    await p.locator('[data-action="close-open"]').click(); await p.waitForSelector('#closing-modal.active');
+    await p.locator('[data-action="close-open"]').dispatchEvent('click'); await p.waitForSelector('#closing-modal.active');
     const t = await p.locator('#close-text').innerText();
     for (const re of [/EVENT CLOSING REPORT – Sample Closing Wedding/, /Status: Not reconciled yet · figures are PROVISIONAL/, /Quotation v1, accepted: ₹1,00,000 \+ GST ₹5,000/,
       /Final bill \(income\): ₹1,00,000/, /Client pays: ₹1,05,000/, /Received: ₹60,000 \(1 payment\)/, /Outstanding: ₹45,000/, /Total costs: ₹29,500/,

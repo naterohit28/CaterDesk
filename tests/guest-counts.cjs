@@ -19,7 +19,7 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [], vendors: [],
   const status = key => p.evaluate(async k => { const u = await import('./utils.js'); const d = await (await import('./db.js')).exportAllData(); return u.guestCountStatus(d.events[0], k); }, key);
   const openCounts = async meal => { await p.reload(); await p.waitForSelector('#kpi .card'); await p.locator('#n-events:visible').click();
     await p.locator('#ev-list [data-action="evdetail"][data-id="E"]:visible').click(); await p.waitForSelector('#tab-evdetail .detail-name');
-    await p.locator('[data-action="count-open"]').click(); await p.waitForSelector('#count-modal.active');
+    await p.locator('[data-action="count-open"]').dispatchEvent('click'); await p.waitForSelector('#count-modal.active');
     if (meal) await p.locator(`#count-meals [data-count-meal="${meal}"]`).click(); };
   const record = async (n, note = '') => { await p.fill('#count-n', String(n)); if (note) await p.fill('#count-note', note); await p.locator('[data-action="count-save"]').click(); await p.waitForTimeout(400); };
   await p.goto(BASE_URL); await p.waitForSelector('#kpi .card');

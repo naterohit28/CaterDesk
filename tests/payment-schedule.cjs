@@ -27,13 +27,13 @@ const DATA = { version: 'ffv2', photos: [], vPays: [], expenses: [], vendors: []
 
   await test('events without a schedule behave as before', async () => {
     await openEvent('Sample Past Party');
-    assert.match(await p.locator('[data-action="plan-edit"]').innerText(), /Payment plan/);
+    assert.match(await p.locator('[data-action="plan-edit"]').textContent(), /Payment plan/);
     assert.match(await homeChip('Sample Past Party'), /Overdue 5d/);
     assert.equal('payPlan' in await ev('old'), false);
   });
 
   await test('G-09 / P-01: ₹4,00,000 contract, ₹1,00,000 advance received, ₹2,00,000 due later → outstanding ₹3,00,000, due now ₹0', async () => {
-    await openEvent('Sample Contract'); await p.locator('[data-action="plan-edit"]').click(); await p.waitForSelector('#plan-modal.active');
+    await openEvent('Sample Contract'); await p.locator('[data-action="plan-edit"]').dispatchEvent('click'); await p.waitForSelector('#plan-modal.active');
     await row(0).locator('[data-k="amt"]').fill('100000');                                   // Advance · on booking (preset)
     await p.locator('#btn-plan-add').click();
     await row(1).locator('[data-k="label"]').fill('Second payment'); await row(1).locator('[data-k="amt"]').fill('200000'); await row(1).locator('[data-k="date"]').fill(day(5));
@@ -73,7 +73,7 @@ const DATA = { version: 'ffv2', photos: [], vPays: [], expenses: [], vendors: []
   await test('percentages, validation, and removing the schedule', async () => {
     const r = await p.evaluate(async () => { const u = await import('./utils.js'); return u.paymentSchedule({ id: 'x', date: u.addDays(u.today(), 9), billing: 250000, payPlan: [{ id: 'a', when: 'booking', pct: 40 }, { id: 'b', when: 'before', days: 2, pct: 60 }] }, []); });
     assert.deepEqual([r.rows.map(x => x.amount), r.dueNow, r.unscheduled], [[100000, 150000], 100000, 0]);
-    await openEvent('Sample Contract'); await p.locator('[data-action="plan-edit"]').click(); await p.waitForSelector('#plan-modal.active');
+    await openEvent('Sample Contract'); await p.locator('[data-action="plan-edit"]').dispatchEvent('click'); await p.waitForSelector('#plan-modal.active');
     await row(1).locator('[data-k="amt"]').fill('350000'); await p.locator('#btn-save-plan').click(); await p.waitForTimeout(300);
     assert.match(await p.locator('#toast-msg').innerText(), /more than the bill/); assert.equal(await p.locator('#plan-modal.active').count(), 1);
     await row(1).locator('[data-k="amt"]').fill('200000'); await row(1).locator('[data-k="date"]').fill('');

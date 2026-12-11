@@ -32,7 +32,7 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [],
   const test = async (name, fn) => { try { await fn(); console.log(name + ' PASS'); } catch (e) { failed++; console.error(e); console.log(name + ' FAIL'); } };
   const tips = id => p.evaluate(async id => { const u = await import('./utils.js'); const d = await (await import('./db.js')).exportAllData(); return u.pastSuggestions(d.events.find(e => e.id === id), d.events, d.expenses); }, id);
   const openEvent = async id => { await p.reload(); await p.waitForSelector('#kpi .card'); await p.locator('#n-events:visible').click();
-    await p.locator(`#ev-list [data-action="evdetail"][data-id="${id}"]:visible`).click(); await p.waitForSelector('#tab-evdetail .detail-name'); };
+    await p.locator(`#ev-list [data-action="evdetail"][data-id="${id}"]:visible`).click(); await p.waitForSelector('#tab-evdetail .detail-name'); await p.evaluate(() => document.querySelectorAll('details.fold').forEach(d => { d.open = true; })); };
   await p.goto(BASE_URL); await p.waitForSelector('#kpi .card');
   await p.evaluate(async d => { const db = await import('./db.js'); await db.importAllData(d); }, DATA);
   await p.evaluate(async () => { const db = await import('./db.js'), u = await import('./utils.js'); const d = await db.exportAllData();

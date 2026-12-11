@@ -956,7 +956,7 @@ function rHome() {
         `${marginEn} on ${fmtCurrency(tb)} billed · ${P.events.length} event${P.events.length > 1 ? 's' : ''}${provisional ? ` · ${provisional} provisional` : ''}${noBill ? ` · ${noBill} without a bill yet` : ''}`,
         `${fmtCurrency(tb)} बिलावर ${marginMr} · ${P.events.length} कार्यक्रम${provisional ? ` · ${provisional} अंदाजे` : ''}${noBill ? ` · ${noBill} बिलाशिवाय` : ''}`)
         : tr('No events in this period', 'या कालावधीत कार्यक्रम नाहीत')}</div>
-      <div class="metrics">
+      <div class="metrics lines">
         <div class="metric"><div class="label">Received – मिळाले</div><div class="amt-md pos">${fmtCurrency(rc)}</div></div>
         <div class="metric"><div class="label">Pending – बाकी</div><div class="amt-md ${pending > 0 ? 'due' : 'muted'}">${fmtCurrency(pending)}</div></div>
         <div class="metric"><div class="label">Expenses – खर्च</div><div class="amt-md">${fmtCurrency(te)}</div></div>
@@ -997,14 +997,13 @@ function rHome() {
   // Insights (all time)
   const insights = generateInsights(D.events, D.cPays, D.expenses, D.vendors, D.vPays)
     .filter(i => i.icon !== 'receipt'); // the costs nudge above already says this
-  q('insights-wrap').innerHTML = insights.length ? `
-    <div class="sec"><span class="sec-title">Insights – माहिती</span></div>
-    <div class="card" data-nl>
+  q('insights-wrap').innerHTML = insights.length ? fold('insights', tr('Insights', 'माहिती'), String(insights.length), `
+    <div data-nl>
       ${insights.map(i => `<div class="note ${i.type}">
         <span class="note-ic">${icon(i.icon, 16)}</span>
         <div>${tr(i.en, i.mr)}</div>
       </div>`).join('')}
-    </div>` : '';
+    </div>`) : '';
 
   // Pending collections (all time) — overdue first, then upcoming
   const od = D.events
@@ -1046,7 +1045,7 @@ function cashCard() {
   const net = collect - pay;
   return `<div class="card pad" id="cash-30">
     <div class="label">${tr('Next 30 days', 'पुढील ३० दिवस')}</div>
-    <div class="metrics" style="margin:var(--s2) 0 0;padding:0;border:0">
+    <div class="metrics lines" style="margin:var(--s2) 0 0;padding:0;border:0">
       <div class="metric"><div class="label">To collect – येणे</div><div class="amt-md pos">${fmtCurrency(collect)}</div></div>
       <div class="metric"><div class="label">To pay – देणे</div><div class="amt-md due">${fmtCurrency(pay)}</div></div>
       <div class="metric"><div class="label">Net – शिल्लक</div><div class="amt-md ${net >= 0 ? 'pos' : 'neg'}">${net >= 0 ? '+' : ''}${fmtCurrency(net)}</div></div>
@@ -1232,7 +1231,7 @@ function rEvents() {
 // Per-plate figures and budget progress for an event; a nudge to add them if missing
 function costingBlock(pl, noCosts) {
   const plate = pl.guests ? `
-    <div class="metrics">
+    <div class="metrics lines" style="margin:0;padding:0;border:0">
       <div class="metric"><div class="label">${tr(`Bill/plate · ${pl.guests}`, `बिल/ताट · ${pl.guests}`)}</div><div class="amt-md">${fmtCurrency(pl.billPerPlate)}</div></div>
       <div class="metric"><div class="label">Cost/plate – खर्च/ताट</div><div class="amt-md">${fmtCurrency(pl.costPerPlate)}</div></div>
       <div class="metric"><div class="label">Contribution / plate – योगदान / ताट</div><div class="amt-md ${noCosts ? 'muted' : pl.profitPerPlate >= 0 ? 'pos' : 'neg'}">${noCosts && !pl.expTotal ? '—' : fmtCurrency(pl.profitPerPlate)}</div></div>
@@ -1254,7 +1253,8 @@ function costingBlock(pl, noCosts) {
     <button type="button" class="btn-sm" style="margin-top:var(--s3)" data-action="open-ev-edit">${icon('plus', 16)}${
       !pl.guests && !pl.budget ? tr('Add guests & budget', 'पाहुणे व बजेट जोडा')
       : !pl.guests ? tr('Add guest count', 'पाहुणे जोडा') : tr('Add budget', 'बजेट जोडा')}</button>` : '';
-  return plate + budget + ask;
+  if (!plate && !budget) return ask;
+  return fold('plate', tr('Per plate and budget', 'प्रति ताट व बजेट'), pl.overBudget > 0 && pl.budget ? `<span class="neg">${tr('Over budget', 'बजेटपेक्षा जास्त')}</span>` : '', plate + budget + ask, 'fold-flat');
 }
 
 // Vendor page: items whose spend per plate has risen against this vendor's own past reconciled events.
@@ -1331,6 +1331,18 @@ function reminderLink(ev, pending) {
   return `https://wa.me/${phoneDigits(ev.mobile)}?text=${encodeURIComponent(msg)}`;
 }
 
+/* 11 Dec 2026 (owner: too many things on screen): what is needed only now and then sits in a fold, one tap away. A fold
+   the owner opened stays open on every event until the app is closed. Anything that needs attention shows on its line. */
+const openFolds = new Set();
+const fold = (key, title, right, html, cls = 'card') => `<details class="fold ${cls}" data-fold-key="${key}"${openFolds.has(key) ? ' open' : ''}><summary><span class="title-sm">${title}</span>${right ? `<span class="meta">${right}</span>` : ''}${icon('chevron', 18)}</summary><div class="fold-in">${html}</div></details>`;
+document.addEventListener('toggle', e => { const k = e.target.dataset?.foldKey; if (k) openFolds[e.target.open ? 'add' : 'delete'](k); }, true);
+function eventTips(ev) {
+  const html = logisticsCard(ev) + pastCard(ev) + costVsUsualCard(ev) + checklistCard(ev);
+  if (!html) return '';
+  const n = logisticsPrompts(ev, D.expenses).filter(p => !p.recorded).length + CHECKLIST.length;
+  return fold('tips', tr('Cost checks and tips', 'खर्च तपासणी व सूचना'), n ? `<span class="due">${tr(`${n} to check`, `${n} तपासा`)}</span>` : '', html, 'fold-tips');
+}
+
 async function showEvDetail(id, { fromHistory = false } = {}) {
   const ev = D.events.find(e => e.id === id); if (!ev) return;
   refreshCredit();
@@ -1369,7 +1381,7 @@ async function showEvDetail(id, { fromHistory = false } = {}) {
     </div>` : ''}
 
     <div class="card pad">
-      <div class="metrics" style="margin:0;padding:0;border:0">
+      <div class="metrics lines" style="margin:0;padding:0;border:0">
         <div class="metric"><div class="label">Bill – बिल</div>${billSet(ev) ? `<div class="amt-md">${fmtCurrency(ev.billing)}</div>${billFromText(ev)}` : `<div class="amt-md muted" id="ev-bill-unset">${tr('Not set', 'ठरले नाही')}</div>`}${ev.gst?.amount ? `<div class="meta" id="ev-gst">${billSet(ev) ? tr(`+ GST ${fmtCurrency(ev.gst.amount)}`, `+ जीएसटी ${fmtCurrency(ev.gst.amount)}`) : tr(`GST ${fmtCurrency(ev.gst.amount)} on record, not due until the bill is set`, `जीएसटी ${fmtCurrency(ev.gst.amount)} नोंद; बिल ठरल्यावर देय`)}</div>` : ''}</div>
         <div class="metric"><div class="label">Received – मिळाले</div><div class="amt-md pos">${fmtCurrency(rec)}</div></div>
         <div class="metric"><div class="label">Pending – बाकी</div><div class="amt-md ${pend > 0 ? (pendingOverdue(ev) ? 'neg' : 'due') : 'muted'}" id="ev-pending">${billSet(ev) ? fmtCurrency(Math.max(0, pend)) : '—'}</div></div>
@@ -1382,7 +1394,7 @@ async function showEvDetail(id, { fromHistory = false } = {}) {
       ${settleLine(ev)}
       ${countLine(ev)}
       ${eventTools(ev)}
-      <div class="metrics">
+      <div class="metrics lines">
         <div class="metric"><div class="label">Expenses – खर्च</div><div class="amt-md">${fmtCurrency(exTot)}</div></div>
         <div class="metric"><div class="label">${contributionLabel(ev, recon)}</div>${billSet(ev) && costsNone ? `<div class="amt-md muted" data-no-costs>${fmtCurrency(profit)}</div><div class="meta">${tr('before any costs', 'खर्चाआधी')}</div>` : billSet(ev) ? `<div class="amt-md ${noCosts ? 'muted' : profit >= 0 ? 'pos' : 'neg'}">${fmtCurrency(profit)}</div>` : `<div class="amt-md muted" id="ev-contrib-unset">—</div><div class="meta">${tr('bill not set', 'बिल ठरले नाही')}</div>`}</div>
         <div class="metric"><div class="label">Margin – मार्जिन</div>${costsNone ? `<div class="amt-md muted" data-margin-unknown>—</div><div class="meta">${tr('once costs are in', 'खर्च नोंदल्यावर')}</div>` : `<div class="amt-md ${noCosts ? 'muted' : profit >= 0 ? 'pos' : 'neg'}">${ev.billing > 0 ? margin + '%' : '—'}</div>`}</div>
@@ -1398,9 +1410,7 @@ async function showEvDetail(id, { fromHistory = false } = {}) {
 
     ${reconCard(ev, recon)}
 
-    ${pastCard(ev)}
-
-    ${logisticsCard(ev)}
+    ${eventTips(ev)}
 
     ${ev.notes ? `<div class="card pad"><div class="label">Notes – नोंदी</div><div class="notes-text" data-nl>${esc(ev.notes)}</div></div>` : ''}
 
@@ -1411,14 +1421,10 @@ async function showEvDetail(id, { fromHistory = false } = {}) {
 
     ${labourCard(ev)}
 
-    ${costVsUsualCard(ev)}
-
-    ${checklistCard(ev)}
-
     <div class="sec"><span class="sec-title">Expenses – खर्च</span>
       <button type="button" class="btn-sm" data-action="open-exp" data-id="${esc(ev.id)}">${icon('plus', 16)}Add – जोडा</button></div>
     <div class="card list">
-      ${rowsOrEmpty(exps.map(x => expenseRow(x, { showEvent: false })).join('') +
+      ${rowsOrEmpty((rs => rs.length > 5 ? rs.slice(0, 4).join('') + fold('exps', tr(`${rs.length - 4} more`, `आणखी ${rs.length - 4}`), '', rs.slice(4).join(''), 'fold-flat') : rs.join(''))(exps.map(x => expenseRow(x, { showEvent: false }))) +
         (exps.length > 1 ? `<div class="row" style="min-height:48px"><div class="row-body title-sm">Total – एकूण</div><div class="amt-sm">${fmtCurrency(exTot)}</div></div>` : ''),
       'No expenses yet – खर्च नाही')}
     </div>
@@ -1553,11 +1559,11 @@ function labDue(ev, venId) {
    every button opens a screen that already saves (the labour sheet, the order sheet, a payment). Nothing here saves and
    no amount is worked out anew: lines, totals and dues are the same functions as before. */
 let labOvBy = 'ven', labOvAdd = false;
-function labLineRow(ev, rows, r) {
+function labLineRow(ev, rows, r, named = false) {
   return `
       <div class="row${isJob(r) ? ' lab-cook-row' : ''}" style="min-height:52px">
         <div class="row-ic">${icon(isExtra(r) ? (r.extra === 'travel' ? 'truck' : 'clipboard') : 'users', 18)}</div>
-        <div class="row-body"><div class="title-sm trunc" data-nl>${esc(labName(r))}${r.venId ? `<span class="meta" data-lab-ven> · ${esc(venName(r.venId))}</span>` : ''}</div>
+        <div class="row-body"><div class="title-sm trunc" data-nl>${esc(labName(r))}${r.venId && !named ? `<span class="meta" data-lab-ven> · ${esc(venName(r.venId))}</span>` : ''}</div>
           <div class="meta">${isJob(r) ? `${stageChip(r)} ${tr('By order', 'ऑर्डरप्रमाणे')} · ${esc([jobWhat(r), jobText(r)].filter(Boolean).join(' · '))}` : isExtra(r)
             ? `${r.count > 1 ? `${r.count} × ` : ''}${r.rate > 0 ? fmtCurrency(r.rate) : ''}`
             : `${esc(shiftList(r))}${Number(r.asked) > 0 ? ` · ${tr(`asked ${r.asked}`, `मागितले ${r.asked}`)}${shortBy(r) ? ` <span class="due" data-short>${tr(`${shortBy(r)} short`, `${shortBy(r)} कमी`)}</span>` : ''}` : ''} · ${r.rate > 0 ? `${fmtCurrency(r.rate)} ${tr('each', 'प्रत्येकी')}` : ''}`}${r.rate > 0 || isJob(r) ? '' : ` <span class="due" data-no-rate>${tr('Rate not set', 'दर नाही')}</span>${labKept(ev, rows, r) ? `<span class="meta" data-kept> · ${tr('earlier amount still counted', 'आधीची रक्कम धरली')}</span>` : ''}`}</div></div>
@@ -1632,7 +1638,7 @@ function labOvCard(ev, venId, rows, iss, all) {
     <div class="row lab-ov-h"><div class="row-body"><div class="title-sm" data-nl style="overflow-wrap:anywhere">${esc(venName(venId))}</div>
       <div class="meta" data-lab-due>${d.left > 0 ? `<span class="due">${tr(`${fmtCurrency(d.left)} to pay`, `${fmtCurrency(d.left)} देणे`)}</span>` : d.billed ? tr('Paid', 'दिले') : labOvRates(rows) || tr('Rate not set yet', 'दर नाही')}</div></div>
       ${chip ? `<span class="chip ${chip[2]}" data-lab-state>${tr(chip[0], chip[1])}</span>` : ''}</div>
-    ${o && toBook && st !== 'cancelled' ? `<div class="row lab-ov-note"><div class="row-body meta"><span class="due" data-lab-more>${tr(`${toBook} more shift${toBook === 1 ? '' : 's'} not booked yet`, `आणखी ${toBook} शिफ्ट बुक नाहीत`)}</span></div></div>` : ''}${shifts}${rows.filter(r => !(shifts && !isExtra(r) && !isJob(r) && !heads(r) && !labKept(ev, all, r))).map(r => labLineRow(ev, all, r)).join('')}
+    ${o && toBook && st !== 'cancelled' ? `<div class="row lab-ov-note"><div class="row-body meta"><span class="due" data-lab-more>${tr(`${toBook} more shift${toBook === 1 ? '' : 's'} not booked yet`, `आणखी ${toBook} शिफ्ट बुक नाहीत`)}</span></div></div>` : ''}${shifts}${rows.filter(r => !(shifts && !isExtra(r) && !isJob(r) && !heads(r) && !labKept(ev, all, r))).map(r => labLineRow(ev, all, r, true)).join('')}
     <div class="row-btns lab-ov-acts">${loVens(ev).includes(venId) ? labOvBooking(ev, venId, toBook && o && !['draft', 'prepared', 'cancelled'].includes(st) ? 'more' : st) : ''}${d.left > 0 ? `<button type="button" class="btn-sm" data-action="open-vpay" data-id="${esc(venId)}" data-bill="${esc(d.bills.length === 1 ? d.bills[0].key : '')}" data-amt="${d.left}" data-ev="${esc(ev.id)}">${tr('Pay', 'द्या')}</button>` : ''}</div>
   </div>`;
 }
@@ -4368,13 +4374,14 @@ const settleDue = ev => { if (!billSet(ev)) return false; const st = settlementS
 // The event's tools in one wrapping row of equal buttons (each opens its own sheet)
 function eventTools(ev) {
   const b = (action, ic, en, mr) => `<button type="button" class="btn-sm" data-action="${action}">${icon(ic, 16)}${tr(en, mr)}</button>`;
-  return `<div class="tool-row" id="ev-tools">
-    ${paymentSchedule(ev, D.cPays).scheduled ? '' : b('plan-edit', 'calendar', 'Payment plan', 'हप्ते ठरवा')}
+  return `<div id="ev-tools"><div class="tool-row">
     ${b('quote-open', 'receipt', 'Quote', 'दरपत्रक')}
-    ${b('count-open', 'users', 'Guest count', 'पाहुणे मोजणी')}
-    ${settleDue(ev) ? b('settle-open', 'check', 'Final settlement', 'अंतिम हिशोब') : ''}
     ${b('fs-open', 'clipboard', 'Function sheet', 'फंक्शन शीट')}
-    ${b('close-open', 'chart', 'Closing report', 'हिशोब अहवाल')}
+    ${settleDue(ev) ? b('settle-open', 'check', 'Final settlement', 'अंतिम हिशोब') : ''}</div>
+    ${fold('tools', tr('More', 'आणखी'), '', `<div class="tool-row">
+    ${paymentSchedule(ev, D.cPays).scheduled ? '' : b('plan-edit', 'calendar', 'Payment plan', 'हप्ते ठरवा')}
+    ${b('count-open', 'users', 'Guest count', 'पाहुणे मोजणी')}
+    ${b('close-open', 'chart', 'Closing report', 'हिशोब अहवाल')}</div>`, 'fold-flat')}
   </div>`;
 }
 
@@ -6191,14 +6198,14 @@ function extrasCard(ev) {
   return `<div class="sec"><span class="sec-title">${tr('Extras for the client', 'ग्राहकासाठी अतिरिक्त')}</span>
       <span style="display:flex;gap:var(--s2);flex-wrap:wrap"><button type="button" class="btn-sm" data-action="items-order">${icon('message', 16)}${tr('Order items', 'वस्तू ऑर्डर')}</button>
       <button type="button" class="btn-sm" data-action="extra-add">${icon('plus', 16)}${tr('Add extra', 'जोडा')}</button></span></div>
-    ${xs.length ? `<div class="card list" id="extras-list">${xs.map(x => { const po = extraPurchase(ev, x);
+    ${xs.length ? (h => xs.length > 3 ? fold('extras', tr(`${xs.length} extras`, `${xs.length} अतिरिक्त`), fmtCurrency(totalP / 100), h) : h)(`<div class="card list" id="extras-list">${xs.map(x => { const po = extraPurchase(ev, x);
       return `<div class="row${x.charge === 'included' && !po ? '' : ' lab-cook-row'}" role="button" tabindex="0" data-action="extra-edit" data-id="${esc(x.id)}">
         <div class="row-body"><div class="title-sm trunc" data-nl>${esc(x.name)}</div><div class="meta t-flow" data-nl>${extraRowText(x)}</div>${x.note ? `<div class="meta" data-nl>${esc(x.note)}</div>` : ''}</div>
         <div class="amt-sm">${x.charge === 'included' ? `<span class="meta">${tr('Included', 'पॅकेजमध्ये')}</span>` : fmtCurrency(extraAmountP(x) / 100)}</div></div>
       <div class="lab-cook-btns xt-order" data-xt-order="${esc(x.id)}" style="padding-left:var(--s4)">${po ? `<span class="meta" data-nl>${esc(D.vendors.find(v => v.id === po.venId)?.name || '')} · ${esc(qtyText(po))}</span> ${buyChip(po)}`
         : `<button type="button" class="btn-sm" data-action="extra-order" data-id="${esc(x.id)}">${icon('message', 16)}${tr('Order from a vendor', 'विक्रेत्याकडून मागवा')}</button>`}</div>`; }).join('')}
-      <div class="row" style="min-height:44px"><div class="row-body"><div class="title-sm">${tr('Extras total', 'एकूण अतिरिक्त')}</div></div><div class="amt-sm" data-extras-sum>${fmtCurrency(totalP / 100)}</div></div></div>`
-    : `<div class="card pad"><div class="meta">${tr('Counter setup, a bhatji package, nadaswaram, thamboolam… anything charged besides the meals. What you pay for them stays an ordinary expense.', 'जेवणाशिवाय आकारलेले: काउंटर सेटअप, भटजी, नादस्वरम, तांबूलम… त्यांचा खर्च नेहमीसारखा खर्चात.')}</div></div>`}`;
+      <div class="row" style="min-height:44px"><div class="row-body"><div class="title-sm">${tr('Extras total', 'एकूण अतिरिक्त')}</div></div><div class="amt-sm" data-extras-sum>${fmtCurrency(totalP / 100)}</div></div></div>`)
+    : ''}`;
 }
 /* 6.6.1 (owner): an extra (counter setup, rented utensils, a tent…) is ordered from its vendor with the same purchase order
    as anything bought: one WhatsApp message, in English, Marathi or Hindi, editable, saved before it goes. Its order is the

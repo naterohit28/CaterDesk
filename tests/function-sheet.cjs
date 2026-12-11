@@ -28,14 +28,14 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [], expenses: [],
     await p.locator('#ev-list [data-action="evdetail"][data-id="E"]:visible').click(); await p.waitForSelector('#tab-evdetail .detail-name'); await p.waitForTimeout(200);
     await p.evaluate(() => { window.__opens = []; window.open = url => { window.__opens.push(decodeURIComponent(String(url))); return null; };
       window.__shared = []; navigator.share = d => { window.__shared.push(d); return Promise.resolve(); }; }); };
-  const openCounts = async () => { await openEvent(); await p.locator('[data-action="count-open"]').click(); await p.waitForSelector('#count-modal.active'); };
+  const openCounts = async () => { await openEvent(); await p.locator('[data-action="count-open"]').dispatchEvent('click'); await p.waitForSelector('#count-modal.active'); };
   await p.goto(BASE_URL); await p.waitForSelector('#kpi .card');
   await p.evaluate(async d => { const db = await import('./db.js'); await db.importAllData(d); }, DATA);
 
   await test('the count method is recorded before the event; until the client agrees it is flagged', async () => {
     await openEvent();
     assert.match(await p.locator('#count-line').innerText(), /Count method not agreed with the client yet/);
-    await p.locator('[data-action="count-open"]').click(); await p.waitForSelector('#count-modal.active');
+    await p.locator('[data-action="count-open"]').dispatchEvent('click'); await p.waitForSelector('#count-modal.active');
     // 4.28.0: booked guests come first; the count method sits collapsed at the bottom, its summary saying it is not agreed
     assert.equal(await p.locator('#count-policy').evaluate(d => d.open), false, 'collapsed at the bottom');
     assert.match(await p.locator('#count-policy summary').innerText(), /not agreed/i);

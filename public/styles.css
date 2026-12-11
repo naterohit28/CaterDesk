@@ -1045,3 +1045,31 @@ span.mo-dish { cursor: default; text-decoration: none; }
 .aw-sug .btn-sm { max-width: 100%; white-space: normal; text-align: left; padding-top: 6px; padding-bottom: 6px; line-height: 1.3; }
 .lo-grid > .field > input[type="date"], .lo-grid > .field > input[type="time"] { padding-left: 8px; padding-right: 8px; }
 .lo-grid .time-hint { left: 10px; }
+
+/* 11 Dec 2026: folds (what is needed now and then, one tap away) and amounts one to a line */
+.fold > summary { display: flex; align-items: center; gap: var(--s2); min-height: 48px; cursor: pointer; list-style: none; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary > .title-sm { flex: 1; min-width: 0; }
+.fold > summary > svg { transform: rotate(90deg); flex-shrink: 0; color: var(--text-3); }
+.fold[open] > summary > svg { transform: rotate(-90deg); }
+.fold.card { padding: 0 var(--s4); }
+.fold.card > .fold-in { margin: 0 calc(-1 * var(--s4)); }
+.fold.card > .fold-in > .card { border: 0; background: none; box-shadow: none; margin: 0; }
+.fold-tips { margin-top: var(--s3); }
+.fold-tips > summary { padding: 0 var(--s4); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); }
+.fold-flat > .fold-in { padding-bottom: var(--s2); }
+#ev-tools .fold .tool-row { margin-top: 0; }
+.metrics.lines { display: flex; flex-direction: column; gap: 0; }
+.metrics.lines .metric { display: grid; grid-template: none / minmax(0, 1fr) auto; grid-row: auto; align-items: baseline; gap: 0 var(--s3); padding: 5px 0; }
+.metrics.lines .metric > .label { align-self: baseline; }
+.metrics.lines .metric .amt-md { margin: 0; font-variant-numeric: tabular-nums; text-align: right; }
+.metrics.lines .metric > :nth-child(n+3) { grid-column: 1 / -1; justify-self: end; text-align: right; }
+.qa-grid { grid-template-columns: repeat(6, 1fr); }
+.qa:not(.primary) { grid-column: span 2; }
+.qa.wide:not(.primary) { grid-column: span 3; flex-direction: row; justify-content: flex-start; text-align: left; min-height: 60px; gap: var(--s2); }
+.xt-order.lab-cook-btns { padding-left: 0 !important; }
+.card + .fold, .fold + .card, #kpi + #insights-wrap > .fold { margin-top: var(--s3); }
+#lab-ov > .sec:first-child { margin-top: var(--s6); }
+#tab-evdetail > .card + #lab-ov, #tab-evdetail > .fold + #lab-ov { padding-top: 1px; }
+#today:empty { display: none; }
+.qa-grid + #nudges > .sec:first-child { margin-top: var(--s6); }
