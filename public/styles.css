@@ -1083,3 +1083,8 @@ span.mo-dish { cursor: default; text-decoration: none; }
 .ck-note { margin-bottom: var(--s4); }
 .ck-dishes > .field { margin-bottom: var(--s4) !important; }
 html[data-lang="mr"] .field > label:has(> .meta) .t-mr { display: inline; margin: 0; }   /* "optional" stays beside its label */
+/* 6.7 Stage 3: the contractor's reply */
+.rp-what { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s3); margin-bottom: var(--s2); }
+.rp-what .title-sm { min-width: 0; }
+.rp-again { margin-bottom: var(--s2); }
+.rp-n, .rp-line .rp-n { margin: var(--s3) 0 0; }

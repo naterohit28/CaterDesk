@@ -434,6 +434,7 @@ export function orderState(ev, order, vendors = null) {
      sent. The reply is a real commitment and counts; the message stays "not marked sent" (`unsent`), because
      WhatsApp delivery was never recorded and is never assumed. */
   const unsent = msg.status !== 'sent';
+  if (conf.length && conf.every(({ c }) => c.state === 'declined')) return { state: 'declined', unsent };   // answered: nobody is coming, not "awaiting reply"
   if (!conf.some(({ c }) => c.state === 'valid')) return unsent ? { state: msg.status } : { state: 'sent' };
   // Case 2: a reduction was sent after they confirmed more: still waiting for them to accept the smaller number
   if (active.some(l => reductionAck(order, l).pending)) return { state: 'ack', unsent };
