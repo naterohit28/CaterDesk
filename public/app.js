@@ -1577,7 +1577,7 @@ function labOvBooking(ev, venId, st) {
   return `<button type="button" class="btn-sm${main ? ' lab-ov-main' : ''}" data-action="lab-send" data-id="${esc(venId)}" aria-label="${esc(`Labour order for ${venName(venId)}`)}">${icon('message', 16)}${tr(en, mr)}</button>`;
 }
 // A planned shift as one line: "Ghati · 11 Dec · Loading · 4 PM   4"
-const labOvShiftLine = (n, right, note = '', day = true) => `<div class="lab-ov-shift" data-need="${esc(n.id)}"><span data-nl>${esc([short(n.role), day ? fmtDayDate(n.date, 'en') : '', shiftName(n.shift), n.time ? fmtTime(n.time) : ''].filter(Boolean).join(' · '))}${note ? ` <span class="meta">· ${note}</span>` : ''}</span><b>${right}</b></div>`;
+const labOvShiftLine = (n, right, note = '', day = true) => `<div class="lab-ov-shift" data-need="${esc(n.id)}"><span data-nl>${[short(n.role), day ? fmtDayDate(n.date, 'en') : '', shiftName(n.shift), n.time ? fmtTime(n.time) : ''].filter(Boolean).map(t => `<span class="nw">${esc(t)}</span>`).join(' · ')}${note ? ` <span class="meta lab-ov-st">${note}</span>` : ''}</span><b>${right}</b></div>`;
 /* 6.7 review (10 Dec): what the overview may say about one planned shift. Booked = on a contractor's booking (an order
    line); "to book" = still needed beyond what is booked. A contractor is shown as the one to book only when they are
    the only contractor with a line of that worker type, and then always marked "not booked yet". Confirmed is what the
@@ -1922,7 +1922,7 @@ function loAddDay(k) {
   renderLabourOrder(true);
 }
 // "Fri 12 Dec" in the message's language
-const fmtDayDate = (day, L) => new Date(day + 'T00:00:00').toLocaleDateString(L === 'mr' ? 'mr-IN' : L === 'hi' ? 'hi-IN' : 'en-IN', { weekday: 'short', day: '2-digit', month: 'short' });
+const fmtDayDate = (day, L) => new Date(day + 'T00:00:00').toLocaleDateString(L === 'mr' ? 'mr-IN-u-nu-latn' : L === 'hi' ? 'hi-IN-u-nu-latn' : 'en-IN', { weekday: 'short', day: '2-digit', month: 'short' });
 function loShow(ev, venId) {
   loState.venId = venId;
   loDraft = loState.drafts[venId] ||= loNewDraft(ev, venId);
@@ -2190,17 +2190,17 @@ function renderLabourOrder(rebuild) {
           ${r ? `<div class="meta">${stageChip(r)} ${esc([heads(r) ? `${heads(r)} ${heads(r) === 1 ? 'person' : 'people'}` : '', jobWhat(r)].filter(Boolean).join(' · '))}${heads(r) ? '' : ` <span data-lo-team>${tr('team size: contractor tells us', 'किती जण: ठेकेदार सांगेल')}</span>`}</div>` : ''}
           ${live ? on : ''}${loLineHtml(ev, live, x.lineId)}</div></div>` : `
       <div class="lo-line" data-lo-line="${esc(k)}">
-        <div class="title-sm" data-nl>${esc(short(x.role))}${!r ? ` <span class="meta">${tr('· not on your sheet for this contractor', '· या ठेकेदाराच्या यादीत नाही')}</span>` : x.offer || Number(r.asked) > 0 || Object.values(r.counts || {}).some(n => Number(n) > 0) ? '' : ` <span class="meta">${tr('· no numbers on the sheet yet', '· यादीत संख्या नाही')}</span>`}</div>
+        <div class="title-sm" data-nl>${esc(short(x.role))}${!r ? ` <span class="meta">${tr('· not on your sheet for this contractor', '· या ठेकेदाराच्या यादीत नाही')}</span>` : x.offer || x.lineId || Number(r.asked) > 0 || Object.values(r.counts || {}).some(n => Number(n) > 0) ? '' : ` <span class="meta">${tr('· no numbers on the sheet yet', '· यादीत संख्या नाही')}</span>`}</div>
         ${live && !(k.includes('#') && !x.lineId && !x.offer) ? on : ''}
-        <div class="lo-day">
-          <div class="field" style="margin:0"><label for="lo-d-${esc(k)}">${tr('Day', 'दिवस')}</label><input type="date" id="lo-d-${esc(k)}" data-lo-k="date" value="${esc(loDay(x))}"></div>
-          <button type="button" class="btn-sm" data-action="lo-add-day" data-id="${esc(k)}">${tr('+ Another day', '+ दुसरा दिवस')}</button>
-          ${k.includes('#') && !x.lineId ? `<button type="button" class="btn-sm" data-action="lo-rm-day" data-id="${esc(k)}">${k.includes('#s') ? tr('Remove this shift', 'ही शिफ्ट काढा') : tr('Remove this day', 'हा दिवस काढा')}</button>` : ''}
-        </div>
         <div class="lo-grid">
+          <div class="field" style="margin:0"><label for="lo-d-${esc(k)}">${tr('Day', 'दिवस')}</label><input type="date" id="lo-d-${esc(k)}" data-lo-k="date" value="${esc(loDay(x))}"></div>
+          <div class="field${x.time ? '' : ' t-empty'}" style="margin:0"><label for="lo-t-${esc(k)}">${tr('Time', 'वेळ')}</label><input type="time" id="lo-t-${esc(k)}" data-lo-k="time" value="${esc(x.time || '')}">${timeHint()}</div>
           <div class="field" style="margin:0"><label for="lo-q-${esc(k)}">${tr('People', 'किती जण')}</label><input type="number" id="lo-q-${esc(k)}" data-lo-k="qty" min="1" max="${LO_MAX}" step="1" inputmode="numeric" value="${esc(x.qty || '')}"></div>
           <div class="field" style="margin:0"><label for="lo-s-${esc(k)}">${tr('Shift', 'शिफ्ट')}</label><select id="lo-s-${esc(k)}" data-lo-k="shift"><option value="">–</option>${Object.entries(SHIFTS).map(([s, l]) => `<option value="${s}"${x.shift === s ? ' selected' : ''}>${esc(l.split(' – ')[0])}</option>`).join('')}</select></div>
-          <div class="field" style="margin:0"><label for="lo-t-${esc(k)}">${tr('Time', 'वेळ')}</label><input type="time" id="lo-t-${esc(k)}" data-lo-k="time" value="${esc(x.time || '')}"></div>
+        </div>
+        <div class="row-btns lo-day">
+          <button type="button" class="btn-sm" data-action="lo-add-day" data-id="${esc(k)}">${tr('+ Another day', '+ दुसरा दिवस')}</button>
+          ${k.includes('#') && !x.lineId ? `<button type="button" class="btn-sm" data-action="lo-rm-day" data-id="${esc(k)}">${k.includes('#s') ? tr('Remove this shift', 'ही शिफ्ट काढा') : tr('Remove this day', 'हा दिवस काढा')}</button>` : ''}
         </div>${loLineHtml(ev, live, x.lineId)}</div>`; }).join('');
     const loose = (ev.labour?.rows || []).filter(r => !isExtra(r) && !r.venId).length;
     q('lo-loose').innerHTML = loose ? tr(`${loose} worker line${loose === 1 ? ' has' : 's have'} no contractor: choose one on the labour sheet to order them.`, `${loose} ओळींना ठेकेदार नाही: मजूर यादीत निवडा.`) : '';
@@ -2862,6 +2862,9 @@ function labAddWorkers() {
    Suggestions (the contractor and rate used last time) are shown as taps, never filled in for you. The draft is a plain
    object so voice can fill it and unfinished work can be kept later (B-8). */
 let awDraft = null, loTickNeeds = null;
+// An empty time box is blank on a phone: say what to do (hidden once a time is set, and where the browser shows --:--)
+const timeHint = () => `<span class="time-hint" aria-hidden="true">${getLang() === 'mr' ? 'वेळ निवडा' : 'Set time'}</span>`;
+for (const type of ['input', 'change']) document.addEventListener(type, e => { if (e.target.matches?.('input[type=time]')) e.target.closest('.field')?.classList.toggle('t-empty', !e.target.value); });
 const AW_ROLES = () => LAB_ROLES().filter(h => !JOB_LABOUR.includes(h));
 const awShift = (date, shift = 'm') => ({ date: date || '', shift, time: '', req: '', ends: false });
 // The contractor and rate this worker type had on the most recent other event (a suggestion only)
@@ -2874,7 +2877,8 @@ function openAddWorkers() {
   const ev = labEvent(); if (!ev) return;
   awDraft = { evId: ev.id, venId: '', more: false, err: '', groups: [{ role: AW_ROLES()[0] || '', rate: '', shifts: [awShift(ev.date)] }] };
   renderAddWorkers();
-  openSheet('aw-modal', () => { awDraft = null; });
+  const entered = () => JSON.stringify([awDraft?.venId, awDraft?.groups]), start = entered();
+  openSheet('aw-modal', () => { awDraft = null; }, () => !!awDraft && entered() !== start);   // Back, × and Escape ask before typed entries are lost
 }
 const awTotal = d => d.groups.reduce((t, g) => t + g.shifts.reduce((s, x) => s + (Number(x.req) > 0 ? Number(x.req) : 0), 0), 0);
 const awCountText = d => { const total = awTotal(d), days = new Set(d.groups.flatMap(g => g.shifts.map(x => x.date)).filter(Boolean)).size;
@@ -2888,7 +2892,7 @@ function renderAddWorkers() {
       <div class="pair"><div class="field"><label for="aw-d-${i}-${j}">${tr('Day', 'दिवस')}</label><input type="date" id="aw-d-${i}-${j}" data-aw-f="${i}.${j}.date" value="${esc(x.date)}"></div>
         <div class="field"><label for="aw-s-${i}-${j}">${tr('Shift', 'शिफ्ट')}</label><select id="aw-s-${i}-${j}" data-aw-f="${i}.${j}.shift">${SHIFT_ORDER.map(k => opt(k, SHIFTS[k], x.shift)).join('')}</select></div></div>
       <div class="pair"><div class="field"><label for="aw-q-${i}-${j}">${tr('How many', 'किती')}</label><input type="number" id="aw-q-${i}-${j}" data-aw-f="${i}.${j}.req" min="1" max="10000" step="1" inputmode="numeric" placeholder="not decided" value="${esc(x.req)}"></div>
-        <div class="field"><label for="aw-t-${i}-${j}">${tr('Report at', 'हजर वेळ')}</label><input type="time" id="aw-t-${i}-${j}" data-aw-f="${i}.${j}.time" value="${esc(x.time)}"></div></div>
+        <div class="field${x.time ? '' : ' t-empty'}"><label for="aw-t-${i}-${j}">${tr('Report at', 'हजर वेळ')}</label><input type="time" id="aw-t-${i}-${j}" data-aw-f="${i}.${j}.time" value="${esc(x.time)}">${timeHint()}</div></div>
       ${d.more ? `<label class="check-row" style="margin:0"><input type="checkbox" data-aw-f="${i}.${j}.ends"${x.ends ? ' checked' : ''}><span>${tr('Ends after midnight', 'मध्यरात्रीनंतर संपेल')}</span></label>` : ''}
       ${g.shifts.length > 1 ? `<div class="row-btns"><button type="button" class="btn-sm" data-aw-act="del-shift" data-aw-i="${i}.${j}" aria-label="Remove this shift">${icon('trash', 16)}${tr('Remove', 'काढा')}</button></div>` : ''}</div>`;
   q('aw-body').innerHTML = `
@@ -2937,7 +2941,7 @@ function awAct(act, arg, el) {
   else if (act === 'add-group') { const used = new Set(d.groups.map(x => x.role)); d.groups.push({ role: AW_ROLES().find(r => !used.has(r)) || AW_ROLES()[0], rate: '', shifts: d.groups[0].shifts.map(x => ({ ...x, req: '' })) }); }
   else if (act === 'del-group') d.groups.splice(+arg, 1);
   else if (act === 'more') d.more = !d.more;
-  else if (act === 'old') { closeOverlay().then(() => { openLabModal(); setTimeout(addLabWorker, 320); }); return; }   // after this sheet has closed
+  else if (act === 'old') { dismissOverlay().then(() => { if (q('aw-modal').classList.contains('active')) return; openLabModal(); setTimeout(addLabWorker, 320); }); return; }   // after this sheet has closed
   d.err = ''; renderAddWorkers();
 }
 /* The one save. Checks everything first and writes nothing when anything is wrong. */

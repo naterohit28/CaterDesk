@@ -251,11 +251,13 @@ html.dark .btn-danger { background: #DC2626; }
 .btn-wa { background: #0E7A3F; color: #fff; }   /* WhatsApp green, deep enough for white text (5:1) */
 .btn-wa:active { background: #0B6233; }
 /* 6.4.0 labour order: one worker line = name, then people / shift / reporting time side by side */
+#lo-rows .lo-line { padding: var(--s4) 0; }
 .lo-line { padding: var(--s3); border-bottom: 1px solid var(--line); }
 .lo-line:last-child { border-bottom: 0; }
 .lo-day { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s2); margin-top: var(--s2); }
 .lo-day > .field { flex: 1 1 150px; min-width: 0; }
-.lo-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0,1fr); gap: 0 var(--s2); margin-top: var(--s2); }
+.lo-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 0 var(--s2); margin-top: var(--s2); }   /* two to a row: on a phone three cut the time and shift off */
+.lo-grid > .field:nth-child(n+3) > label { margin-top: var(--s3); }
 /* like paired fields (6.3.2): one label row, one box row, one message row (subgrid), so the boxes line up when a label
    wraps at larger text and a message under one box never pushes its neighbours down */
 .lo-grid > .field { display: grid; grid-row: span 3; grid-template-rows: subgrid; align-content: start; }
@@ -1020,7 +1022,26 @@ span.mo-dish { cursor: default; text-decoration: none; }
 .lab-ov-add[hidden] { display: none; }
 .lab-ov-shift b { white-space: nowrap; }
 /* 6.7 Stage 2a: Add workers */
-.aw-shift { padding: var(--s3) var(--s3) var(--s1); margin-bottom: var(--s2); }
+.aw-shift { padding: var(--s3); margin-bottom: var(--s3); }
 .aw-shift .field { margin-bottom: var(--s2); }
-.aw-sug { margin: calc(-1 * var(--s2)) 0 var(--s3); }
+.aw-sug { margin: 0 0 var(--s4); }
+.pair + .aw-sug { margin-top: var(--s2); }
+.aw-shift .pair + .pair, .aw-shift .pair + .check-row { margin-top: var(--s3) !important; }
+.aw-shift .row-btns { margin: var(--s2) 0; }
+#aw-body .sec { margin-top: var(--s4); }
+#aw-body > .row-btns { margin-top: var(--s2); }
+.field:has(> .time-hint) { position: relative; }
+.time-hint { position: absolute; left: 15px; bottom: 14px; font-size: var(--fs-sm); color: var(--text-3); pointer-events: none; }
+.field:not(.t-empty) > .time-hint { display: none; }
+@media (hover: hover) and (pointer: fine) { .time-hint { display: none; } }
+/* Labour & cooks card: room between lines and cards; the pending note on its own line */
+.card.list .lab-ov-shifts, .card.list .lab-ov-acts { padding-left: 0; padding-right: 0; }
+.lab-ov-shift { padding: var(--s3) 0; font-size: var(--fs-sm); line-height: 1.45; }
+.lab-ov-st { display: block; margin-top: 2px; }
+.nw { white-space: nowrap; }
+.lab-ov-by { margin-top: var(--s3); }
+#lab-send + .card { margin-top: var(--s3); }
 .aw-group + .aw-group { margin-top: var(--s4); padding-top: var(--s3); border-top: 1px solid var(--line); }
+.aw-sug .btn-sm { max-width: 100%; white-space: normal; text-align: left; padding-top: 6px; padding-bottom: 6px; line-height: 1.3; }
+.lo-grid > .field > input[type="date"], .lo-grid > .field > input[type="time"] { padding-left: 8px; padding-right: 8px; }
+.lo-grid .time-hint { left: 10px; }

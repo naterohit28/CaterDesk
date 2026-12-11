@@ -79,7 +79,7 @@ const DATA = {
 
   await test('nothing is booked, sent or charged by planning; the event page shows the plan under the contractor', async () => {
     await p.locator('#lo-modal [data-action="close-modal"]').first().click(); await p.waitForTimeout(300);
-    if (await p.locator('#ask-modal.active').count()) { await p.locator('#ask-actions button').first().click(); await p.waitForTimeout(200); }
+    if (await p.locator('#ask-modal.active').count()) { await p.locator('#ask-actions button', { hasText: 'Discard' }).click(); await p.waitForTimeout(200); }
     const e = await evOf('E');
     assert.deepEqual(e.labourOrders || [], [], 'preparing the booking saved nothing');
     assert.deepEqual((await dump()).expenses, before.expenses);
@@ -128,7 +128,7 @@ const DATA = {
     assert.equal(await p.locator('#aw-modal.active').count(), 1, 'the form stays open with what was typed');
     assert.deepEqual(await evOf('E'), pre);
     await p.locator('#aw-modal [data-action="close-modal"]').first().click(); await p.waitForTimeout(300);
-    if (await p.locator('#ask-modal.active').count()) { await p.locator('#ask-actions button').first().click(); await p.waitForTimeout(200); }
+    if (await p.locator('#ask-modal.active').count()) { await p.locator('#ask-actions button', { hasText: 'Discard' }).click(); await p.waitForTimeout(200); }
   });
 
   await test('the same shift twice in the form, or a bad number, is refused before anything is saved', async () => {
@@ -143,7 +143,7 @@ const DATA = {
     assert.match(await p.locator('#aw-err').innerText(), /whole number/);
     assert.deepEqual(await evOf('E'), pre);
     await p.locator('#aw-modal [data-action="close-modal"]').first().click(); await p.waitForTimeout(300);
-    if (await p.locator('#ask-modal.active').count()) { await p.locator('#ask-actions button').first().click(); await p.waitForTimeout(200); }
+    if (await p.locator('#ask-modal.active').count()) { await p.locator('#ask-actions button', { hasText: 'Discard' }).click(); await p.waitForTimeout(200); }
   });
 
   await test('Same shifts next day copies the last day; removing a shift works', async () => {
@@ -157,7 +157,7 @@ const DATA = {
     await act('del-shift', '0.3');
     assert.match(await p.locator('[data-aw-total]').innerText(), /^9 worker-shifts on 2 days$/);
     await p.locator('#aw-modal [data-action="close-modal"]').first().click(); await p.waitForTimeout(300);
-    if (await p.locator('#ask-modal.active').count()) { await p.locator('#ask-actions button').first().click(); await p.waitForTimeout(200); }
+    if (await p.locator('#ask-modal.active').count()) { await p.locator('#ask-actions button', { hasText: 'Discard' }).click(); await p.waitForTimeout(200); }
   });
 
   await test('work already recorded at ₹600: a new agreed rate of ₹650 gets its own line; the recorded line and its expense are untouched', async () => {
@@ -194,9 +194,40 @@ const DATA = {
       const w = await p.evaluate(() => { const s = document.querySelector('#aw-modal .sheet'); return [s.scrollWidth, s.clientWidth]; });
       assert.ok(w[0] <= w[1], `${lang}: ${w}`);
       await p.locator('#aw-modal [data-action="close-modal"]').first().click(); await p.waitForTimeout(300);
-      if (await p.locator('#ask-modal.active').count()) { await p.locator('#ask-actions button').first().click(); await p.waitForTimeout(200); }
+      if (await p.locator('#ask-modal.active').count()) { await p.locator('#ask-actions button', { hasText: 'Discard' }).click(); await p.waitForTimeout(200); }
     }
     await p.evaluate(() => localStorage.setItem('ffv2_lang', 'en'));
+  });
+
+  // Phone test, 11 Dec
+  await test('Back with typed entries asks first: Keep editing keeps them, Discard closes; an untouched form just closes', async () => {
+    await openEvent('E'); await addWorkers();
+    await p.goBack(); await p.waitForTimeout(400);
+    assert.equal(await p.locator('#aw-modal.active, #ask-modal.active').count(), 0, 'untouched: no question');
+    await addWorkers(); await shift(0, 0, { req: 7 });
+    await p.goBack(); await p.waitForTimeout(400);
+    assert.match(await p.locator('#ask-modal.active').innerText(), /Discard changes/);
+    await p.locator('#ask-actions button', { hasText: 'Keep editing' }).click(); await p.waitForTimeout(400);
+    assert.equal(await p.locator('#aw-q-0-0').inputValue(), '7');
+    await p.goBack(); await p.waitForTimeout(400);
+    await p.locator('#ask-actions button', { hasText: 'Discard' }).click(); await p.waitForTimeout(500);
+    assert.equal(await p.locator('#aw-modal.active').count(), 0);
+    assert.equal(await p.locator('#tab-evdetail.active').count(), 1, 'still on the event');
+  });
+
+  await test('360 px: suggestions do not cover a box, an empty time says so, and the booking shows whole Shift and Time boxes', async () => {
+    await addWorkers(); await p.selectOption('#aw-role-0', GHATI); await p.waitForTimeout(200);
+    const cover = await p.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect(); return r('[data-aw-act="use-rate"]').top - Math.max(r('#aw-role-0').bottom, r('#aw-rate-0').bottom); });
+    assert.ok(cover >= 4, 'gap ' + cover);
+    assert.equal(await p.locator('.field.t-empty #aw-t-0-0').count(), 1);
+    await p.fill('#aw-t-0-0', '07:00'); assert.equal(await p.locator('.field.t-empty #aw-t-0-0').count(), 0);
+    await p.keyboard.press('Escape'); await p.locator('#ask-actions button', { hasText: 'Discard' }).click(); await p.waitForTimeout(500);
+    await p.locator('[data-lab-contractor="ka"] [data-action="lab-send"]').click(); await p.waitForSelector('#lo-modal.active'); await p.waitForTimeout(400);
+    const w = await p.locator('#lo-rows .lo-line').first().locator('input, select').evaluateAll(xs => xs.filter(x => x.type !== 'checkbox').map(x => Math.round(x.getBoundingClientRect().width)));
+    assert.ok(w.length === 4 && Math.min(...w) >= 120, 'box widths ' + w);
+    assert.equal(await p.locator('#lo-rows .sel-full').count(), 0, 'no shift name is cut');
+    const s = await p.evaluate(() => { const x = document.querySelector('#lo-modal .sheet'); return x.scrollWidth - x.clientWidth; }); assert.ok(s <= 0);
+    await p.keyboard.press('Escape'); await p.waitForTimeout(400);
   });
 
   await test('no page errors', async () => { assert.deepEqual(errors, []); });
