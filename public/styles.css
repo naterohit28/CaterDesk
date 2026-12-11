@@ -964,7 +964,7 @@ span.mo-dish { cursor: default; text-decoration: none; }
 .lab-card { padding: 0 var(--s3); margin-bottom: var(--s3); }
 .lab-line + .lab-line { border-top: 1px solid var(--line); }
 /* v6.5.0 Stage 3 workspace (design §13): one row per need, one box per contractor line under it */
-.lab-views { margin-bottom: var(--s3); }
+.lab-views { margin-bottom: var(--s3); grid-auto-columns: auto; }   /* columns by word length: "Attendance" is never broken at 360 px */
 /* Stage 5 R5: with larger Android text a long label breaks inside its own tab (Atten-dance) instead of overlapping the next */
 .lab-views button { flex: 1 1 0; min-width: 0; padding-inline: 2px; text-align: center; line-height: 1.2; hyphens: auto; overflow-wrap: anywhere; }
 .lab-need { padding: var(--s3) 0; }
@@ -1008,6 +1008,7 @@ span.mo-dish { cursor: default; text-decoration: none; }
 .lab-ov-sum { display: flex; flex-wrap: wrap; gap: var(--s2); padding: var(--s3); }
 .lab-ov-sum .meta { flex-basis: 100%; }
 .lab-ov-chip { border: 0; min-height: var(--h-compact); padding: 0 var(--s3); font: inherit; font-size: var(--fs-caption); font-weight: 600; cursor: pointer; white-space: normal; text-align: left; }
+html[data-lang="mr"] .lab-ov-st .t-mr { display: inline; margin: 0; }   /* a shift's status stays on one line */
 .lab-ov-by { margin: 0 0 var(--s3); }
 .lab-ov { padding-bottom: var(--s3); }
 .lab-ov-h { align-items: flex-start; gap: var(--s2); }
