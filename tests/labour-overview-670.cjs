@@ -178,7 +178,8 @@ const ev = (id, rows) => ({ id, name: 'Sample ' + id, date: day(8), venue: 'Samp
     await p.locator('[data-lab-contractor="ka"] [data-action="lab-send"]').click(); await p.waitForSelector('#lo-modal.active'); await p.waitForTimeout(300);
     assert.equal(await fld('r1', 'q').inputValue(), '10');
     assert.equal(await fld('r1', 'd').inputValue(), day(8));
-    assert.equal(await fld('r2', 'q').inputValue(), '', 'the second rate line is not given the same 10');
+    assert.equal(await fld('r2', 'q').count(), 0, 'no empty second line (6.7.1): the offered shift asks which rate instead');
+    assert.deepEqual(await p.locator('#lo-rows [data-lo-k="src"] option').allInnerTexts(), ['–', '₹600', '₹700']);
     const total = (await p.locator('#lo-rows input[id^="lo-q-"]').evaluateAll(xs => xs.map(x => Number(x.value) || 0))).reduce((a, b) => a + b, 0);
     assert.equal(total, 10);
     await closeLo();

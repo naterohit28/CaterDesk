@@ -61,7 +61,7 @@ const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' +
     assert.match(await p.locator('#ord-plan').innerText(), /Based on 300 dinner guests; change it if needed/);
     await p.selectOption('#ord-ven', 'v1'); await p.fill('#ord-plates', '280'); await pickTime(p, 'ord-time'); await p.locator('#btn-send-ord').click(); await p.waitForTimeout(500); if (await p.locator('#ask-modal.active #ask-actions .btn-wa').count()) { await p.locator('#ask-modal.active #ask-actions .btn-wa').click(); await p.waitForTimeout(400); }
     const msg = await lastMessage();
-    assert.match(msg, /^Namaste! New order:\nCounter: Chaat\nItems: Sev Puri\nQuantity: 280 plates\nDate: .* \(Dinner\)\nReady by: 8:00 PM\nVenue: Sample Lawns\nAt the venue: Cooking at venue: Gas allowed · Parking & loading: Restricted\n/); assert.doesNotMatch(msg, /Sample Order Wedding|Guests:|approved by the client/, 'no client or event name, guest count or approval (owner, 4.31.24)');
+    assert.match(msg, /^Namaste! New order:\nCounter: Chaat\nItems: Sev Puri\nQuantity: 280 plates\nDate: .* \(Dinner\)\nReady by: 8:00 PM\nVenue: Sample Lawns\n/); assert.doesNotMatch(msg, /Gas allowed|Parking|At the venue/, 'nothing that does not limit the counter (6.7.1)'); assert.doesNotMatch(msg, /Sample Order Wedding|Guests:|approved by the client/, 'no client or event name, guest count or approval (owner, 4.31.24)');
     assert.doesNotMatch(msg, /Pani Puri|Kitchen: /, 'lunch dishes and unrelated venue details left out');
     const o = (await ev()).orders.find(x => x.svc === 'svc-dinner');
     assert.deepEqual([o.head, o.plates, o.status, o.menuVersion, o.basis], [CHAAT, 280, 'opened', (await ev()).menuApproved[0].id, { guests: 300, from: 'meal' }]);
