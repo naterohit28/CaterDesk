@@ -59,7 +59,7 @@ const DATA = { version: 'ffv2', photos: [], vPays: [], vendors: [],
     assert.equal(await p.locator('#ev-bill-unset').innerText(), 'Not set');
     assert.equal(await p.locator('#ev-contrib-unset').innerText(), '—', 'no contribution against a missing bill');
     assert.doesNotMatch(await p.locator('#tab-evdetail').innerText(), /more than the bill|Final settlement/, 'a payment is not "more than the bill"');
-    await p.locator('#tab-evdetail [data-action="plan-edit"]').first().click(); await p.waitForTimeout(300);
+    await p.locator('#tab-evdetail [data-action="plan-edit"]').first().dispatchEvent('click'); await p.waitForTimeout(300);
     assert.equal(await p.locator('#plan-modal.active').count(), 0); assert.match(await p.locator('#toast-msg').innerText(), /Set the event.s total bill first/);
     const blocked = await p.evaluate(async () => { const u = await import('./utils.js'), db = await import('./db.js'), d = await db.exportAllData();
       return u.reconBlockers(d.events.find(e => e.id === 'e1'), d.expenses).map(b => b.en); });

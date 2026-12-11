@@ -49,7 +49,7 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [{ id: 'vp1', venI
 
   await test('the labour card offers an order per contractor with workers; a fare-only line is not an order', async () => {
     await openEvent();
-    assert.match(await p.locator('[data-lab-orders]').innerText(), /Labour orders/);
+    assert.match(await p.locator('#lab-send').innerText(), /Send booking/);   // 6.7: each contractor card books; no separate explanation row
     assert.deepEqual(await p.locator('#lab-send [data-action="lab-send"]').evaluateAll(b => b.map(x => x.dataset.id).sort()), ['ka', 'kb', 'kn']);
   });
 
@@ -196,7 +196,8 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [{ id: 'vp1', venI
       assert.equal((await p.evaluate(() => window.__copied)).length, 0, bad + ' copies nothing');
       assert.match(await p.locator('#lo-q-n1-error').innerText(), /^Whole number 1–10,000$/, bad);
       assert.equal(await p.locator('#lo-q-n1').inputValue(), bad, 'kept as typed');
-      assert.equal(new Set(await p.locator('[data-lo-line="n1"] .lo-grid').locator('input, select').evaluateAll(els => els.map(e => Math.round(e.getBoundingClientRect().bottom)))).size, 1, 'the message under People does not push Shift and Time down');
+      const bs = await p.locator('[data-lo-line="n1"] .lo-grid').locator('input, select').evaluateAll(els => els.map(e => Math.round(e.getBoundingClientRect().bottom)));   // 6.7: Day | Time, then People | Shift
+      assert.deepEqual([bs.length, bs[0], bs[2]], [4, bs[1], bs[3]], 'the message under People does not push Shift down; boxes line up');
     }
     await p.fill('#lo-q-n1', '10000'); await p.selectOption('#lo-s-n1', 'm'); await p.locator('[data-action="lo-copy"]').click(); await p.waitForTimeout(200);
     assert.match((await p.evaluate(() => window.__copied)).at(-1), /• Boys – 10000/);

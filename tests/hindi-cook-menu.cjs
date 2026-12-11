@@ -34,7 +34,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
   await p.goto(BASE_URL); await p.waitForSelector('#kpi', { state: 'attached' });
   await p.evaluate(async d => { await (await import('./db.js')).importAllData(d, 'replace'); }, DATA());
   await p.reload(); await p.waitForSelector('#kpi', { state: 'attached' });
-  const before = JSON.stringify((await dump()).events);
+  let before = JSON.stringify((await dump()).events);
 
   await test('Hindi interface: everyday words in Devanagari Hindi; typed names and stored values untouched', async () => {
     await setLang('hd');
@@ -66,34 +66,35 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
     const url = await opened(); assert.match(url, /^https:\/\/wa\.me\/919000000005\?text=Namaste! Your dishes/);
   });
 
-  await test('whole menu: every meal, with the other cook and outside items marked; Hindi and Marathi words', async () => {
-    await p.locator('[data-cm-what="whole"]').click();
-    let t = await p.locator('#cm-preview').innerText();
-    assert.match(t, /Lunch · 300 guests:\n• Paneer Butter Masala\n• Dal Tadka\n• Jeera Rice/);
-    assert.match(t, /• Veg Biryani\n/, 'their own dish unmarked'); assert.match(t, /• Pani Puri \(comes ready, not to cook\)/);
-    await p.selectOption('#cm-lang', 'hi'); t = await p.locator('#cm-preview').innerText();
-    assert.match(t, /^नमस्ते! खाना बनाने के लिए मेनू:/); assert.match(t, /दोपहर का खाना · 300 मेहमान:/); assert.match(t, /कृपया पक्का करें/);
-    // dish names in Devanagari, spelled as said; a name with a word not in the list is sent as typed
-    assert.match(t, /दोपहर का खाना · 300 मेहमान:\n• पनीर बटर मसाला\n• दाल तड़का\n• जीरा राइस\n• Sample Thali/);
-    assert.match(t, /• वेज बिरयानी\n• हक्का नूडल्स/); assert.match(t, /• पानी पूरी \(तैयार आएगा, बनाना नहीं\)/);
-    await p.selectOption('#cm-lang', 'mr'); t = await p.locator('#cm-preview').innerText();
-    assert.match(t, /^नमस्कार! स्वयंपाकासाठी मेनू:/); assert.match(t, /रात्रीचे जेवण · 400 पाहुणे:/); assert.match(t, /• डाळ तडका\n• जीरा राईस/);
+  await test('6.7 Stage 2b: a specialist is never offered the whole menu; + Cook adds a main cook, whose menu is the whole menu with the specialist dish marked', async () => {
+    assert.equal(await p.locator('#cm-what').isVisible(), false, 'specialist: no whole-menu choice');
     await p.locator('#cm-modal [data-action="close-modal"]').click(); await p.waitForTimeout(300);
-  });
-
-  await test('+ Cook adds a main cook line; its menu is the whole menu by default, with the specialist dish marked', async () => {
-    await p.locator('[data-action="lab-cook"]').click(); await p.waitForSelector('#lab-modal.active'); await p.waitForTimeout(500);
-    const open = p.locator('#lab-rows .lab-line.open');
-    assert.equal(await open.locator('[data-k="role"]').inputValue(), CK);
-    assert.equal(await open.locator('[data-k="venId"]').inputValue(), 'mc', 'the main cook contractor picked');
-    assert.equal(await open.locator('[data-no-dishes]').count(), 0, 'not flagged'); assert.equal(await open.locator('[data-whole-menu]').count(), 1);
-    await open.locator('[data-lab-menu]').click(); await p.waitForSelector('#cm-modal.active');
+    await p.locator('[data-action="lab-new"]').click(); await p.locator('[data-action="lab-cook"]').click();   // 6.7: + Add, then Cook
+    await p.waitForSelector('#ck-modal.active');
+    assert.equal(await p.locator('[data-ck-act="kind"][data-v="true"]').getAttribute('aria-pressed'), 'true', 'main cook first');
+    assert.equal(await p.locator('#ck-ven').inputValue(), '', 'no cook filled in by itself');
+    await p.selectOption('#ck-ven', 'mc'); await p.locator('#ck-send').click(); await p.waitForSelector('#cm-modal.active'); await p.waitForTimeout(300);
     assert.equal(await p.locator('[data-cm-what="whole"]').getAttribute('aria-pressed'), 'true');
     assert.equal(await p.locator('[data-cm-what="mine"]').isDisabled(), true, 'no own dishes to send');
     await p.selectOption('#cm-lang', 'en');
     const t = await p.locator('#cm-preview').innerText();
     assert.match(t, /^Namaste! Menu for cooking:/); assert.match(t, /• Veg Biryani \(by Specialist Cook\)/); assert.match(t, /• Hakka Noodles\n/);
+    before = JSON.stringify((await dump()).events);   // from here on, sending must change nothing
     assert.match(await opened(), /^https:\/\/wa\.me\/919000000004\?/);
+  });
+
+  await test('whole menu: every meal, with the other cook and outside items marked; Hindi and Marathi words', async () => {
+    await p.locator('[data-cm-what="whole"]').click();
+    let t = await p.locator('#cm-preview').innerText();
+    assert.match(t, /Lunch · 300 guests:\n• Paneer Butter Masala\n• Dal Tadka\n• Jeera Rice/);
+    assert.match(t, /• Pani Puri \(comes ready, not to cook\)/);
+    await p.selectOption('#cm-lang', 'hi'); t = await p.locator('#cm-preview').innerText();
+    assert.match(t, /^नमस्ते! खाना बनाने के लिए मेनू:/); assert.match(t, /दोपहर का खाना · 300 मेहमान:/); assert.match(t, /कृपया पक्का करें/);
+    // dish names in Devanagari, spelled as said; a name with a word not in the list is sent as typed
+    assert.match(t, /दोपहर का खाना · 300 मेहमान:\n• पनीर बटर मसाला\n• दाल तड़का\n• जीरा राइस\n• Sample Thali/);
+    assert.match(t, /• वेज बिरयानी \([^\n]*\n• हक्का नूडल्स/); assert.match(t, /• पानी पूरी \(तैयार आएगा, बनाना नहीं\)/);
+    await p.selectOption('#cm-lang', 'mr'); t = await p.locator('#cm-preview').innerText();
+    assert.match(t, /^नमस्कार! स्वयंपाकासाठी मेनू:/); assert.match(t, /रात्रीचे जेवण · 400 पाहुणे:/); assert.match(t, /• डाळ तडका\n• जीरा राईस/);
     await p.locator('#cm-modal [data-action="close-modal"]').click(); await p.waitForTimeout(300);
   });
 
@@ -102,7 +103,6 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
     const now = (await dump()).events.map(({ sentLog, _rev, ...e }) => e), was = JSON.parse(before).map(({ sentLog, _rev, ...e }) => e);
     assert.deepEqual(now, was);
     assert.ok((await dump()).events.some(e => (e.sentLog || []).every(x => x.kind === 'menu' && x.how === 'wa')));
-    await p.locator('#lab-modal [data-action="close-modal"]').first().click(); await p.waitForTimeout(300);
     if (await p.locator('#ask-modal.active').count()) await p.locator('#ask-actions button').last().click();
     await p.waitForTimeout(300);
   });

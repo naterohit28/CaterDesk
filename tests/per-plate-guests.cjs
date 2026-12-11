@@ -15,7 +15,7 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
   let failed = 0;
   const test = async (name, fn) => { try { await fn(); console.log(name + ' PASS'); } catch (e) { failed++; console.error(e); console.log(name + ' FAIL'); } };
   await p.goto(BASE_URL); await p.waitForSelector('#kpi .card');
-  const metric = label => p.locator('#tab-evdetail .metric', { hasText: label }).first().innerText();
+  const metric = async label => { await p.evaluate(() => document.querySelectorAll('details.fold').forEach(d => { d.open = true; })); return p.locator('#tab-evdetail .metric', { hasText: label }).first().innerText(); };
 
   await test('the phone steps: saved for 10 guests, then dinner for 300 at ₹2,25,000 → Bill/plate · 300 is ₹750, not ₹22,500', async () => {
     await p.locator('#n-events:visible').click(); await p.locator('#fab').click(); await p.waitForSelector('#ev-modal.active');

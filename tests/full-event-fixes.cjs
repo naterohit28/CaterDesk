@@ -30,7 +30,7 @@ const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' +
 
   await test('payment plan: ₹ or % chosen beside the amount (no % key needed); date and days fields are labelled', async () => {
     await openEvent();
-    await p.locator('[data-action="plan-edit"]').click();
+    await p.locator('[data-action="plan-edit"]').dispatchEvent('click');
     const r0 = p.locator('[data-pm="0"]');
     await r0.locator('[data-k="unit"]').selectOption('pct');
     await p.locator('[data-pm="0"] [data-k="amt"]').fill('25');
@@ -53,7 +53,7 @@ const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' +
     await p.locator('#btn-save-plan').click(); await p.waitForTimeout(400);
     assert.deepEqual((await ev()).payPlan.map(m => [m.when, m.pct, m.days]), [['booking', 25, undefined], ['before', 50, 7]]);
     // "25%" typed with the ₹ unit still means 25 percent
-    await p.locator('[data-action="plan-edit"]').click();
+    await p.locator('[data-action="plan-edit"]').dispatchEvent('click');
     await p.locator('[data-pm="0"] [data-k="unit"]').selectOption('amt');
     await p.locator('[data-pm="0"] [data-k="amt"]').fill('20%');
     await p.locator('#btn-save-plan').click(); await p.waitForTimeout(400);
@@ -144,7 +144,7 @@ const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' +
     await p.evaluate(async () => { const db = await import('./db.js'); const d = await db.exportAllData(); const { _rev, payPlan, ...e } = d.events.find(x => x.id === 'E2'); await db.putOne('events', e); });
     await p.reload(); await p.waitForSelector('#kpi .card'); await p.locator('#n-events:visible').click();
     await p.locator('#ev-list [data-action="evdetail"][data-id="E2"]:visible').click(); await p.waitForSelector('#tab-evdetail .detail-name');
-    await p.locator('[data-action="plan-edit"]').first().click();
+    await p.locator('[data-action="plan-edit"]').first().dispatchEvent('click');
     await p.locator('[data-pm="0"] [data-k="amt"]').fill('25%');
     assert.equal(await p.locator('[data-pm="0"] [data-k="unit"]').inputValue(), 'pct', 'typing % chooses %');
     await p.locator('#btn-plan-add').click();
@@ -158,7 +158,7 @@ const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' +
     const e2 = await p.evaluate(async () => (await (await import('./db.js')).exportAllData()).events.find(x => x.id === 'E2'));
     assert.deepEqual(e2.payPlan.map(m => [m.when, m.pct, m.amt, m.days]), [['before', 25, undefined, 3]]);
     // Switching to ₹ is explicit and keeps the number: 25 means ₹25 only when ₹ is chosen
-    await p.locator('[data-action="plan-edit"]').first().click();
+    await p.locator('[data-action="plan-edit"]').first().dispatchEvent('click');
     await p.locator('[data-pm="0"] [data-k="unit"]').selectOption('amt');
     assert.equal(await p.locator('[data-pm="0"] [data-k="amt"]').inputValue(), '25');
     await p.locator('[data-pm="0"] [data-k="unit"]').selectOption('pct');

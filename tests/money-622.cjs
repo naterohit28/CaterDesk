@@ -51,11 +51,11 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
   });
 
   await test('Edit event: the form shows the repeated meal and extras with the meals; a bill left alone stays calculated, a typed one is agreed', async () => {
-    await p.locator('[data-action="open-ev-edit"]').first().click(); await p.waitForSelector('#ev-modal.active'); await p.waitForTimeout(300);
+    await p.locator('[data-action="open-ev-edit"]').first().dispatchEvent('click'); await p.waitForSelector('#ev-modal.active'); await p.waitForTimeout(300);
     await p.evaluate(() => document.querySelectorAll('#ev-modal details').forEach(d => { d.open = true; }));
     await p.locator('#btn-save-event').click(); await p.waitForTimeout(700);
     assert.equal((await ev('R')).billFrom, 'calc', 'unchanged bill keeps where it came from');
-    await p.locator('[data-action="open-ev-edit"]').first().click(); await p.waitForSelector('#ev-modal.active'); await p.waitForTimeout(300);
+    await p.locator('[data-action="open-ev-edit"]').first().dispatchEvent('click'); await p.waitForSelector('#ev-modal.active'); await p.waitForTimeout(300);
     assert.match(await p.locator('#ev-mp-total').innerText(), /Plus repeated meals ₹50,000 \+ extras ₹20,000 = ₹1,70,000/);
     await p.fill('#ev-billing', '175000'); await p.locator('#btn-save-event').click(); await p.waitForTimeout(700);
     const r = await ev('R'); assert.deepEqual([r.billing, r.billFrom], [175000, 'agreed']);

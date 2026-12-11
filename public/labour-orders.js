@@ -206,7 +206,8 @@ export function labourHistoryProblem(before, after) {
   const prev = ordersOf(before), next = new Map(ordersOf(after).map(o => [o.id, o]));
   for (const o of prev) {
     const n = next.get(o.id), wasExposed = (o.messages || []).some(m => EXPOSED.has(m.status));
-    if (!n) { if (wasExposed) return 'A labour order the contractor was told about cannot be removed: cancel it instead'; continue; }
+    // 11 Dec (owner): a cancelled order may be deleted; one still running never disappears in a save
+    if (!n) { if (wasExposed && !o.cancel) return 'A labour order the contractor was told about cannot be removed: cancel it instead'; continue; }
     if (n.venId !== o.venId) return 'The contractor of a labour order cannot be changed: cancel it and make a new order';
     const nm = n.messages || [];
     for (const m of o.messages || []) {
@@ -433,6 +434,7 @@ export function orderState(ev, order, vendors = null) {
      sent. The reply is a real commitment and counts; the message stays "not marked sent" (`unsent`), because
      WhatsApp delivery was never recorded and is never assumed. */
   const unsent = msg.status !== 'sent';
+  if (conf.length && conf.every(({ c }) => c.state === 'declined')) return { state: 'declined', unsent };   // answered: nobody is coming, not "awaiting reply"
   if (!conf.some(({ c }) => c.state === 'valid')) return unsent ? { state: msg.status } : { state: 'sent' };
   // Case 2: a reduction was sent after they confirmed more: still waiting for them to accept the smaller number
   if (active.some(l => reductionAck(order, l).pending)) return { state: 'ack', unsent };
@@ -454,6 +456,9 @@ export function needReadiness(ev, need, vendors = null) {
       const c = lineConfirmation(ev, order, line);
       const by = out.byContractor[order.venId] ||= { ordered: 0, confirmed: 0, actual: 0 };
       by.ordered += line.qty;
+      if (c.state === 'valid' || c.state === 'declined') by.replied = true;
+      if (c.state === 'changed') by.stale = true;   // a confirmation of terms that changed since: not a reply of 0
+      if (c.state === 'declined') by.declined = (by.declined || 0) + line.qty;
       if (c.state === 'valid') { const to = c.to ?? 0; out.confirmed += Math.min(to, line.qty); out.offeredAbove += Math.max(0, to - line.qty); by.confirmed += Math.min(to, line.qty); }
       // A reduction counts as told only once its message is marked sent: until then the contractor still expects more
       const ack = reductionAck(order, line);
@@ -476,7 +481,8 @@ export function needReadiness(ev, need, vendors = null) {
     if (unverified.has(a.row)) { out.unverified = money(out.unverified + a.n); continue; }
     out.actual = money(out.actual + a.n); out.recorded = true;
     const venId = rowById(ev, a.row)?.venId || '';
-    (out.byContractor[venId] ||= { ordered: 0, confirmed: 0, actual: 0 }).actual = money(out.byContractor[venId].actual + a.n);
+    const by = out.byContractor[venId] ||= { ordered: 0, confirmed: 0, actual: 0 };
+    by.actual = money(by.actual + a.n); by.att = true;
   }
   if (out.required !== null && !out.cancelled) {
     out.short = Math.max(0, out.required - out.confirmed);
@@ -1122,7 +1128,7 @@ export function ackRemoval(ev, orderId, lineId, now) {
   o.upd = now;
   return { labourOrders: orders, changed: true };
 }
-/* Cancel an order the contractor was shown (a draft never shown is simply deleted: deleteDraftOrder). Nothing else is
+/* Cancel an order the contractor was shown (a draft never shown is simply deleted: deleteOrder). Nothing else is
    deleted: attendance and expenses stay, and the contractor still expects the people until the cancellation is sent. */
 export function cancelOrder(ev, orderId, reason, now) {
   const orders = clone(ordersOf(ev)), o = findOrder(orders, orderId);
@@ -1155,11 +1161,11 @@ export function ackCancel(ev, orderId, now) {
   o.upd = now;
   return { labourOrders: orders, changed: true };
 }
-/* A draft the contractor never saw can be deleted outright (nothing about it ever left the phone) */
-export function deleteDraftOrder(ev, orderId) {
+/* Delete an order: a draft the contractor never saw, or one already cancelled. The plan, attendance and expenses stay. */
+export function deleteOrder(ev, orderId) {
   const o = ordersOf(ev).find(x => x.id === orderId);
   if (!o) return { labourOrders: ordersOf(ev) };
-  if (wasShown(o)) fail('The contractor was shown this order: cancel it instead');
+  if (wasShown(o) && !o.cancel) fail('The contractor was shown this order: cancel it first');
   const orders = clone(ordersOf(ev)).filter(x => x.id !== orderId), plan = clone(planOf(ev));
   if (plan) { plan.needs ||= []; dropUnusedNeeds(plan, orders); }
   return { labourOrders: orders, ...(plan ? { labourPlan: plan } : {}) };

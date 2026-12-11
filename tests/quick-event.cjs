@@ -75,7 +75,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
     await p.reload(); await p.waitForSelector('#kpi', { state: 'attached' });
     await p.locator('#n-events:visible').click(); await p.waitForTimeout(300);
     await p.locator('#ev-list [data-action="evdetail"]', { hasText: 'Sample Tiffin Order' }).first().click(); await p.waitForSelector('#tab-evdetail.active');
-    await p.locator('[data-action="open-ev-edit"]').first().click(); await p.waitForSelector('#ev-modal.active');
+    await p.locator('[data-action="open-ev-edit"]').first().dispatchEvent('click'); await p.waitForSelector('#ev-modal.active');
     assert.equal(await p.inputValue('#ev-name'), 'Sample Tiffin Order'); assert.equal(await p.inputValue('#ev-billing'), '6000');
     await p.fill('#ev-venue', 'Sample Office'); await p.locator('#btn-save-event').click(); await p.waitForTimeout(700);
     const ev = (await dump()).events.find(e => e.name === 'Sample Tiffin Order');

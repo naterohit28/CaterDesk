@@ -110,7 +110,7 @@ const CHECK = () => {
       const look = async where => { for (const f of await p.evaluate(CHECK)) found.push(`${where}: ${f}`); };
       await look('home');
       await p.locator('#n-events:visible').click(); await p.waitForTimeout(300); await look('events');
-      await p.locator('#ev-list [data-action="evdetail"]').first().click(); await p.waitForSelector('#tab-evdetail.active'); await p.waitForTimeout(400); await look('event');
+      await p.locator('#ev-list [data-action="evdetail"]').first().click(); await p.waitForSelector('#tab-evdetail.active'); await p.waitForTimeout(400); await look('event'); await p.evaluate(() => document.querySelectorAll('details.fold').forEach(d => { d.open = true; })); await p.waitForTimeout(150); await look('event, folds open');
       for (const id of await p.locator('#meal-tabs [data-id]').evaluateAll(t => t.map(x => x.dataset.id))) { await p.locator(`#meal-tabs [data-id="${id}"]`).click(); await p.waitForTimeout(200); await look(`meal ${id}`); }
       for (const [sel, id] of [['[data-action="open-ev-edit"]', 'ev-modal'], ['[data-action="extra-add"]', 'xt-modal'], ['[data-action="quote-open"]', 'quote-modal'],
         ['[data-action="fs-open"]', 'fs-modal'], ['[data-action="lab-edit"]', 'lab-modal'], ['#fab', '']]) {

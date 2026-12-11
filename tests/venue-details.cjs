@@ -86,6 +86,7 @@ const DATA = { version: 'ffv2', vendors: [{ id: 'v1', name: 'Sample Counter', ca
     const ground = (await dump()).events.find(e => e.name === 'Sample Ground Party');
     assert.deepEqual(ground.logistics, { power: 'generator', water: 'arrange' }, 'only the recorded answers are stored; the rest stay unknown');
     await openByName('Sample Ground Party');
+    await p.evaluate(() => document.querySelectorAll('details.fold').forEach(d => { d.open = true; }));
     const card = await p.locator('#logi-card').innerText();
     assert.match(card, /Generator required/); assert.match(card, /Water to arrange/); assert.match(card, /Not recorded yet/);
     // Adding the cost is the user's choice; afterwards the reminder shows as recorded
@@ -95,6 +96,7 @@ const DATA = { version: 'ffv2', vendors: [{ id: 'v1', name: 'Sample Counter', ca
     if (await p.locator('#ask-modal.active').count()) await p.locator('#ask-actions button').last().click();
     assert.equal(await count(), n0 + 1);
     await openByName('Sample Ground Party');
+    await p.evaluate(() => document.querySelectorAll('details.fold').forEach(d => { d.open = true; }));
     assert.match(await p.locator('#logi-card').innerText(), /Generator required[\s\S]*Recorded/);
     await openByName('Sample Hall Party');
     assert.equal(await p.locator('#logi-card').count(), 0, 'power provided: no prompt');

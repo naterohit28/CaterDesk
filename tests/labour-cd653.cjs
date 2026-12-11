@@ -294,7 +294,7 @@ const DATA = { version: 'ffv2', photos: [],
     const mr = await p.locator('#lo-text').inputValue();
     assert.match(mr, /^नमस्कार! कमी लोक हवेत\./);
     assert.match(mr, /घाटी – 5 \(सकाळ, हजर 5:30 AM\)/); assert.match(mr, /घाटी – 6 \(संध्याकाळ, हजर 4:00 PM\)/);
-    assert.match(mr, /शनि, १२ डिसें:\n• घाटी – 6 \(संध्याकाळ[^\n]*\n• घाटी – 8 \(रात्र, हजर 10:00 PM, मध्यरात्रीनंतर संपेल\)\nरवि, १३ डिसें:\n• घाटी – 5 \(सकाळ, हजर 5:30 AM\)/, 'each day heads its own lines in Marathi too');
+    assert.match(mr, /शनि, 12 डिसें:\n• घाटी – 6 \(संध्याकाळ[^\n]*\n• घाटी – 8 \(रात्र, हजर 10:00 PM, मध्यरात्रीनंतर संपेल\)\nरवि, 13 डिसें:\n• घाटी – 5 \(सकाळ, हजर 5:30 AM\)/, 'each day heads its own lines in Marathi too');
     await p.locator('#lo-wa').click(); await ask('Send on WhatsApp');
     const sent = (await opened()).at(-1), m = (await stored('E2')).labourOrders.find(x => x.venId === 'ka').messages.at(-1);
     assert.equal(sent, mr); assert.equal(m.kind, 'reduction'); assert.equal(m.text, mr);
@@ -305,7 +305,7 @@ const DATA = { version: 'ffv2', photos: [],
     await p.fill('#lo-cxl-why', 'Postponed'); await ask('Cancel order'); await ask('Send on WhatsApp');
     const msg = (await opened()).at(-1);
     assert.match(msg, /^नमस्कार! स्टाफ बुकिंग रद्द\./);
-    assert.match(msg, /• घाटी – 6 \(शनि, १२ डिसें, संध्याकाळ, हजर 4:00 PM\)/); assert.match(msg, /• घाटी – 8 \(शनि, १२ डिसें, रात्र, हजर 10:00 PM, मध्यरात्रीनंतर संपेल\)/); assert.match(msg, /• घाटी – 5 \(रवि, १३ डिसें, सकाळ, हजर 5:30 AM\)/);
+    assert.match(msg, /• घाटी – 6 \(शनि, 12 डिसें, संध्याकाळ, हजर 4:00 PM\)/); assert.match(msg, /• घाटी – 8 \(शनि, 12 डिसें, रात्र, हजर 10:00 PM, मध्यरात्रीनंतर संपेल\)/); assert.match(msg, /• घाटी – 5 \(रवि, 13 डिसें, सकाळ, हजर 5:30 AM\)/);
     assert.doesNotMatch(msg, /Postponed/);
   });
   await test('CD-653-05: a cancellation in English, two days', async () => {

@@ -251,11 +251,13 @@ html.dark .btn-danger { background: #DC2626; }
 .btn-wa { background: #0E7A3F; color: #fff; }   /* WhatsApp green, deep enough for white text (5:1) */
 .btn-wa:active { background: #0B6233; }
 /* 6.4.0 labour order: one worker line = name, then people / shift / reporting time side by side */
+#lo-rows .lo-line { padding: var(--s4) 0; }
 .lo-line { padding: var(--s3); border-bottom: 1px solid var(--line); }
 .lo-line:last-child { border-bottom: 0; }
 .lo-day { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s2); margin-top: var(--s2); }
 .lo-day > .field { flex: 1 1 150px; min-width: 0; }
-.lo-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0,1fr); gap: 0 var(--s2); margin-top: var(--s2); }
+.lo-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 0 var(--s2); margin-top: var(--s2); }   /* two to a row: on a phone three cut the time and shift off */
+.lo-grid > .field:nth-child(n+3) > label { margin-top: var(--s3); }
 /* like paired fields (6.3.2): one label row, one box row, one message row (subgrid), so the boxes line up when a label
    wraps at larger text and a message under one box never pushes its neighbours down */
 .lo-grid > .field { display: grid; grid-row: span 3; grid-template-rows: subgrid; align-content: start; }
@@ -1001,3 +1003,88 @@ span.mo-dish { cursor: default; text-decoration: none; }
 /* 6.6.0: a cook's Send menu and Order, on their own line under the cook (left edge in line with the text) */
 .row.lab-cook-row { border-bottom: 0; padding-bottom: var(--s2); }
 .lab-cook-btns { padding: 0 0 var(--s3) calc(38px + var(--s3)); border-bottom: 1px solid var(--line); }
+
+/* 6.7 Stage 1: Labour & cooks on the event page (one pending line, contractor cards, one add button) */
+.lab-ov-sum { display: flex; flex-wrap: wrap; gap: var(--s2); padding: var(--s3); }
+.lab-ov-sum .meta { flex-basis: 100%; }
+.lab-ov-chip { border: 0; min-height: var(--h-compact); padding: 0 var(--s3); font: inherit; font-size: var(--fs-caption); font-weight: 600; cursor: pointer; white-space: normal; text-align: left; }
+.lab-ov-by { margin: 0 0 var(--s3); }
+.lab-ov { padding-bottom: var(--s3); }
+.lab-ov-h { align-items: flex-start; gap: var(--s2); }
+.lab-ov-shifts { padding: 0 var(--s4); }
+.card.lab-ov-shifts { padding: var(--s2) var(--s4); }
+.lab-ov-shift { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s2); padding: 6px 0; border-top: 1px dashed var(--line); font-size: var(--fs-label); }
+.lab-ov-shift:first-child { border-top: 0; }
+.lab-ov-shift b { font-variant-numeric: tabular-nums; }
+.lab-ov-acts { padding: var(--s2) var(--s4) 0; }
+.lab-ov-main { background: var(--brand); color: var(--on-brand); }
+.lab-ov-add { display: flex; flex-wrap: wrap; gap: var(--s2); margin: 0 0 var(--s3); }
+.lab-ov-add[hidden] { display: none; }
+.lab-ov-shift b { white-space: nowrap; }
+/* 6.7 Stage 2a: Add workers */
+.aw-shift { padding: var(--s3); margin-bottom: var(--s3); }
+.aw-shift .field { margin-bottom: var(--s2); }
+.aw-sug { margin: 0 0 var(--s4); }
+.pair + .aw-sug { margin-top: var(--s2); }
+.aw-shift .pair + .pair, .aw-shift .pair + .check-row { margin-top: var(--s3) !important; }
+.aw-shift .row-btns { margin: var(--s2) 0; }
+#aw-body .sec { margin-top: var(--s4); }
+#aw-body > .row-btns { margin-top: var(--s2); }
+.field:has(> .time-hint) { position: relative; }
+.time-hint { position: absolute; left: 15px; bottom: 14px; font-size: var(--fs-sm); color: var(--text-3); pointer-events: none; }
+.field:not(.t-empty) > .time-hint { display: none; }
+@media (hover: hover) and (pointer: fine) { .time-hint { display: none; } }
+/* Labour & cooks card: room between lines and cards; the pending note on its own line */
+.card.list .lab-ov-shifts, .card.list .lab-ov-acts { padding-left: 0; padding-right: 0; }
+.lab-ov-shift { padding: var(--s3) 0; font-size: var(--fs-sm); line-height: 1.45; }
+.lab-ov-st { display: block; margin-top: 2px; }
+.nw { white-space: nowrap; }
+.lab-ov-by { margin-top: var(--s3); }
+#lab-send + .card { margin-top: var(--s3); }
+.aw-group + .aw-group { margin-top: var(--s4); padding-top: var(--s3); border-top: 1px solid var(--line); }
+.aw-sug .btn-sm { max-width: 100%; white-space: normal; text-align: left; padding-top: 6px; padding-bottom: 6px; line-height: 1.3; }
+.lo-grid > .field > input[type="date"], .lo-grid > .field > input[type="time"] { padding-left: 8px; padding-right: 8px; }
+.lo-grid .time-hint { left: 10px; }
+
+/* 11 Dec 2026: folds (what is needed now and then, one tap away) and amounts one to a line */
+.fold > summary { display: flex; align-items: center; gap: var(--s2); min-height: 48px; cursor: pointer; list-style: none; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary > .title-sm { flex: 1; min-width: 0; }
+.fold > summary > svg { transform: rotate(90deg); flex-shrink: 0; color: var(--text-3); }
+.fold[open] > summary > svg { transform: rotate(-90deg); }
+.fold.card { padding: 0 var(--s4); }
+.fold.card > .fold-in { margin: 0 calc(-1 * var(--s4)); }
+.fold.card > .fold-in > .card { border: 0; background: none; box-shadow: none; margin: 0; }
+.fold-tips { margin-top: var(--s3); }
+.fold-tips > summary { padding: 0 var(--s4); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); }
+.fold-flat > .fold-in { padding-bottom: var(--s2); }
+#ev-tools .fold .tool-row { margin-top: 0; }
+.metrics.lines { display: flex; flex-direction: column; gap: 0; }
+.metrics.lines .metric { display: grid; grid-template: none / minmax(0, 1fr) auto; grid-row: auto; align-items: baseline; gap: 0 var(--s3); padding: 5px 0; }
+.metrics.lines .metric > .label { align-self: baseline; }
+.metrics.lines .metric .amt-md { margin: 0; font-variant-numeric: tabular-nums; text-align: right; }
+.metrics.lines .metric > :nth-child(n+3) { grid-column: 1 / -1; justify-self: end; text-align: right; }
+.qa-grid { grid-template-columns: repeat(6, 1fr); }
+.qa:not(.primary) { grid-column: span 2; }
+.qa.wide:not(.primary) { grid-column: span 3; flex-direction: row; justify-content: flex-start; text-align: left; min-height: 60px; gap: var(--s2); }
+.xt-order.lab-cook-btns { padding-left: 0 !important; }
+.card + .fold, .fold + .card, #kpi + #insights-wrap > .fold { margin-top: var(--s3); }
+#lab-ov > .sec:first-child { margin-top: var(--s6); }
+#tab-evdetail > .card + #lab-ov, #tab-evdetail > .fold + #lab-ov { padding-top: 1px; }
+#today:empty { display: none; }
+.qa-grid + #nudges > .sec:first-child { margin-top: var(--s6); }
+/* Some phones already show --:-- in an empty time box: only the hint shows until it is tapped */
+@media not ((hover: hover) and (pointer: fine)) { .t-empty > input[type="time"]:not(:focus)::-webkit-datetime-edit { opacity: 0; } }
+.t-empty:focus-within > .time-hint { display: none; }
+/* Add cook (6.7 Stage 2b) */
+#ck-body .pair { align-items: start; margin-bottom: var(--s4); }
+#ck-body .pair .field { margin-bottom: 0; }
+#ck-body .field > .meta { margin-top: var(--s1); }
+.ck-note { margin-bottom: var(--s4); }
+.ck-dishes > .field { margin-bottom: var(--s4) !important; }
+html[data-lang="mr"] .field > label:has(> .meta) .t-mr { display: inline; margin: 0; }   /* "optional" stays beside its label */
+/* 6.7 Stage 3: the contractor's reply */
+.rp-what { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s3); margin-bottom: var(--s2); }
+.rp-what .title-sm { min-width: 0; }
+.rp-again { margin-bottom: var(--s2); }
+.rp-n, .rp-line .rp-n { margin: var(--s3) 0 0; }

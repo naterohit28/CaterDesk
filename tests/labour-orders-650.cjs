@@ -65,7 +65,7 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [{ id: 'vp1', venI
     throws(() => LO.saveOrderDraft(ev, form([boys(2.5)]), mk, at()), /whole number/, 'people must be whole');
 
     // Delete a draft never shown: the order and the needs only it used go
-    const del = apply(ev, LO.deleteDraftOrder(ev, o0(ev).id));
+    const del = apply(ev, LO.deleteOrder(ev, o0(ev).id));
     ok(LO.ordersOf(del).length === 0 && del.labourPlan.needs.length === 0, 'a never-shown draft is deleted with its unused needs');
 
     // CD-651-01: prepared, opened, copied and sent are kept apart; only Mark sent makes it sent
@@ -327,8 +327,8 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [{ id: 'vp1', venI
 
   await test('a reply of 16 of 20 shows partly confirmed and offers to give the other 4', async () => {
     const lines = (await stored()).labourOrders[0].draft.lines, boys = lines.find(l => l.src === 'b1');
-    await p.locator(`[data-action="lo-reply"][data-id="${boys.id}"]`).click(); await p.waitForSelector('#ask-modal.active');
-    await p.fill('#lo-reply-n', '16'); await ask('Confirmed');
+    await p.locator(`[data-action="lo-reply"][data-id="${boys.id}"]`).click(); await p.waitForSelector('#rp-modal.active');
+    const line = p.locator(`[data-rp-line="${boys.id}"]`); await line.locator('[data-v="some"]').click(); await line.locator('input').fill('16'); await p.locator('#rp-save').click(); await p.waitForTimeout(600);
     assert.match(await p.locator(`[data-lo-reply="${boys.id}"]`).innerText(), /Confirmed 16 of 20/);
     assert.match(await status(), /Partly confirmed/);
     assert.equal(await p.locator(`[data-action="lo-give"][data-id="${boys.id}"]`).innerText(), 'Give the other 4 to another contractor');
@@ -336,7 +336,8 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [{ id: 'vp1', venI
 
   await test('the cook accepts: 6.4.0\'s confirmed tick follows, with no expense', async () => {
     const cook = (await stored()).labourOrders[0].draft.lines.find(l => l.kind === 'cook');
-    await p.locator(`[data-action="lo-reply"][data-id="${cook.id}"]`).click(); await ask('Accepted');
+    await p.locator(`[data-action="lo-reply"][data-id="${cook.id}"]`).click(); await p.waitForSelector('#rp-modal.active');
+    await p.locator(`[data-rp-line="${cook.id}"] [data-v="all"]`).click(); await p.locator('#rp-save').click(); await p.waitForTimeout(600);
     const e = await stored();
     assert.equal(e.labour.rows.find(r => r.id === 'c1').confirmed, true);
     assert.deepEqual((await dump()).expenses, before.expenses);

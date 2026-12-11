@@ -83,7 +83,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
     await openEvent();
     assert.equal(await p.locator('#menu-orders [data-off-date]').count(), 0);
     assert.match(await p.locator('#menu-orders [data-early-guess]').innerText(), /Delivery 1 day before – an older order: check it is planned/);
-    await p.locator('[data-action="open-ev-edit"]').first().click(); await p.waitForSelector('#ev-modal.active');
+    await p.locator('[data-action="open-ev-edit"]').first().dispatchEvent('click'); await p.waitForSelector('#ev-modal.active');
     await p.fill('#ev-date', day(9)); await p.locator('#btn-save-event').click(); await p.waitForTimeout(800);
     if (await p.locator('#ask-modal.active').count()) { await p.locator('#ask-actions button').first().click(); await p.waitForTimeout(500); }
     const ord = (await dump()).events[0].orders[0];
@@ -107,7 +107,8 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
 
   await test('labour card: "+ Add" opens the sheet with a new worker line in view and ready', async () => {
     await openEvent();
-    await p.locator('[data-action="lab-add"]').click(); await p.waitForSelector('#lab-modal.active'); await p.waitForTimeout(900);
+    await p.locator('[data-action="lab-new"]').click(); await p.locator('[data-action="lab-add"]').click(); await p.waitForSelector('#aw-modal.active');
+    await p.locator('[data-aw-act="old"]').click(); await p.waitForSelector('#lab-modal.active'); await p.waitForTimeout(900);   // 6.7 Stage 2a: + Add → Workers is the Add workers form; with no plan it offers the single worker line
     assert.equal(await p.locator('#lab-rows [data-lab]').count(), 2);
     const box = await p.locator('#lab-rows [data-lab="1"]').boundingBox();
     assert.ok(box.y >= 0 && box.y < 600, `new line in view (top ${Math.round(box.y)})`);

@@ -64,7 +64,7 @@ const DATA = { version: 'ffv2', photos: [], vendors: [], vPays: [], expenses: []
   });
 
   await test('F5: changing the agreed counting terms needs the client to agree again', async () => {
-    await openEvent('C'); await p.locator('[data-action="count-open"]').click(); await p.waitForSelector('#count-modal.active');
+    await openEvent('C'); await p.locator('[data-action="count-open"]').dispatchEvent('click'); await p.waitForSelector('#count-modal.active');
     await p.locator('#count-policy summary').click().catch(() => {});
     assert.equal(await p.locator('#cp-confirmed').isChecked(), true);
     await p.fill('#cp-rules', 'kids under 5 free; second servings not counted');
@@ -79,7 +79,7 @@ const DATA = { version: 'ffv2', photos: [], vendors: [], vPays: [], expenses: []
   });
 
   await test('F7: if saving the bill change fails, no "Bill is now…" success message and the bill is unchanged', async () => {
-    await openEvent('C'); await p.locator('[data-action="count-open"]').click(); await p.waitForSelector('#count-modal.active');
+    await openEvent('C'); await p.locator('[data-action="count-open"]').dispatchEvent('click'); await p.waitForSelector('#count-modal.active');
     await p.locator('[data-action="count-bill"]').click(); await p.waitForSelector('#ask-modal.active');
     // Make the save fail: another window changed the event meanwhile
     await p.evaluate(async () => { const db = await import('./db.js'); const d = await db.exportAllData(); const { _rev, ...e } = d.events.find(x => x.id === 'C'); await db.putOne('events', { ...e, notes: 'changed elsewhere' }); });

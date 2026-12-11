@@ -116,7 +116,7 @@ await test('menu fills bill and expected cost; checklist shows missed usual cost
  await p.locator('#ev-billing').fill('300000');await p.locator('#ev-guests').fill('350');assert.equal(await p.locator('#ev-billing').inputValue(),'300000','a typed bill is never overwritten');
  for(const [id,v] of [['ev-name','Golden Three'],['ev-date','2026-12-10'],['ev-venue','Lawn']])await p.locator('#'+id).fill(v);await p.locator('#btn-save-event').click();await p.waitForTimeout(300);
  assert.equal((await db(async d=>d.getAll('events'))).find(e=>e.name==='Golden Three').menu,'golden');
- await p.locator('#ev-list [data-action="evdetail"]', {hasText:'Golden Two'}).click();await p.waitForSelector('#tab-evdetail [data-action="check-add"]');
+ await p.locator('#ev-list [data-action="evdetail"]', {hasText:'Golden Two'}).click();await p.waitForSelector('#tab-evdetail .detail-name');await p.evaluate(() => document.querySelectorAll('details.fold').forEach(d => { d.open = true; }));await p.waitForSelector('#tab-evdetail [data-action="check-add"]');
  const card=await p.locator('#tab-evdetail').innerText();assert.match(card,/Golden menu/);assert.match(card,/Cost checklist[\s\S]*Golden One[\s\S]*Dosa/);assert(!/Cook[^\n]*Last time/.test(card),'recorded items are not listed');
  await p.locator('[data-action="check-add"]').first().click();await p.waitForSelector('#exp-modal.active');
  assert.equal(await p.locator('#exp-head').inputValue(),dosa);assert.equal(await p.locator('#exp-vendor').inputValue(),'murugan');assert.equal(await p.locator('#exp-amt').inputValue(),'','amount is never guessed');
@@ -156,7 +156,7 @@ await test('v3.1: reopens last screen, resumes unsaved expense, vendor habits, c
  // Cash: collect 1,60,000 (a, b overdue: 90k each; s: 30k) → to pay: 50,000 undated credit
  const cash=await p.locator('#cash-30').innerText();assert.match(cash,/Next 30 days[\s\S]*₹2,10,000[\s\S]*₹50,000[\s\S]*\+₹1,60,000/);
  // Cost vs usual: B's live counter 300/plate vs usual (from A) 200 → +50%
- await p.locator('#n-events').click();await p.locator('#ev-list [data-action="evdetail"]',{hasText:'Golden B'}).click();await p.waitForSelector('#cost-vs-usual');
+ await p.locator('#n-events').click();await p.locator('#ev-list [data-action="evdetail"]',{hasText:'Golden B'}).click();await p.waitForSelector('#cost-vs-usual',{state:'attached'});await p.evaluate(() => document.querySelectorAll('details.fold').forEach(d => { d.open = true; }));
  assert.match(await p.locator('#cost-vs-usual').innerText(),/Live Counter[\s\S]*₹300 · usual ₹200[\s\S]*\+50%/);
  await p.locator('#n-summary').click();await p.locator('#tab-summary [data-period-seg] [data-id="all"]').click();
  assert.match(await p.locator('#costs-higher').innerText(),/Live Counter[\s\S]*₹10,000/);
