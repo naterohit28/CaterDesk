@@ -29,7 +29,7 @@ import * as LO from './labour-orders.js';
 import { DRIVE_CLIENT_ID, DRIVE_ORIGINS } from './drive-config.js';
 
 // Shown in Settings; bump with each release so the phone can confirm which code it runs
-const APP_BUILD = '6.7.0';
+const APP_BUILD = '6.7.1';
 
 /* ── STATE ───────────────────────────────────────── */
 // drafts: bills snapped but not filled in yet. Stored in the expenses store with
@@ -363,6 +363,7 @@ function saveExpSnapshot() {
    the app so it works offline. Each release adds one entry (version, release date, English and Marathi). No popup after
    updates: only an entry marked `intro` (a notable change) shows a small card on Home once, which can be dismissed. */
 const WHATS_NEW = [
+  { v: '6.7.1', date: '2026-12-11', intro: true, en: 'Fixes for Labour & cooks. Workers added without a contractor stay without one. When one contractor has two rates for the same workers, each shift is booked and costed at its own rate. If you remove or lower a cost you have already paid, the app asks first. When the rest is given to several contractors, all their bookings are listed, and they appear in Attendance. Messages are shorter: workers are no longer sent the venue’s cooking, power, water and parking details; cooks, counters and suppliers see only what affects them.', mr: 'मजूर व आचारी विभागातील दुरुस्त्या. ठेकेदाराशिवाय जोडलेले मजूर तसेच राहतात. एकाच ठेकेदाराचे दोन दर असतील तर प्रत्येक शिफ्ट तिच्याच दराने धरली जाते. पैसे दिलेला खर्च काढताना किंवा कमी करताना ॲप आधी विचारते. उरलेले काम अनेक ठेकेदारांना दिल्यास सर्व बुकिंग दिसतात आणि हजेरीतही येतात. संदेश छोटे झाले: मजुरांना ठिकाणची स्वयंपाक, वीज, पाणी व पार्किंगची माहिती जात नाही; आचारी, काउंटर व पुरवठादारांना फक्त त्यांच्या कामाचे दिसते.' },
   { v: '6.7.0', date: '2026-12-11', intro: true, en: 'Labour & cooks on the event page is simpler. One line at the top shows what is pending (not booked, waiting for reply, short). Each contractor has one card with their shifts, cooks and charges, a Send booking button and what you owe them. Switch to By day to see each day. + Add → Workers is one short form: worker type, contractor and rate if you know them, and every day and shift with how many and the reporting time. One Save, then Prepare booking sends those shifts to the contractor. + Add → Cook is one short form too: main or specialist cook, meal, time and, for a specialist, their dishes; a specialist is never sent the whole menu. Record reply: for each shift tap All, Some or None, and book the rest from another contractor. Nothing is counted as attendance or cost until it happens.', mr: 'कार्यक्रमातील मजूर व आचारी विभाग सोपा झाला. वर एका ओळीत बाकी कामे दिसतात (बुक नाही, उत्तराची वाट, कमी). प्रत्येक ठेकेदाराचे एक कार्ड: त्याच्या शिफ्ट, आचारी, खर्च, बुकिंग पाठवा बटण आणि देणे. दिवसानुसार पाहण्याचीही सोय. + जोडा → मजूर: एकाच फॉर्ममध्ये मजूर प्रकार, ठेकेदार व दर (माहीत असल्यास), प्रत्येक दिवस व शिफ्ट, किती व हजर वेळ. एकदा जतन करा, मग बुकिंग तयार करा. उत्तर नोंदवा: सर्व, काही किंवा कोणी नाही निवडा; उरलेले दुसऱ्या ठेकेदाराकडून बुक करा. काम होईपर्यंत हजेरी किंवा खर्च धरला जात नाही.' },
   { v: '6.6.3', date: '2026-12-09', intro: true, en: 'A shift added in the labour Plan now has a Choose contractor button. Pick the contractor and tap Save sheet; the contractor then appears under Orders, ready for Make order, even before anyone has come.', mr: 'मजूर नियोजनात जोडलेल्या शिफ्टला आता “ठेकेदार निवडा” बटण आहे. ठेकेदार निवडा आणि जतन करा; तो ठेकेदार ऑर्डर मध्ये दिसेल, कोणी आले नसले तरी.' },
   { v: '6.6.2', date: '2026-12-06', intro: true, en: 'You can now check and change the words of every WhatsApp message before it goes: orders to vendors and contractors, reminders, the cook’s menu, dues, receipts, payment reminders, and the quote, menu, function sheet and closing report you share (the saved copy stays as it is). If you change a box after editing the words, tap Keep my words or Use CaterDesk’s words; your words are no longer lost. For extras like a counter setup, write the quantity in your own words (e.g. Hall setup). Menus you give a cook are kept: see them under Send menu.', mr: 'आता प्रत्येक WhatsApp संदेशाचे शब्द पाठवण्याआधी तपासून बदलता येतात: विक्रेते व ठेकेदारांना ऑर्डर, आठवण, आचाऱ्याचा मेनू, देणी, पावती, पेमेंट आठवण, आणि तुम्ही पाठवलेले कोटेशन, मेनू, फंक्शन शीट व अहवाल (जतन केलेली प्रत तशीच राहते). शब्द बदलल्यानंतर बॉक्स बदलला तर “माझे शब्द ठेवा” किंवा “CaterDesk चे शब्द वापरा” दाबा; तुमचे शब्द आता हरवत नाहीत. काउंटर सेटअपसारख्या अतिरिक्त वस्तूंसाठी संख्या तुमच्या शब्दांत लिहा (उदा. हॉल सेटअप). आचाऱ्याला दिलेले मेनू जतन होतात: मेनू पाठवा मध्ये पाहा.' },
@@ -1898,12 +1899,17 @@ function loNewDraft(ev, venId) {
      otherwise offered unticked, so nothing is asked twice unless the owner ticks it. */
   const offered = new Set(), sheetRows = ev.labour?.rows || [];
   const offerPlan = (r, keyFirst) => {
-    const pn = labPlanToBook(ev, r.role, o).filter(([n]) => !offered.has(n.id));
+    /* 6.7.1: one contractor may have two agreed rates for one worker type. A shift just entered goes to the line (rate) it
+       was entered with; any other shift asks which rate, never guessed. */
+    const mates = loRows(ev, venId).filter(x => !isJob(x) && x.role === r.role), pick = new Set(mates.map(x => Number(x.rate) || 0)).size > 1;
+    const lineOf = n => { const id = loTickNeeds?.get(n.id); return mates.some(x => x.id === id) ? id : ''; };
+    const pn = labPlanToBook(ev, r.role, o).filter(([n]) => !offered.has(n.id) && [r.id, ''].includes(lineOf(n)));
     const sole = !sheetRows.some(x => x.role === r.role && x.venId && x.venId !== venId && !LO.isExtraRow(x) && !LO.isJobRow(x));
     pn.forEach(([n, left], i) => { offered.add(n.id);
-      rows[i === 0 && keyFirst ? r.id : `${r.id}#p${n.id}`] = { on: (!o && sole) || !!loTickNeeds?.has(n.id), offer: true, qty: String(left), shift: n.shift, time: n.time || '', role: r.role, src: r.id, date: n.date }; });
+      rows[i === 0 && keyFirst ? r.id : `${r.id}#p${n.id}`] = { on: (!o && sole) || !!loTickNeeds?.has(n.id), offer: true, qty: String(left), shift: n.shift, time: n.time || '', role: r.role, src: pick ? lineOf(n) : r.id, ...(pick && !lineOf(n) ? { pick: true } : {}), date: n.date }; });
     return pn.length;
   };
+  const blank = [];
   for (const r of loRows(ev, venId)) {
     if (rows[r.id]) { if (!rows[r.id].cook) { rows[r.id].role = r.role; offerPlan(r, false); } continue; }   // Book the rest: this line is on the booking already
     if (isJob(r)) { rows[r.id] = { on: !o, cook: true }; continue; }
@@ -1918,10 +1924,14 @@ function loNewDraft(ev, venId) {
     /* B-23 (phone test, 10 Dec): a line with no numbers of its own starts from the planned shifts of its worker type that
        nobody has been booked for yet, when this contractor is the only one supplying that type. Ticked for a new booking,
        unticked when a booking already exists; the owner still checks every box and sends it. */
-    if (plan && !shifts.length && !asked && offerPlan(r, true)) continue;
+    const entered = [...(loTickNeeds?.values() || [])].includes(r.id);   // just entered in Add workers for this very line
+    if ((plan || entered) && !shifts.length && !asked && offerPlan(r, true)) continue;
     rows[r.id] = { on: !o, qty: qtyFor(shifts[0]), shift: shifts[0] || '', time: '', role: r.role, src: r.id };
+    if (!shifts.length && !asked) blank.push(r);
     for (const s of shifts.slice(1)) rows[`${r.id}#s${s}`] = { on: !o, qty: qtyFor(s), shift: s, time: '', role: r.role, src: r.id, date: '' };
   }
+  // A second line of a worker type whose planned shifts are offered already is not added empty (it could not be left out)
+  for (const r of blank) if (Object.values(rows).some(x => x.offer && x.role === r.role)) delete rows[r.id];
   return { date, note: o?.draft.note || '', rates: !!o?.draft.rates, ingr: !!o?.draft.ingr, lang: o?.lang || 'en', rows };
 }
 // The lines in sheet order, then lines kept on the saved order whose sheet line is gone or moved (e.g. given the rest)
@@ -1940,7 +1950,7 @@ let loDayN = 0;
 function loAddDay(k) {
   const x = loDraft?.rows[k]; if (!x || x.cook) return;
   const base = k.split('#')[0], day = loDay(x), next = loDateOk(day) ? new Date(new Date(day + 'T00:00:00').getTime() + 86400000).toLocaleDateString('en-CA') : '';
-  loDraft.rows[`${base}#n${++loDayN}`] = { on: true, qty: '', shift: '', time: '', role: x.role, src: x.src || base, date: next };
+  loDraft.rows[`${base}#n${++loDayN}`] = { on: true, qty: '', shift: '', time: '', role: x.role, src: x.src || (x.pick ? '' : base), ...(x.pick ? { pick: true } : {}), date: next };
   renderLabourOrder(true);
 }
 // "Fri 12 Dec" in the message's language
@@ -2016,7 +2026,7 @@ function labourOrderText(ev, venId, d = loDraft, kind = 'order', gone = [], save
   // A cook's team size: the number given, or left to the contractor; with rates on, the agreed charge only (never the final bill)
   const cooks = jobs.map(r => `• ${loHalf(r.role, L)} – ${[heads(r) ? W.people(heads(r)) : W.team, jobWhatL(r, L), jobGuests(ev, r) ? `${jobGuests(ev, r)} ${W.guests}` : '',
     d.rates && Number(r.rate) > 0 ? `${W.agreed} ${fmtCurrency(Number(r.rate))}${r.fareIn ? ` ${W.transport}` : ''}` : ''].filter(Boolean).join(' · ')}`);
-  const venue = venueNotes(ev), note = String(d.note || '').trim();
+  const venue = jobs.length ? venueNotes(ev, 'cook', L) : '', note = String(d.note || '').trim();
   const head = kind === 'revision' ? W.revision : kind === 'reduction' ? W.reduction : shiftKeys.length ? W.order : W.cook;
   return `${W.hi} ${head}:\n`
     + (multi ? '' : `${W.date}: ${loDateOk(days[0] || d.date) ? fmtDate(days[0] || d.date) : '?'}\n`) + `${W.venue}: ${placeOf(ev, true) || '-'}\n` + (venue ? `${W.at}: ${venue}\n` : '')
@@ -2061,11 +2071,12 @@ function loErrors(ev) {
     const o = loDraft.rows[k]; if (!o?.on || o.cook) continue;
     if (o.date && !loDateOk(o.date)) err[`lo-d-${k}`] = 'Not a real date – तारीख चुकीची';
     // Two entries for the same line, day and shift would be one need: never merged silently (K)
-    const slot = `${k.split('#')[0]}|${loDay(o)}|${o.shift}`;
+    const slot = `${o.src || k.split('#')[0]}|${loDay(o)}|${o.shift}`;
     if (o.shift && slots.has(slot)) err[`lo-s-${k}`] = 'This day and shift is already on this order – हा दिवस/शिफ्ट आधीच आहे';
     slots.add(slot);
     const v = String(o.qty ?? '').trim();
     if (!loQtyOk(v)) err[`lo-q-${k}`] = !v ? 'How many? – किती?' : `Whole number 1–${LO_MAX.toLocaleString('en-IN')} – पूर्ण संख्या`;
+    if (o.pick && !o.src) err[`lo-r-${k}`] = 'Choose the rate – दर निवडा';
     if (!SHIFTS[o.shift]) err[`lo-s-${k}`] = 'Choose a shift – शिफ्ट निवडा';   // v6.5.0: an order line is for one day and shift
     if (!loTimeOk(o.time)) err[`lo-t-${k}`] = 'Not a real time – वेळ चुकीची';
   }
@@ -2219,6 +2230,7 @@ function renderLabourOrder(rebuild) {
           <div class="field${x.time ? '' : ' t-empty'}" style="margin:0"><label for="lo-t-${esc(k)}">${tr('Time', 'वेळ')}</label><input type="time" id="lo-t-${esc(k)}" data-lo-k="time" value="${esc(x.time || '')}">${timeHint()}</div>
           <div class="field" style="margin:0"><label for="lo-q-${esc(k)}">${tr('People', 'किती जण')}</label><input type="number" id="lo-q-${esc(k)}" data-lo-k="qty" min="1" max="${LO_MAX}" step="1" inputmode="numeric" value="${esc(x.qty || '')}"></div>
           <div class="field" style="margin:0"><label for="lo-s-${esc(k)}">${tr('Shift', 'शिफ्ट')}</label><select id="lo-s-${esc(k)}" data-lo-k="shift"><option value="">–</option>${Object.entries(SHIFTS).map(([s, l]) => `<option value="${s}"${x.shift === s ? ' selected' : ''}>${esc(l.split(' – ')[0])}</option>`).join('')}</select></div>
+          ${x.pick ? `<div class="field" style="margin:0"><label for="lo-r-${esc(k)}">${tr('Rate', 'दर')}</label><select id="lo-r-${esc(k)}" data-lo-k="src"><option value="">–</option>${loRows(ev, loState.venId).filter(m => !isJob(m) && m.role === x.role).map(m => `<option value="${esc(m.id)}"${m.id === x.src ? ' selected' : ''}>${Number(m.rate) > 0 ? fmtCurrency(Number(m.rate)) : 'Not set'}</option>`).join('')}</select></div>` : ''}
         </div>
         <div class="row-btns lo-day">
           <button type="button" class="btn-sm" data-action="lo-add-day" data-id="${esc(k)}">${tr('+ Another day', '+ दुसरा दिवस')}</button>
@@ -2416,9 +2428,9 @@ async function rpSave() {
       const rows = LO.syncCookFlags(ev, cur.labourOrders, D.vendors);
       await patchEvent(ev.id, { labourOrders: cur.labourOrders, ...(rows ? { labour: { ...ev.labour, rows } } : {}) });
     } catch (e) { fail('Nothing was saved: ' + (e.message || 'try again') + ' – जतन झाले नाही'); return; }
-    const to = move[0]?.to || '';
+    const tos = [...new Set(move.map(x => x.to))], to = tos.length === 1 ? tos[0] : '';   // several: none opened, each keeps its own Send booking
     await closeOverlay();
-    showToast(move.length ? `Reply saved. Now send the booking to ${venName(to)} – उत्तर जतन` : 'Reply saved – उत्तर जतन', 'success');
+    showToast(to ? `Reply saved. Now send the booking to ${venName(to)} – उत्तर जतन` : tos.length ? `Reply saved. ${tos.length} bookings to send: ${tos.map(venName).join(', ')} – उत्तर जतन` : 'Reply saved – उत्तर जतन', 'success');
     if (loState) { if (to) { loState.drafts = {}; loState.venId = to; } loReload(); } else { refreshCurrent(); if (to) openLabourOrder(to); }
   });
 }
@@ -3050,8 +3062,9 @@ function awBuild(ev, d) {
   const roles = d.groups.map(g => g.role);
   if (roles.some(r => !AW_ROLES().includes(r))) throw new Error('Choose the worker type – मजूर प्रकार निवडा');
   if (new Set(roles).size !== roles.length) throw new Error('The same worker type is chosen twice – एकच प्रकार दोनदा');
-  let e = ev; const ids = [], seen = new Set();
+  let e = ev; const ids = [], seen = new Set(), src = new Map(), byGroup = new Map();   // src: planned shift → the worker line (rate) it was entered with
   for (const g of d.groups) {
+    byGroup.set(g, []);
     if (g.rate !== '' && !(Number(g.rate) >= 0 && Number.isFinite(Number(g.rate)))) throw new Error('The rate is not a number – दर चुकीचा');
     if (!g.shifts.length) throw new Error(`Add at least one shift for ${short(g.role)}`);
     for (const x of g.shifts) {
@@ -3061,7 +3074,7 @@ function awBuild(ev, d) {
       const k = [g.role, x.date, x.shift].join('|'); if (seen.has(k)) throw new Error(`${where} is entered twice`); seen.add(k);
       let out; try { out = LO.addNeed(e, { role: g.role, date: x.date, shift: x.shift, time: x.time || '', req: x.req === '' ? '' : Number(x.req), purpose: '', ends: x.ends ? 'next' : 'same', extra: false }, uid, labNow()); }
       catch (err) { throw new Error(`${where}: ${err.message}`); }
-      e = { ...e, labourPlan: out.labourPlan }; ids.push(out.needId);
+      e = { ...e, labourPlan: out.labourPlan }; ids.push(out.needId); byGroup.get(g).push(out.needId);
     }
   }
   // The contractor's worker line for each type: reused when there is one; a different agreed rate on a line that already
@@ -3073,12 +3086,14 @@ function awBuild(ev, d) {
     if (!d.venId && !rate) continue;
     const mine = rows.filter(r => r.role === g.role && (r.venId || '') === d.venId && !isExtra(r) && !isJob(r));
     const same = mine.find(r => rate && Number(r.rate) === rate) || (!rate ? mine[0] : null);
-    if (same) continue;
-    const blank = mine.find(r => !(Number(r.rate) > 0) && !heads(r) && !labKept(ev, rows, r) && !LO.isDated(ev, r.id));
-    if (blank) { blank.rate = rate; continue; }
-    rows.push({ ...newWorkerRow(g.role), rate: rate || '', ...(d.venId ? { venId: d.venId } : {}) });
+    const blank = same ? null : mine.find(r => !(Number(r.rate) > 0) && !heads(r) && !labKept(ev, rows, r) && !LO.isDated(ev, r.id));
+    if (blank) blank.rate = rate;
+    // 6.7.1: only what was entered. No contractor chosen stays no contractor (never last time's).
+    const made = same || blank ? null : { id: uid('LB'), role: g.role, rate: rate || '', counts: {}, ...(d.venId ? { venId: d.venId } : {}) };
+    if (made) rows.push(made);
+    for (const id of byGroup.get(g)) src.set(id, (same || blank || made).id);
   }
-  return { labourPlan: e.labourPlan, rows, ids };
+  return { labourPlan: e.labourPlan, rows, ids, src };
 }
 async function awSave(book) {
   const d = awDraft, ev = labEvent(); if (!d || !ev) return;
@@ -3090,7 +3105,7 @@ async function awSave(book) {
     await closeOverlay();
     showToast(total ? `${total} worker-shift${total === 1 ? '' : 's'} planned – नियोजन जतन` : 'Shifts planned – नियोजन जतन', 'success');
     refreshCurrent();
-    if (book && venId) { loTickNeeds = new Set(out.ids); openLabourOrder(venId); loTickNeeds = null; }
+    if (book && venId) { loTickNeeds = new Map(out.ids.map(id => [id, out.src.get(id) || ''])); openLabourOrder(venId); loTickNeeds = null; }
   });
 }
 /* 6.7 Stage 2b (owner: "Yes, start 2b"): Add cook, one form like Add workers. Main or specialist; the cook (optional), the
@@ -3239,9 +3254,15 @@ function renderLabAtt(ev) {
       ${labSplit === r.id ? `<div class="meta">${tr(`The days must add up to ${shiftList(r)}.`, `दिवसांची बेरीज ${shiftList(r)} हवी.`)}</div>` : ''}
     </div>`; };
   const shiftRows = role => labRows.filter(r => !isExtra(r) && !isJob(r) && r.role === role);
+  // 6.7.1: a contractor booked for the shift who has no line on the sheet yet (given the rest of a booking)
+  const bookedOnly = n => { const by = new Map();
+    for (const o of LO.ordersOf(ev)) { if (o.cancel || shiftRows(n.role).some(r => r.venId === o.venId)) continue;
+      for (const l of o.draft?.lines || []) if (l.kind === 'shift' && l.need === n.id && !l.gone && LO.orderState(ev, o, D.vendors).state !== 'declined') by.set(o.venId, (by.get(o.venId) || 0) + l.qty); }
+    return [...by]; };
   q('lab-v-att').innerHTML = days.size ? [...days].map(([d, ns]) => `<div class="lab-grp"><span>${dayHead(ev, d)}</span><span></span></div>
     <div class="card lab-card">${ns.map(n => `<div class="lab-need${n.cancel ? ' off' : ''}" data-need="${esc(n.id)}"><div class="lab-need-h"><strong>${esc(short(n.role))}</strong> · ${tr(...SHIFTS[n.shift].split(' – '))}${n.req ? ` · ${tr('need', 'हवे')} ${n.req}` : ''}${n.cancel ? ` <span class="chip neg">${tr('called off', 'रद्द')}</span>` : ''}</div>
       ${shiftRows(n.role).map(r => lineBox(n, r)).join('')}
+      ${bookedOnly(n).map(([id, qty]) => `<div class="lab-att"><div class="lab-att-who">${esc(venName(id))} · ${tr(`${qty} booked`, `${qty} बुक`)}</div><button type="button" class="btn-sm" data-att-line="${esc(n.role)}" data-att-for="${esc(id)}" style="margin-top:var(--s2)">${tr('Record who came', 'कोण आले नोंदवा')}</button></div>`).join('')}
       <div class="meta due" data-att-over="${esc(n.id)}">${labOverText(ev, n)}</div>
       <button type="button" class="btn-sm" data-att-line="${esc(n.role)}" style="margin-top:var(--s2)">${tr('+ Another contractor or rate', '+ दुसरा ठेकेदार / दर')}</button></div>`).join('')}</div>`).join('')
     + `<button type="button" class="btn btn-ghost" data-action="lab-view" data-id="plan" style="width:100%;margin-top:var(--s2)">${tr('+ Add a shift on another day', '+ दुसऱ्या दिवशी शिफ्ट')}</button>`
@@ -3375,7 +3396,7 @@ async function saveLabour(opts = {}) {
           ...((r.dishes || []).length ? { dishes: [...new Set(r.dishes.map(n => String(n).trim().slice(0, 80)).filter(Boolean))].slice(0, 40) } : {}),
           ...Object.fromEntries(['meal', 'svc', 'items', 'date', 'time', 'note'].map(k => [k, String(r[k] || '').trim().slice(0, 200)]).filter(([, v]) => v)), ...withVen(r) }
       : { id: r.id, role: r.role, rate: Number(r.rate) || 0, counts: clean(r.counts), ...(Number(r.asked) > 0 ? { asked: Math.min(10000, Math.round(Number(r.asked))) } : {}), ...withVen(r) })
-    .filter(r => isExtra(r) ? r.count > 0 : isJob(r) ? r.people > 0 || r.rate > 0 || r.final > 0 || r.fare > 0 || !!(r.items || r.note || r.meal || r.dishes || r.confirmed) || LO.pkgPriceRow(plan, r.id) || stored.has(r.id) : heads(r) > 0 || r.asked > 0 || attRows.has(r.id) || !!(r.venId && (plan?.needs || []).some(x => x.role === r.role && !x.cancel)));   // 6.6.3: a contractor chosen for a planned shift is kept before anyone has come   // a line with people but no rate yet is kept (owner, 4.31.24)
+    .filter(r => isExtra(r) ? r.count > 0 : isJob(r) ? r.people > 0 || r.rate > 0 || r.final > 0 || r.fare > 0 || !!(r.items || r.note || r.meal || r.dishes || r.confirmed) || LO.pkgPriceRow(plan, r.id) || stored.has(r.id) : heads(r) > 0 || r.asked > 0 || attRows.has(r.id) || !!((r.venId || (r.rate > 0 && stored.has(r.id))) && (plan?.needs || []).some(x => x.role === r.role && !x.cancel)));   // 6.6.3: a contractor chosen for a planned shift is kept before anyone has come   // a line with people but no rate yet is kept (owner, 4.31.24)
   // Dated lines: their shift totals are the sum of their entries by day, written in this same save (§3.3)
   let rows = rows0;
   if (plan && (opts.touched?.length || Object.keys(plan.dated || {}).length)) {
@@ -3461,6 +3482,18 @@ async function saveLabour(opts = {}) {
   const used = new Set(Object.values(expIds));
   const removed = [...new Set(Object.values(oldIds))].filter(id => !used.has(id) && D.expenses.some(x => x.id === id));
   for (const id of removed) changes.push({ store: 'expenses', id, expected: D.expenses.find(x => x.id === id) });
+  /* 6.7.1: money already paid to a contractor or cook is never left behind silently. Removing their cost, or lowering it
+     below what was paid, is asked first; the payment itself is never changed. */
+  const leftOf = new Map(unpaidCredit(D.expenses, D.vPays).map(u => [u.x.id, u.left]));
+  const paidOf = x => x.pay === 'credit' && x.venId ? money((Number(x.amt) || 0) - (leftOf.get(x.id) || 0)) : 0;
+  const below = [...removed.map(id => [D.expenses.find(x => x.id === id), 0]), ...saved.map(r => [D.expenses.find(x => x.id === r.id), Number(r.amt) || 0])]
+    .filter(([x, amt]) => x && amt < (Number(x.amt) || 0) && paidOf(x) > amt);
+  if (below.length) {
+    const go = await askSheet({ title: 'Already paid – आधीच पैसे दिले',
+      message: below.map(([x, amt]) => `${venName(x.venId)}: ${fmtCurrency(paidOf(x))} is already paid for ${short(x.head)}. ${amt ? `The cost becomes ${fmtCurrency(amt)}` : 'The cost is removed'}; ${fmtCurrency(money(paidOf(x) - amt))} more than the cost stays with them as paid.`).join('\n'),
+      actions: [{ label: 'Save anyway – तरीही जतन करा', value: true, style: 'btn-secondary' }] });
+    if (!go) return;
+  }
   // 5.1.3: the sheet no longer has one paid / credit setting; only how lines with no contractor were paid
   const evRecord = { ...ev, labour: { rows, mode: rows.some(r => !r.venId) ? qv('lab-mode') : '', expIds, ...(billTotal && rows.length ? { billTotal } : {}) }, ...(plan ? { labourPlan: plan } : {}) };
   /* CD-653-01/02, checked on the save itself (not only by locked boxes): a line with recorded work or an expense keeps its
@@ -3581,9 +3614,15 @@ function orderGuests(ev, head, svcId) {
   return { ...g, from: g.meal ? 'meal' : 'event' };
 }
 // What was recorded about the venue that a vendor needs to know
-function venueNotes(ev) {
-  return LOGISTICS.filter(l => ['gas', 'power', 'water', 'access'].includes(l.id) && ev.logistics?.[l.id])
-    .map(l => `${l.en}: ${(l.opts.find(x => x[0] === ev.logistics[l.id]) || [])[1] || ev.logistics[l.id]}`).join(' · ');
+/* 6.7.1 (owner): only what changes that person's work, in the message's language. Workers: nothing. Cooks: cooking limits.
+   Counters: also power and water to bring. Suppliers: restricted parking. The rest stays on the event. */
+const VENUE_NOTE = {
+  'gas.induction': ['Induction only', 'फक्त इंडक्शन', 'सिर्फ़ इंडक्शन'], 'gas.none': ['No cooking at the venue', 'ठिकाणी स्वयंपाक करता येणार नाही', 'जगह पर खाना नहीं बना सकते'],
+  'power.generator': ['Generator needed', 'जनरेटर लागेल', 'जनरेटर लगेगा'], 'water.arrange': ['Please bring water', 'पाणी सोबत आणा', 'पानी साथ लाएँ'],
+  'access.restricted': ['Parking and unloading space is limited', 'पार्किंग व सामान उतरवायला जागा कमी', 'पार्किंग और सामान उतारने की जगह कम है'] };
+const VENUE_FOR = { cook: ['gas'], counter: ['gas', 'power', 'water'], supplier: ['access'] };
+function venueNotes(ev, who, L = 'en') {
+  return (VENUE_FOR[who] || []).map(id => VENUE_NOTE[`${id}.${ev.logistics?.[id]}`]?.[{ mr: 1, hi: 2 }[L] || 0]).filter(Boolean).join(' · ');
 }
 const ORDER_STEPS = [['prepared', 'Prepared'], ['opened', 'WhatsApp opened'], ['sent', 'Sent'], ['confirmed', 'Confirmed'], ['delivered', 'Delivered'], ['billed', 'Billed']];
 function orderSteps(o) {
@@ -3775,7 +3814,7 @@ function buyMessage(ev, p, ven, group = [p], L = 'en') {
   const nm = x => devName(x.item, L);
   const what = group.length > 1 ? `${W.items}:\n${group.map((x, i) => `${i + 1}. ${nm(x)} – ${qtyTextL(x, L)}`).join('\n')}\n` : `${W.item}: ${nm(p)}\n${W.qty}: ${qtyTextL(p, L)}\n`;
   // One fact per line, in the order a supplier needs them; venue notes and your contact only when you have entered them
-  const venue = venueNotes(ev), me = getProfile(), contact = [me.contact || me.name, me.phone].filter(Boolean).join(', ');
+  const venue = venueNotes(ev, 'supplier', L), me = getProfile(), contact = [me.contact || me.name, me.phone].filter(Boolean).join(', ');
   return `${W.hi} ${W.po}:\n${what}`
     + `${W.date}: ${p.date ? fmtDate(p.date) : '-'}${meal ? ' (' + meal + ')' : ''}\n${W.by}: ${fmtTime(p.time) || '-'}\n${W.venue}: ${placeOf(ev, true) || '-'}\n`
     + (venue ? `${W.at}: ${venue}\n` : '') + (p.notes ? `${W.note}: ${p.notes}\n` : '') + (contact ? `${W.contact}: ${contact}\n` : '') + `\n${W.close}`;
@@ -4212,7 +4251,7 @@ function orderMessage(ev, o, ven) {
   const items = orderItems(ev, o).join(', ');
   const all = eventServices(ev).services, s = o.svc ? all.find(x => x.id === o.svc) : null;
   const meal = s ? svcLabel(ev, s, all) : ev.meals?.length ? mealLabel(ev) : '';
-  const venue = venueNotes(ev);
+  const venue = venueNotes(ev, 'counter');
   // One fact per line, always in this order, never left out (owner's phone review): what, items, how many, date, ready-by time, venue.
   // Never the client's or event's name, the guest count or the client's approval (owner, 4.31.24)
   return `Namaste! New order:\n`
@@ -9909,7 +9948,7 @@ function bindAllEvents() {
     const sp = e.target.closest('[data-att-split]');
     if (sp) { labSplit = sp.dataset.attSplit; renderLabAtt(labEvent()); return; }
     const nl = e.target.closest('[data-att-line]');
-    if (nl) { labRows.push({ ...newWorkerRow(nl.dataset.attLine), job: undefined }); delete labRows.at(-1).job; renderLabAtt(labEvent()); }
+    if (nl) { labRows.push({ ...newWorkerRow(nl.dataset.attLine), job: undefined }); delete labRows.at(-1).job; if (nl.dataset.attFor) { labRows.at(-1).venId = nl.dataset.attFor; labRows.at(-1).venAuto = false; } renderLabAtt(labEvent()); }
   });
   // v6.5.0 Stage 4: cost check decisions in the Costs view
   q('lab-check').addEventListener('click', e => {

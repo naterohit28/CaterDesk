@@ -967,6 +967,7 @@ span.mo-dish { cursor: default; text-decoration: none; }
 .lab-views { margin-bottom: var(--s3); }
 /* Stage 5 R5: with larger Android text a long label breaks inside its own tab (Atten-dance) instead of overlapping the next */
 .lab-views button { flex: 1 1 0; min-width: 0; padding-inline: 2px; text-align: center; line-height: 1.2; hyphens: auto; overflow-wrap: anywhere; }
+@media (max-width: 380px) { .lab-views button { font-size: var(--fs-xs); padding-inline: 0; } }   /* "Attendance" stays whole on a narrow phone; the four tabs stay equal */
 .lab-need { padding: var(--s3) 0; }
 .lab-need + .lab-need { border-top: 1px solid var(--line); }
 /* v6.5.0 Stage 4: the labour cost check (Costs view) and a warning's target */
@@ -1008,6 +1009,7 @@ span.mo-dish { cursor: default; text-decoration: none; }
 .lab-ov-sum { display: flex; flex-wrap: wrap; gap: var(--s2); padding: var(--s3); }
 .lab-ov-sum .meta { flex-basis: 100%; }
 .lab-ov-chip { border: 0; min-height: var(--h-compact); padding: 0 var(--s3); font: inherit; font-size: var(--fs-caption); font-weight: 600; cursor: pointer; white-space: normal; text-align: left; }
+html[data-lang="mr"] .lab-ov-st .t-mr { display: inline; margin: 0; }   /* a shift's status stays on one line */
 .lab-ov-by { margin: 0 0 var(--s3); }
 .lab-ov { padding-bottom: var(--s3); }
 .lab-ov-h { align-items: flex-start; gap: var(--s2); }

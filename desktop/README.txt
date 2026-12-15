@@ -1,6 +1,6 @@
-CATERDESK DESKTOP TEST v6.7.0
+CATERDESK DESKTOP TEST v6.7.1
 
-Current source/package-template version: 6.7.0. Checked 10 December 2026.
+Current source/package-template version: 6.7.1. Checked 10 December 2026.
 This header is not proof that an older downloaded ZIP includes the same build.
 The latest GitHub binary release verified on that date is v2.4.7; the owner's
 existing Apps/Desktop bundle also contains v2.4.7. Build current source for the
@@ -53,7 +53,7 @@ The build copies every file the app loads and caches for offline use
 tests/desktop-package.cjs checks the copy list against the app.
 
 Distribute the complete output folder (EXE, README.txt and app/) as one ZIP.
-Inspect the actual bundled version; do not relabel an old package as 6.7.0.
+Inspect the actual bundled version; do not relabel an old package as 6.7.1.
 Never distribute the Edge profile, customer backups or signing credentials.
 
 LOCAL LIMITS
