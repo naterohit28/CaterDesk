@@ -64,6 +64,26 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [],
     await p.reload(); await p.waitForSelector('#kpi .card'); await p.locator('#toast-action').click(); await p.waitForSelector('#exp-modal.active');
     assert.deepEqual([await p.inputValue('#exp-amt'), await p.inputValue('#exp-head'), await p.inputValue('#exp-n'), await p.inputValue('#exp-vendor')], ['700', BOYS, '3', 'v1']);
   });
+  await test('6.8.1: item buttons are on screen above the number keyboard, on opening and after + Next; nothing covers "Added now"', async () => {
+    await p.setViewportSize({ width: 363, height: 340 }); await load(); await open(); await p.waitForTimeout(700);   // what is left above a phone keyboard
+    const inView = () => p.evaluate(() => { const foot = document.querySelector('#exp-modal .s-foot').getBoundingClientRect().top, top = document.querySelector('#exp-modal .sheet').getBoundingClientRect().top, a = document.getElementById('exp-amt').getBoundingClientRect();
+      return { amt: a.top >= top && a.bottom <= foot, chips: [...document.querySelectorAll('#exp-item-quick button')].filter(b => b.getBoundingClientRect().bottom <= foot).length }; });
+    let v = await inView(); assert.equal(v.amt, true); assert.ok(v.chips >= 3, 'on opening: ' + v.chips); await shot('kb-open');
+    await p.fill('#exp-amt', '850'); await chip(VEG); await save(true); await p.waitForTimeout(700);
+    v = await inView(); assert.equal(v.amt, true); assert.ok(v.chips >= 3, 'after + Next: ' + v.chips); await shot('kb-next');
+    assert.equal(await p.locator('#toast.show').count(), 0); const r = await p.evaluate(() => [document.getElementById('exp-added').getBoundingClientRect().bottom, document.querySelector('#exp-modal .sheet').getBoundingClientRect().top]); assert.ok(r[0] > r[1] + 10, 'Added now is in sight');
+    await p.setViewportSize({ width: 390, height: 800 });
+  });
+  await test('6.8.1: a missing item goes to the buttons, not the search keyboard; choosing one clears the message', async () => {
+    await load(); await open(); await p.fill('#exp-amt', '50'); await save(); assert.equal(await p.evaluate(() => !!document.activeElement.closest('#exp-item-quick')), true);
+    await chip(VEG); assert.equal(await p.locator('#exp-find-error').count(), 0);
+  });
+  await test('6.8.1: Hindi and Hinglish item names on the buttons, in search and in Added now; the stored name is unchanged', async () => {
+    for (const [l, name, other] of [['hd', 'सब्ज़ी', 'रसोइया'], ['hi', 'Sabzi', 'Cook'], ['mr', 'भाजी', 'स्वयंपाकी'], ['both', 'Vegetable', 'Cook']]) { await load(); await p.evaluate(v => document.querySelector(`[data-lang-set="${v}"]`).click(), l); await open();
+      const t = await p.locator('#exp-item-quick').innerText(); assert.ok(t.includes(name) && t.includes(other), l + ': ' + t);
+      await p.fill('#exp-amt', '5'); await p.fill('#exp-find', 'sabzi'); assert.ok((await p.locator('#exp-find-res').innerText()).includes(name)); await p.locator('#exp-find-res [data-qhead]').first().click(); await save(true);
+      assert.ok((await p.locator('#exp-added').innerText()).includes(name)); assert.ok(await p.evaluate(() => { const b = document.getElementById('exp-added'), i = b.querySelector('.it'); return b.getBoundingClientRect().height < 30 && i.getBoundingClientRect().bottom <= b.getBoundingClientRect().bottom + 1; }), l + ': the item is on the one visible line'); assert.equal((await xs())[0].head, VEG); await shot('item-' + l); }
+  });
   await test('every language fits a 360 px phone', async () => {
     await p.setViewportSize({ width: 360, height: 740 });
     for (const l of ['en', 'mr', 'both', 'hi', 'hd']) { await load(); await p.locator('#drawer-toggle').count(); await p.evaluate(v => document.querySelector(`[data-lang-set="${v}"]`).click(), l); await open(); await chip(BOYS);

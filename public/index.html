@@ -351,16 +351,17 @@
     <input type="hidden" id="exp-id">
     <!-- 6.8.0 (owner, 15 Dec 2026): one short form for every cost. Shown first: amount, what for, paid or credit, event
          (and who, for labour or credit). Everything marked exp-x waits under "More details"; nothing was removed. -->
-    <div class="card pad" id="exp-added" aria-live="polite" hidden></div>
+    <div id="exp-added" aria-live="polite" hidden></div>
     <div class="meta" id="exp-split-note" data-nl hidden style="margin-bottom:var(--s2)"></div>
     <div class="meta" id="exp-repair-note" data-nl hidden style="margin-bottom:var(--s2)"></div>
     <div class="field"><label for="exp-amt">Amount ₹ – रक्कम <span class="req">*</span></label><input type="number" id="exp-amt" class="amt-input" placeholder="0" min="1" inputmode="decimal" enterkeyhint="done"></div>
     <!-- 5.2.0: one tap for the items you record most (category and item together); 6.8.0 adds everyday items and labour. -->
-    <div class="field"><label for="exp-find">What for – कशासाठी</label><input type="search" id="exp-find" maxlength="40" autocomplete="off" enterkeyhint="search" placeholder="e.g. paneer, tempo, waiter">
-      <div class="chips-row" id="exp-find-res" role="group" aria-label="Matching items" aria-live="polite" style="margin:var(--s2) 0 0;padding:0;flex-wrap:wrap"></div></div>
-    <div class="field" id="exp-item-quick-field">
+    <!-- 6.8.1: the buttons come before the search box, so they are in reach while the number keyboard is open. -->
+    <div class="field" id="exp-item-quick-field"><label for="exp-find">What for – कशासाठी</label>
       <div class="chips-row" id="exp-item-quick" role="group" aria-label="Usual items" style="margin:0;padding:0;flex-wrap:wrap"></div>
     </div>
+    <div class="field"><input type="search" id="exp-find" maxlength="40" autocomplete="off" enterkeyhint="search" placeholder="e.g. paneer, tempo, waiter">
+      <div class="chips-row" id="exp-find-res" role="group" aria-label="Matching items" aria-live="polite" style="margin:var(--s2) 0 0;padding:0;flex-wrap:wrap"></div></div>
     <div class="field" id="exp-n-field" hidden><label for="exp-n">How many people (optional) – किती जण</label><input type="number" id="exp-n" min="1" max="9999" inputmode="numeric" enterkeyhint="done"></div>
     <div class="field">
       <div class="seg" role="group" aria-label="Payment" id="exp-pay">
