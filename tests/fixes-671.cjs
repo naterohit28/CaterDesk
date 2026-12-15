@@ -95,7 +95,7 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [], expenses: [],
     await p.locator('#rp-save').click(); await p.waitForTimeout(900);
     assert.match(await p.locator('#toast').innerText(), /2 bookings to send: Team B, Team C/); assert.equal(await p.locator('#lo-modal.active').count(), 0);
     for (const v of ['kb', 'kc']) assert.match(await p.locator(`[data-lab-contractor="${v}"]`).innerText(), /Booking not sent[\s\S]*Send booking/);
-    await edit('att'); const t = await p.locator('#lab-v-att').innerText(); assert.match(t, /Team B · 20 booked/); assert.match(t, /Team C · 10 booked/);
+    await edit('att'); const t = await p.locator('#lab-v-att').innerText(); assert.match(t, /Team B · 20 booked/); assert.match(t, /Team C · 10 booked/); assert.equal(new Set(await p.locator('#lab-view button').evaluateAll(b => b.map(x => { const r = document.createRange(); r.selectNodeContents(x.querySelector('.t-en') || x); return r.getClientRects().length; }))).size, 1, 'no tab label is broken at 360 px');
     await p.locator('[data-att-for="kb"]').click(); await p.waitForTimeout(200);
     const box = p.locator('.lab-att', { hasText: 'Team B' }).locator('[data-att-k]'); assert.equal(await box.inputValue(), '', 'nothing filled in'); await box.fill('18'); await p.locator('#btn-save-lab').click(); await p.waitForTimeout(900);
     assert.deepEqual((await ev('R4')).labour.rows.filter(r => r.venId === 'kb').map(r => [r.role, r.counts]), [[BOYS, { e: 18 }]]);
