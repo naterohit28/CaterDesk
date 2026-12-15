@@ -168,7 +168,7 @@ const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' +
 
   await test('one bill for two events: Split bill on a new expense saves it, then divides it; the vendor is owed it once', async () => {
     await p.reload(); await p.waitForSelector('#kpi .card');
-    await p.locator('.qa[data-id="expense"]').click(); await p.waitForSelector('#exp-modal.active');
+    await p.locator('.qa[data-id="expense"]').click(); await p.waitForSelector('#exp-modal.active'); await p.locator('#btn-exp-more').click(); await p.locator('#exp-item-quick [data-qcat]').first().click();
     assert.equal(await p.locator('#btn-share-exp').isVisible(), true, 'Split bill is offered on a new expense');
     await p.locator('#exp-amt').fill('9000');
     await p.locator('#exp-pay [data-pay="credit"]').click();
@@ -190,7 +190,7 @@ const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' +
 
   await test('a one-off cash purchase needs no vendor; on credit it asks who is owed', async () => {
     await p.reload(); await p.waitForSelector('#kpi .card');
-    await p.locator('.qa[data-id="expense"]').click(); await p.waitForSelector('#exp-modal.active');
+    await p.locator('.qa[data-id="expense"]').click(); await p.waitForSelector('#exp-modal.active'); await p.locator('#btn-exp-more').click(); await p.locator('#exp-item-quick [data-qcat]').first().click();
     assert.match(await p.locator('#exp-vendor-lbl').innerText(), /Vendor \(optional\)/);
     assert.match(await p.locator('#exp-vendor option').first().innerText(), /No vendor \(one-off purchase\)/);
     await p.locator('#exp-pay [data-pay="credit"]').click();

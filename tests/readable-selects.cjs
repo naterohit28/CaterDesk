@@ -24,7 +24,7 @@ const VEN_MR = 'नमुना श्री गणेश किराणा आ
       vendors: [{ id: 'v1', name: 'Ram Stores', cat: 'Raw Material' }, { id: 'v2', name: VEN_EN, cat: 'Raw Material' }, { id: 'v3', name: VEN_MR, cat: 'Raw Material' }] });
     await p.reload(); await p.waitForSelector('#kpi .card');
     await p.locator('#n-expenses:visible').click(); await p.waitForSelector('#tab-expenses.active');
-    await p.locator('#fab').click(); await p.waitForSelector('#exp-modal.active'); await p.waitForTimeout(300);
+    await p.locator('#fab').click(); await p.waitForSelector('#exp-modal.active'); await p.waitForTimeout(300); await p.locator('#btn-exp-more').click();
     await p.locator('#exp-pay [data-pay="credit"]').click();   // the vendor picker is used for credit
     return { ctx, p };
   };
@@ -91,7 +91,7 @@ const VEN_MR = 'नमुना श्री गणेश किराणा आ
     await p.locator('#exp-modal [data-action="close-modal"]').click(); await p.waitForTimeout(250);
     if (await p.locator('#ask-modal.active').count()) { await p.locator('#ask-actions button', { hasText: 'Discard' }).click(); await p.waitForTimeout(250); }
     await p.locator('#n-events:visible').click(); await p.locator('[data-action="evdetail"][data-id="e3"]:visible').first().click(); await p.waitForSelector('#tab-evdetail.active');
-    await p.locator('#fab').click(); await p.waitForSelector('#exp-modal.active'); await p.waitForTimeout(300);
+    await p.locator('#fab').click(); await p.waitForSelector('#exp-modal.active'); await p.waitForTimeout(300); await p.locator('#btn-exp-more').click();
     const e = await state(p, 'exp-ev');
     assert.ok(e.text.includes(LONG_MR), 'the event is preselected'); assert.equal(e.full, e.text); assert.equal(e.size, 16);
     await ctx.close();

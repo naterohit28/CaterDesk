@@ -51,6 +51,9 @@ const HI = {
   'Share': 'Share karo',
   'Copy': 'Copy karo',
   'Back up': 'Backup lo',
+  'What for': 'Kis liye',
+  'More details': 'Aur details',
+  'Added now': 'Abhi joda',
   'Paid now': 'Abhi diya',
   'On credit': 'Udhaar',
   'Paid': 'Diya',
@@ -129,6 +132,7 @@ const HI = {
 };
 /* Hindi (Devanagari), keyed by the English text exactly as the app shows it */
 const HD = {
+  'What for': 'किस लिए', 'More details': 'और जानकारी', 'Added now': 'अभी जोड़ा', 'How many people (optional)': 'कितने लोग', 'From (optional)': 'किससे',
   'Home': 'होम', 'Events': 'इवेंट', 'Expenses': 'खर्चे', 'Vendors': 'विक्रेता', 'Reports': 'रिपोर्ट',
   'Today': 'आज', 'Tomorrow': 'कल', 'Quick actions': 'जल्दी काम', 'New event': 'नया इवेंट', 'Add expense': 'खर्चा जोड़ें',
   'Snap a bill': 'बिल की फोटो लें', 'Add vendor': 'विक्रेता जोड़ें', 'Quick event (small job)': 'छोटा इवेंट', 'Quick event': 'छोटा इवेंट',
