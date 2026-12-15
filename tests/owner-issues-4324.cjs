@@ -156,7 +156,7 @@ const pickTime = async (p, id) => { await p.fill(`#${id}-t`, '7:30'); await p.lo
   await test('4: back from a phone call in the middle of an entry, the field being typed in keeps the cursor', async () => {
     await p.reload(); await p.waitForSelector('#kpi .card');
     await p.locator('[data-action="quick"][data-id="expense"]').first().click(); await p.waitForSelector('#exp-modal.active');
-    await p.locator('#exp-notes').click(); await p.keyboard.type('Half typed');
+    await p.locator('#btn-exp-more').click(); await p.locator('#exp-notes').click(); await p.keyboard.type('Half typed');
     await p.evaluate(() => { document.activeElement.blur(); window.dispatchEvent(new Event('blur'));
       Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
     await p.evaluate(() => { Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
