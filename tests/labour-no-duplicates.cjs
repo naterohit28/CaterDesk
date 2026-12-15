@@ -24,7 +24,7 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [], expenses: [],
     await p.locator('#ev-list [data-action="evdetail"][data-id="E"]:visible').click(); await p.waitForSelector('#tab-evdetail .detail-name'); await p.waitForTimeout(200); };
   const saveSheet = async () => { await openEvent(); await p.locator('[data-action="lab-edit"]').click(); await p.waitForSelector('#lab-modal.active'); await p.locator('#btn-save-lab').click(); await p.waitForTimeout(500); };
   const typeExpense = async (cat, head, amt) => {
-    await openEvent(); await p.locator('[data-action="open-exp"][data-id="E"]').first().click(); await p.waitForSelector('#exp-modal.active');
+    await openEvent(); await p.locator('[data-action="open-exp"][data-id="E"]').first().click(); await p.waitForSelector('#exp-modal.active'); await p.locator('#btn-exp-more').click();
     await p.fill('#exp-amt', String(amt)); await p.locator(`#exp-cats [data-cat="${cat}"]`).click(); await p.selectOption('#exp-head', head);
     await p.locator('#btn-save-exp').click(); await p.waitForTimeout(400);
   };

@@ -35,23 +35,24 @@ const data = HISTORY;
   let failed = 0;
   const test = async (name, fn) => { try { await fn(); console.log(name + ' PASS'); } catch (e) { failed++; console.error(e); console.log(name + ' FAIL'); } };
   const load = async d => { await p.evaluate(async d => { const db = await import('./db.js'); await db.importAllData(d, 'replace'); }, d); await p.reload(); await p.waitForSelector('#kpi .card'); };
-  const openExp = async () => { await p.locator('[data-action="quick"][data-id="expense"]').first().click(); await p.waitForSelector('#exp-modal.active'); await p.waitForTimeout(200); };
+  const openExp = async () => { await p.locator('[data-action="quick"][data-id="expense"]').first().click(); await p.waitForSelector('#exp-modal.active'); await p.locator('#btn-exp-more').click(); await p.waitForTimeout(200); };
   const chips = () => p.locator('#exp-item-quick [data-qcat]').evaluateAll(bs => bs.map(b => [b.dataset.qhead, b.getAttribute('aria-pressed')]));
   const close = async () => { await p.locator('#exp-modal [data-action="close-modal"]').first().click(); await p.waitForTimeout(200); if (await p.locator('#ask-modal.active').count()) { await p.locator('#ask-actions button').last().click(); await p.waitForTimeout(150); } };
   const dump = () => p.evaluate(async () => (await import('./db.js')).exportAllData());
   await p.goto(BASE_URL); await p.waitForSelector('#kpi .card');
 
-  await test('no expense history: no Usual items row', async () => {
+  await test('no expense history: everyday items and labour are offered (6.8.0)', async () => {
     await load({ version: 'ffv2', photos: [], cPays: [], vPays: [], vendors: [], expenses: [], events: [EV] });
     await openExp();
-    assert.equal(await p.locator('#exp-item-quick-field').isHidden(), true);
+    assert.deepEqual((await chips()).map(c => c[0].split(' – ')[0]), ['Vegetable', 'Boys', 'Ghati', 'Cook', 'Gas / Cylinder', 'Transport', 'Milk & Dairy', 'Ice']);
+    assert.ok((await chips()).every(c => c[1] === 'false'), 'nothing is chosen until tapped');
     await close();
   });
 
   await test('ranked by use, ties to the latest; labour-sheet lines and order prices left out; at most 6', async () => {
     await load(data()); await openExp();
     assert.equal(await p.locator('#exp-item-quick-field').isVisible(), true);
-    assert.deepEqual((await chips()).map(c => c[0]), [VEG, GAS, GRO, TR, WATER, ICE], 'Oil (oldest single use) is the 7th and not shown');
+    assert.deepEqual((await chips()).map(c => c[0]), [VEG, GAS, GRO, TR, WATER, ICE, 'Boys – बॉईज', 'Ghati – घाटी', 'Cook – स्वयंपाकी'], 'Oil (oldest single use) is the 7th and not shown; labour is always offered (6.8.0)');
   });
 
   await test('one tap sets category and item together, highlights it, and shows that item\'s usual vendor', async () => {
@@ -123,12 +124,12 @@ const data = HISTORY;
     await close();
   });
 
-  await test('large buttons (44 px or more); the row adds at most two lines at phone width', async () => {
+  await test('large buttons (44 px or more); the row adds at most three lines at phone width', async () => {
     await load(data()); await openExp();
     const sizes = await p.locator('#exp-item-quick [data-qcat]').evaluateAll(bs => bs.map(b => b.getBoundingClientRect().height));
     assert.ok(sizes.every(h => h >= 43.5), JSON.stringify(sizes)); // 44 px; allow sub-pixel layout rounding (43.99997)
     const rowH = await p.locator('#exp-item-quick').evaluate(e => e.getBoundingClientRect().height);
-    assert.ok(rowH <= 2 * Math.max(...sizes) + 16, `row height ${rowH}`);
+    assert.ok(rowH <= 3 * Math.max(...sizes) + 24, `row height ${rowH}`);
     await close();
   });
 

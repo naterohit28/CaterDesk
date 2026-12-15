@@ -29,7 +29,7 @@ import * as LO from './labour-orders.js';
 import { DRIVE_CLIENT_ID, DRIVE_ORIGINS } from './drive-config.js';
 
 // Shown in Settings; bump with each release so the phone can confirm which code it runs
-const APP_BUILD = '6.7.1';
+const APP_BUILD = '6.8.0';
 
 /* ── STATE ───────────────────────────────────────── */
 // drafts: bills snapped but not filled in yet. Stored in the expenses store with
@@ -356,13 +356,14 @@ function saveExpSnapshot() {
   if (!qv('exp-amt') && !qv('exp-notes')) { try { localStorage.removeItem('ffv2_expdraft'); } catch {} return; }
   writePref('ffv2_expdraft', { amt: qv('exp-amt'), pay: q('exp-pay').dataset.value, cat: qv('exp-cat'), head: qv('exp-head'),
     evId: qv('exp-ev'), venId: qv('exp-vendor').startsWith('__new') ? '' : qv('exp-vendor'), mode: qv('exp-mode'),
-    date: qv('exp-date'), dueDate: qv('exp-due'), notes: qv('exp-notes'), at: Date.now() });
+    date: qv('exp-date'), dueDate: qv('exp-due'), notes: qv('exp-notes'), n: qv('exp-n'), at: Date.now() });
 }
 
 /* 5.4.2 (owner's requirements): "What's new" in plain words, newest first: the one source of release notes, bundled in
    the app so it works offline. Each release adds one entry (version, release date, English and Marathi). No popup after
    updates: only an entry marked `intro` (a notable change) shows a small card on Home once, which can be dismissed. */
 const WHATS_NEW = [
+  { v: '6.8.0', date: '2026-12-15', intro: true, en: 'Adding an expense is now one short form for everything: market buys, labour and cooks. Type the amount, tap what it was for, choose paid or credit, and save. For labour you can add how many people came and who sent them; you do not need to plan, book or mark attendance first. “+ Next” saves and keeps the form open, and “Added now” lists what you have entered. Photo, vendor, date, notes and bill number are under More details.', mr: 'खर्च नोंदवणे आता एकाच छोट्या फॉर्ममध्ये: बाजारातील खरेदी, मजूर आणि आचारी. रक्कम लिहा, कशासाठी ते निवडा, दिले की उधार ते निवडा आणि जतन करा. मजुरांसाठी किती जण आले व कोणाकडून ते लिहू शकता; आधी नियोजन, बुकिंग किंवा हजेरीची गरज नाही. “पुढील” दाबल्यावर फॉर्म उघडाच राहतो आणि “आत्ता जोडले” मध्ये नोंदी दिसतात. फोटो, विक्रेता, दिनांक, नोंदी व बिल क्रमांक “आणखी माहिती” मध्ये आहेत.' },
   { v: '6.7.1', date: '2026-12-11', intro: true, en: 'Fixes for Labour & cooks. Workers added without a contractor stay without one. When one contractor has two rates for the same workers, each shift is booked and costed at its own rate. If you remove or lower a cost you have already paid, the app asks first. When the rest is given to several contractors, all their bookings are listed, and they appear in Attendance. Messages are shorter: workers are no longer sent the venue’s cooking, power, water and parking details; cooks, counters and suppliers see only what affects them.', mr: 'मजूर व आचारी विभागातील दुरुस्त्या. ठेकेदाराशिवाय जोडलेले मजूर तसेच राहतात. एकाच ठेकेदाराचे दोन दर असतील तर प्रत्येक शिफ्ट तिच्याच दराने धरली जाते. पैसे दिलेला खर्च काढताना किंवा कमी करताना ॲप आधी विचारते. उरलेले काम अनेक ठेकेदारांना दिल्यास सर्व बुकिंग दिसतात आणि हजेरीतही येतात. संदेश छोटे झाले: मजुरांना ठिकाणची स्वयंपाक, वीज, पाणी व पार्किंगची माहिती जात नाही; आचारी, काउंटर व पुरवठादारांना फक्त त्यांच्या कामाचे दिसते.' },
   { v: '6.7.0', date: '2026-12-11', intro: true, en: 'Labour & cooks on the event page is simpler. One line at the top shows what is pending (not booked, waiting for reply, short). Each contractor has one card with their shifts, cooks and charges, a Send booking button and what you owe them. Switch to By day to see each day. + Add → Workers is one short form: worker type, contractor and rate if you know them, and every day and shift with how many and the reporting time. One Save, then Prepare booking sends those shifts to the contractor. + Add → Cook is one short form too: main or specialist cook, meal, time and, for a specialist, their dishes; a specialist is never sent the whole menu. Record reply: for each shift tap All, Some or None, and book the rest from another contractor. Nothing is counted as attendance or cost until it happens.', mr: 'कार्यक्रमातील मजूर व आचारी विभाग सोपा झाला. वर एका ओळीत बाकी कामे दिसतात (बुक नाही, उत्तराची वाट, कमी). प्रत्येक ठेकेदाराचे एक कार्ड: त्याच्या शिफ्ट, आचारी, खर्च, बुकिंग पाठवा बटण आणि देणे. दिवसानुसार पाहण्याचीही सोय. + जोडा → मजूर: एकाच फॉर्ममध्ये मजूर प्रकार, ठेकेदार व दर (माहीत असल्यास), प्रत्येक दिवस व शिफ्ट, किती व हजर वेळ. एकदा जतन करा, मग बुकिंग तयार करा. उत्तर नोंदवा: सर्व, काही किंवा कोणी नाही निवडा; उरलेले दुसऱ्या ठेकेदाराकडून बुक करा. काम होईपर्यंत हजेरी किंवा खर्च धरला जात नाही.' },
   { v: '6.6.3', date: '2026-12-09', intro: true, en: 'A shift added in the labour Plan now has a Choose contractor button. Pick the contractor and tap Save sheet; the contractor then appears under Orders, ready for Make order, even before anyone has come.', mr: 'मजूर नियोजनात जोडलेल्या शिफ्टला आता “ठेकेदार निवडा” बटण आहे. ठेकेदार निवडा आणि जतन करा; तो ठेकेदार ऑर्डर मध्ये दिसेल, कोणी आले नसले तरी.' },
@@ -8306,16 +8307,54 @@ function usualItems() {
   return [...uses.values()].sort((a, b) => (b.n - a.n) || b.last.localeCompare(a.last)).slice(0, USUAL_ITEMS);
 }
 // 5.5.0: find an item by any name for it; tapping one sets category and item together
+/* 6.8.0 (owner): buying on the go and paying labour take one tap from the first day. After the items you record most come
+   these everyday ones; boys, ghati and cook are always offered (the labour sheet's own lines are not counted as use).
+   An item chosen another way is shown first, so what will be saved is always on screen. */
+const EVERYDAY = [['Raw Material', 'Vegetable – भाजी'], ['Labour', 'Boys – बॉईज'], ['Labour', 'Ghati – घाटी'], ['Labour', 'Cook – स्वयंपाकी'],
+  ['Operations', 'Gas / Cylinder – सिलिंडर'], ['Operations', 'Transport – वाहतूक'], ['Raw Material', 'Milk & Dairy – दूध व दुग्धजन्य पदार्थ'], ['Raw Material', 'Ice – बर्फ']]
+  .map(([cat, head]) => ({ cat, head }));
+function quickItems() {
+  const list = usualItems(), has = i => list.some(x => x.cat === i.cat && x.head === i.head);
+  EVERYDAY.forEach((i, n) => { if (!has(i) && (n < 4 || list.length < 8)) list.push(i); });
+  const now = { cat: qv('exp-cat'), head: qv('exp-head') };
+  if (now.cat && now.head && !has(now)) list.unshift(now);
+  return list;
+}
+const headLabel = head => { const [en, mr] = String(head).split(' – '); return tr(esc(en), esc(mr || en)); };
 function renderExpFind() {
   const hits = findHeads(qv('exp-find'));
   q('exp-find-res').innerHTML = hits.map(h => `<button type="button" class="f-chip" data-qcat="${esc(h.cat)}" data-qhead="${esc(h.head)}">${esc(short(h.head))} <span class="n">${esc(h.cat)}</span></button>`).join('')
-    || (qv('exp-find').trim().length > 1 ? `<span class="meta">${tr('No match: choose the category below', 'सापडले नाही: खालून प्रकार निवडा')}</span>` : '');
+    || (qv('exp-find').trim().length > 1 ? `<span class="meta">${tr('No match: open More details and choose the category', 'सापडले नाही: “आणखी माहिती” उघडून प्रकार निवडा')}</span>` : '');
 }
 function renderItemQuick() {
-  const items = usualItems(), cat = qv('exp-cat'), head = qv('exp-head');
-  q('exp-item-quick-field').hidden = !items.length;
-  q('exp-item-quick').innerHTML = items.map(u =>
-    `<button type="button" class="f-chip" data-qcat="${esc(u.cat)}" data-qhead="${esc(u.head)}" aria-pressed="${u.cat === cat && u.head === head}">${esc(u.head)}</button>`).join('');
+  const cat = qv('exp-cat'), head = qv('exp-head');
+  q('exp-item-quick').innerHTML = quickItems().map(u =>
+    `<button type="button" class="f-chip" data-qcat="${esc(u.cat)}" data-qhead="${esc(u.head)}" aria-pressed="${u.cat === cat && u.head === head}">${headLabel(u.head)}</button>`).join('');
+  syncExpShort();
+}
+
+/* The short form (6.8.0). Who it is from shows for labour (optional) and credit (needed); the number of people shows for a
+   new labour entry and is kept in its notes. The line under "More details" says what is filled in for you there. */
+function syncExpShort() {
+  const m = q('exp-modal'), labour = qv('exp-cat') === 'Labour', credit = q('exp-pay').dataset.value === 'credit';
+  m.classList.toggle('exp-ask-who', labour || credit);
+  q('exp-n-field').hidden = !labour || !!qv('exp-id') || /tips|fee/i.test(qv('exp-head'));
+  q('exp-bills-field').classList.toggle('exp-on', expWork.bills.length > 0);
+  const d = qv('exp-date'), mode = qv('exp-mode'), [en, mr] = String(mode).split(' – ');
+  q('exp-more-sum').innerHTML = tr(`Photo, date, notes. Now: ${d === today() ? 'today' : esc(fmtDate(d))}${credit || !mode ? '' : `, ${esc(en)}`}`,
+    `फोटो, दिनांक, नोंदी. सध्या: ${d === today() ? 'आज' : esc(fmtDate(d))}${credit || !mode ? '' : `, ${esc(mr || en)}`}`);
+}
+function setExpMore(open) {
+  q('exp-modal').classList.toggle('exp-more', open);
+  q('btn-exp-more').setAttribute('aria-expanded', String(open));
+  syncExpShort();
+}
+// Entries saved one after another with "+ Next" while this form is open
+let expAdded = [];
+function renderExpAdded() {
+  q('exp-added').hidden = !expAdded.length;
+  q('exp-added').innerHTML = expAdded.length ? `<div class="title-sm">${tr('Added now', 'आत्ता जोडले')} · ${fmtCurrency(expAdded.reduce((s, x) => s + toPaise(x.amt), 0) / 100)}</div>
+    <div class="meta">${expAdded.map(x => `${esc(short(x.head))} ${fmtCurrency(x.amt)}`).join(' · ')}</div>` : '';
 }
 
 // Compare category / item names ignoring the Marathi half, spacing and case
@@ -8330,7 +8369,7 @@ function setHeadOptions(cat, head = '') {
   const used = new Set(D.expenses.filter(x => catNow(x.cat, x.head) === cat && x.head).map(x => headNow(x.head)));
   const list = headsByUse(cat, head), top = list.filter(h => used.has(h) || h === head), rest = list.filter(h => !top.includes(h));
   const opt = h => `<option value="${esc(h)}"${h === head ? ' selected' : ''}>${esc(h)}</option>`;
-  q('exp-head').innerHTML = top.length && rest.length
+  q('exp-head').innerHTML = !cat ? '<option value="">Choose the category first – आधी प्रकार निवडा</option>' : top.length && rest.length
     ? `<optgroup label="Used before – नेहमीचे">${top.map(opt).join('')}</optgroup><optgroup label="All items – सर्व">${rest.map(opt).join('')}</optgroup>`
     : list.map(opt).join('');
 }
@@ -8404,6 +8443,7 @@ function setExpPay(pay) {
   const credit = pay === 'credit';
   q('exp-mode-field').hidden = credit;
   q('exp-due-field').hidden = !credit;
+  syncExpShort();
   populateVendorSelect(qv('exp-vendor'));
 }
 
@@ -8412,6 +8452,7 @@ function setVendorLabel() {
   const credit = q('exp-pay').dataset.value === 'credit';
   q('exp-vendor-lbl').innerHTML = credit ? 'Owed to – कोणाला देणे <span class="req">*</span>'
     : normal(qv('exp-head')) === 'vendor staff tips' ? 'Whose staff – कोणाचा स्टाफ'
+    : qv('exp-cat') === 'Labour' ? 'From (optional) – कोणाकडून'
     : 'Vendor (optional) – विक्रेता';
 }
 
@@ -8456,7 +8497,10 @@ function openExpModal(arg) {
   q('exp-id').value    = ex?.id || '';
   q('exp-amt').value   = ex?.amt || '';
   populateSelect('exp-ev', ex?.stock ? [{ v: '', l: 'Common stock (no event yet) – साठा' }] : eventOptions(), ex?.stock ? '' : evId);
-  setExpCat(ex?.cat || pre?.cat || last.cat || Object.keys(EXPENSE_HEADS)[0], ex?.head || pre?.head || last.head || '');
+  // 6.8.0: a new entry starts with no item chosen, so last time's item is never saved by mistake
+  setExpCat(ex?.cat || pre?.cat || '', ex?.head || pre?.head || '');
+  q('exp-n').value = pre?.n || '';
+  expAdded = []; renderExpAdded();
   populateSelect('exp-mode', PAY_MODES, ex?.mode || pre?.mode || last.mode || '');
   populateVendorSelect(ex?.venId || pre?.venId || '');
   q('exp-amt').placeholder = arg?.prefill && pre.amt ? `Last time ${fmtCurrency(pre.amt)}` : '0';
@@ -8489,6 +8533,9 @@ function openExpModal(arg) {
   q('btn-save-exp-next').hidden = !!ex;
   clearFieldErrors();
   startExpSession(ex);
+  // Anything already filled in that the short form would hide opens the full form, so nothing is saved unseen
+  setExpMore(!!(ex && !ex.draft) || !!(pre && ((pre.venId && pre.pay !== 'credit' && pre.cat !== 'Labour') || pre.dueDate || pre.notes || pre.purchase || (pre.date && pre.date !== today())))
+    || !!(ex?.draft && (ex.notes || ex.venId)));
   openSheet('exp-modal', endExpSession);
   // Keyboard opens straight onto the amount (focus must happen inside the tap)
   if (!ex || ex.draft) q('exp-amt').focus({ preventScroll: true });
@@ -8551,6 +8598,7 @@ function renderExpBills() {
     `<button type="button" class="bill-add" data-action="bill-cam">${icon('camera', 20)}<span class="t-en">Camera</span><span class="t-mr">कॅमेरा</span></button>` +
     `<button type="button" class="bill-add" data-action="bill-gal">${icon('image', 20)}<span class="t-en">Gallery</span><span class="t-mr">गॅलरी</span></button>`;
   const base = formBase.exp && formBase.exp.id === expWork.id ? formBase.exp : null;
+  syncExpShort();
   q('btn-exp-match').hidden = !(expWork.bills.length && (!base || base.draft) && !base?.split);
 }
 /* 5.5.0: a bill photo whose items were already entered one by one, when the automatic check did not find them: tick
@@ -8670,6 +8718,9 @@ async function saveExpense({ next = false, split = false } = {}) {
   if (base?.stock) delete errors.evId;
   const venId = qv('exp-vendor').startsWith('__new') ? '' : qv('exp-vendor');
   if (pay === 'credit' && !venId) errors['exp-vendor'] = 'Choose who you owe – कोणाला देणे ते निवडा';
+  // What it was for is asked on a new entry (6.8.0), never assumed
+  if ((!base || base.draft) && !(qv('exp-cat') && qv('exp-head'))) errors['exp-find'] = 'Tap what it was for – कशासाठी ते निवडा';
+  if (errors.date) setExpMore(true);
   if (Object.keys(errors).length) {
     // validate() keys errors by field name; map them onto this sheet's inputs
     const map = { evId: 'exp-ev', amt: 'exp-amt', date: 'exp-date' };
@@ -8731,6 +8782,7 @@ async function saveExpense({ next = false, split = false } = {}) {
     additional = true;
   }
   if (!sheetLine) additional = false;
+  const people = q('exp-n-field').hidden ? 0 : Math.max(0, Math.floor(Number(qv('exp-n')) || 0));
   const record = editedRecord(base, {
     ...(!base && expLogi ? { logi: expLogi } : {}),
     ...(!base && expOrder ? { order: expOrder } : {}),
@@ -8745,7 +8797,7 @@ async function saveExpense({ next = false, split = false } = {}) {
     mode:  pay === 'paid' ? qv('exp-mode') : '',
     venId,
     dueDate: pay === 'credit' ? qv('exp-due') : '',
-    notes: qv('exp-notes'),
+    notes: [people ? `${people} people` : '', qv('exp-notes')].filter(Boolean).join(' · '),
     ...(billNo ? { billNo } : {}),
     billIds: expWork.bills.map(b => b.id),
     ...(additional ? { additional: true } : {})
@@ -8778,8 +8830,15 @@ async function saveExpense({ next = false, split = false } = {}) {
     ? `${ev.name} is ${fmtCurrency(pl.overBudget)} over budget – बजेटपेक्षा जास्त` : '';
 
   if (next) {
-    // Keep the event, date, category and payment; clear what changes per entry
-    formBase.exp = null;
+    // Full form: the event, date, item, vendor and payment stay (one bill, many items). Short form (6.8.0): only the event
+    // stays; the next cost starts clean, so it is never put on the last item, contractor or credit by mistake
+    formBase.exp = null; q('exp-id').value = '';
+    expAdded.push({ head: record.head, amt: record.amt }); renderExpAdded();
+    q('exp-n').value = ''; q('exp-find').value = ''; q('exp-find-res').innerHTML = '';
+    if (!q('exp-modal').classList.contains('exp-more')) {
+      expTouched = { item: false, pay: false };
+      setExpCat(''); populateVendorSelect(''); setExpPay('paid'); setExpDue(''); q('exp-billno').value = '';
+    }
     q('exp-amt').value = '';
     q('exp-amt').placeholder = '0';
     q('exp-notes').value = '';
@@ -9899,6 +9958,7 @@ function bindAllEvents() {
   });
   q('exp-due').addEventListener('change', e => setExpDue(e.target.value));
   q('exp-ev').addEventListener('change', updateExpEvHint);
+  q('btn-exp-more').addEventListener('click', () => { setExpMore(true); q('exp-bills-field').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
   q('exp-head').addEventListener('change', () => { expTouched.item = true; populateVendorSelect(qv('exp-vendor')); renderItemQuick(); });
   // One tap: category and item together, exactly as choosing them below would (5.2.0)
   q('exp-find').addEventListener('input', renderExpFind);

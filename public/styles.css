@@ -369,6 +369,12 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 .chips-row[style*="flex-wrap:wrap"] .f-chip, .chips-row.wrap .f-chip { flex-shrink: 1; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: start; padding-block: 6px; }
 /* 5.2.0 Usual items: big enough to read and tap at a glance (44px), long names wrap instead of clipping */
 #exp-item-quick .f-chip { min-height: 44px; font-size: var(--fs-md); padding: 4px var(--s4); flex-shrink: 1; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: start; }
+/* 6.8.0 short expense form: details wait under "More details"; who it is from shows for labour and credit */
+#exp-modal:not(.exp-more) .exp-x:not(.exp-on) { display: none; }
+#exp-modal:not(.exp-more):not(.exp-ask-who) .exp-who { display: none; }
+#exp-modal.exp-more #exp-more-field { display: none; }
+#exp-added { margin-bottom: var(--s3); }
+html[data-lang="both"] #exp-item-quick .t-mr { display: none; }
 #exp-ven-quick .f-chip { flex-shrink: 1; min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: start; padding-block: 6px; }
 .f-chip[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: var(--bg); }
 .f-chip .n { font-weight: 500; }

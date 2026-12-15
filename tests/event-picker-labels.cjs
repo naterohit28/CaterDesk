@@ -33,7 +33,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], vPays: [], expenses: [],
   await p.evaluate(async d => { await (await import('./db.js')).importAllData(d, 'replace'); }, DATA());
   await p.reload(); await p.waitForSelector('#kpi', { state: 'attached' });
   await p.locator('#n-expenses:visible').click(); await p.waitForSelector('#tab-expenses.active');
-  await p.locator('#fab').click(); await p.waitForSelector('#exp-modal.active'); await p.waitForTimeout(300);
+  await p.locator('#fab').click(); await p.waitForSelector('#exp-modal.active'); await p.waitForTimeout(300); await p.locator('#btn-exp-more').click();
 
   await test('expense entry: venue and date, newest first, values still the event IDs', async () => {
     const o = (await opts('#exp-ev')).filter(([v]) => v);
@@ -73,7 +73,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], vPays: [], expenses: [],
   await test('nothing sideways on a 360px phone with the long venue chosen', async () => {
     await p.locator('#vpay-modal [data-action="close-modal"]').first().click(); await p.waitForTimeout(300);
     await p.locator('#n-expenses:visible').click(); await p.waitForTimeout(200);
-    await p.locator('#fab').click(); await p.waitForSelector('#exp-modal.active'); await p.waitForTimeout(300);
+    await p.locator('#fab').click(); await p.waitForSelector('#exp-modal.active'); await p.waitForTimeout(300); await p.locator('#btn-exp-more').click();
     await p.selectOption('#exp-ev', 'L'); await p.waitForTimeout(200);
     const r = await p.evaluate(() => { const s = document.getElementById('exp-ev'), sh = document.querySelector('#exp-modal .sheet');
       return { size: parseFloat(getComputedStyle(s).fontSize), page: document.documentElement.scrollWidth <= innerWidth, sheet: sh.scrollWidth <= sh.clientWidth }; });

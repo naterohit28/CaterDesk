@@ -349,46 +349,48 @@
     <div class="s-handle"></div>
     <div class="s-head"><div class="s-title" id="exp-mtitle">Record expense – खर्च नोंदवा</div><button type="button" class="icon-btn" data-action="close-modal" aria-label="Close"><i data-ic="x"></i></button></div>
     <input type="hidden" id="exp-id">
-    <!-- Ordered for speed: amount (keyboard opens on it), how it was paid, what for. Event, date and
-         payment mode come pre-filled; most entries need only the first three. -->
+    <!-- 6.8.0 (owner, 15 Dec 2026): one short form for every cost. Shown first: amount, what for, paid or credit, event
+         (and who, for labour or credit). Everything marked exp-x waits under "More details"; nothing was removed. -->
+    <div class="card pad" id="exp-added" aria-live="polite" hidden></div>
     <div class="meta" id="exp-split-note" data-nl hidden style="margin-bottom:var(--s2)"></div>
     <div class="meta" id="exp-repair-note" data-nl hidden style="margin-bottom:var(--s2)"></div>
     <div class="field"><label for="exp-amt">Amount ₹ – रक्कम <span class="req">*</span></label><input type="number" id="exp-amt" class="amt-input" placeholder="0" min="1" inputmode="decimal" enterkeyhint="done"></div>
+    <!-- 5.2.0: one tap for the items you record most (category and item together); 6.8.0 adds everyday items and labour. -->
+    <div class="field"><label for="exp-find">What for – कशासाठी</label><input type="search" id="exp-find" maxlength="40" autocomplete="off" enterkeyhint="search" placeholder="e.g. paneer, tempo, waiter">
+      <div class="chips-row" id="exp-find-res" role="group" aria-label="Matching items" aria-live="polite" style="margin:var(--s2) 0 0;padding:0;flex-wrap:wrap"></div></div>
+    <div class="field" id="exp-item-quick-field">
+      <div class="chips-row" id="exp-item-quick" role="group" aria-label="Usual items" style="margin:0;padding:0;flex-wrap:wrap"></div>
+    </div>
+    <div class="field" id="exp-n-field" hidden><label for="exp-n">How many people (optional) – किती जण</label><input type="number" id="exp-n" min="1" max="9999" inputmode="numeric" enterkeyhint="done"></div>
     <div class="field">
       <div class="seg" role="group" aria-label="Payment" id="exp-pay">
         <button type="button" data-pay="paid" aria-pressed="true">Paid now – दिले</button>
         <button type="button" data-pay="credit" aria-pressed="false">On credit – उधार</button>
       </div>
     </div>
-    <div class="field">
+    <!-- One-tap picks for the vendors who usually supply this item (by speciality and past entries).
+         Suggestions only: nothing is chosen until tapped. -->
+    <div class="field exp-who" id="exp-ven-quick-field" hidden>
+      <label>Usual vendor – नेहमीचा विक्रेता</label>
+      <div class="chips-row" id="exp-ven-quick" role="group" aria-label="Usual vendors" style="margin:0;padding:0"></div>
+    </div>
+    <div class="field exp-who"><label for="exp-vendor" id="exp-vendor-lbl">Vendor – विक्रेता</label><select id="exp-vendor"></select></div>
+    <div class="field"><label for="exp-ev">Event – कार्यक्रम <span class="req">*</span></label><select id="exp-ev"></select>
+      <div class="meta" id="exp-ev-hint" data-nl style="margin-top:6px"></div></div>
+    <div class="field" id="exp-more-field">
+      <button type="button" class="btn-sm" id="btn-exp-more" aria-expanded="false">More details – आणखी माहिती</button>
+      <div class="meta" id="exp-more-sum" style="margin-top:6px"></div>
+    </div>
+    <div class="field exp-x" id="exp-bills-field">
       <label>Bill photo – बिल फोटो</label>
       <div class="bill-strip" id="exp-bills"></div>
       <button type="button" class="btn-sm" id="btn-exp-match" hidden style="margin-top:var(--s2)">Items already entered? Attach this bill – आधी नोंदवले?</button>
     </div>
-    <!-- 5.2.0: one tap for the items you record most (category and item together). The category chips and
-         item list below stay for everything else. Labour-sheet entries and order prices are not counted. -->
-    <div class="field"><label for="exp-find">Find item – शोधा</label><input type="search" id="exp-find" maxlength="40" autocomplete="off" enterkeyhint="search" placeholder="e.g. paneer, tempo, waiter">
-      <div class="chips-row" id="exp-find-res" role="group" aria-label="Matching items" aria-live="polite" style="margin:var(--s2) 0 0;padding:0;flex-wrap:wrap"></div></div>
-    <div class="field" id="exp-item-quick-field" hidden>
-      <label>Usual items – नेहमीचे</label>
-      <div class="chips-row" id="exp-item-quick" role="group" aria-label="Usual items" style="margin:0;padding:0;flex-wrap:wrap"></div>
-    </div>
-    <div class="field"><label>Category – प्रकार</label><div class="cat-chips" id="exp-cats" role="group" aria-label="Category"></div><input type="hidden" id="exp-cat"></div>
-    <div class="field"><label for="exp-head">For – कशासाठी</label><select id="exp-head"></select></div>
-    <!-- One-tap picks for the vendors who usually supply this item (by speciality and past entries).
-         Suggestions only: nothing is chosen until tapped. -->
-    <div class="field" id="exp-ven-quick-field" hidden>
-      <label>Usual vendor – नेहमीचा विक्रेता</label>
-      <div class="chips-row" id="exp-ven-quick" role="group" aria-label="Usual vendors" style="margin:0;padding:0"></div>
-    </div>
-    <div class="field"><label for="exp-ev">Event – कार्यक्रम <span class="req">*</span></label><select id="exp-ev"></select>
-      <div class="meta" id="exp-ev-hint" data-nl style="margin-top:6px"></div></div>
-    <div class="f2">
-      <div class="field f-wide"><label for="exp-vendor" id="exp-vendor-lbl">Vendor – विक्रेता</label><select id="exp-vendor"></select></div>
-      <div class="field f-wide" id="exp-mode-field"><label for="exp-mode">Paid by – पद्धत</label><select id="exp-mode"></select></div>
-    </div>
+    <div class="field exp-x"><label>Category – प्रकार</label><div class="cat-chips" id="exp-cats" role="group" aria-label="Category"></div><input type="hidden" id="exp-cat"></div>
+    <div class="field exp-x"><label for="exp-head">Item – वस्तू</label><select id="exp-head"></select></div>
+    <div class="field exp-x" id="exp-mode-field"><label for="exp-mode">Paid by – पद्धत</label><select id="exp-mode"></select></div>
     <!-- Only for credit, and optional: a pay-by date puts it on Home's "Pay vendors" list -->
-    <div class="field" id="exp-due-field" hidden>
+    <div class="field exp-x" id="exp-due-field" hidden>
       <label for="exp-due">Pay by – कधीपर्यंत द्यायचे</label>
       <div class="chips-row" id="exp-due-chips" style="margin:0 0 var(--s2);padding:0">
         <button type="button" class="f-chip" data-due="">No date</button>
@@ -398,14 +400,14 @@
       </div>
       <input type="date" id="exp-due">
     </div>
-    <div class="f2">
+    <div class="f2 exp-x">
       <div class="field"><label for="exp-date">Date – दिनांक <span class="req">*</span></label><input type="date" id="exp-date"></div>
       <div class="field"><label for="exp-notes">Notes – नोंदी</label><input type="text" id="exp-notes" placeholder="Details" enterkeyhint="done"></div>
       <div class="field"><label for="exp-billno">Bill no. – बिल क्र.</label><input type="text" id="exp-billno" maxlength="60" placeholder="If printed" autocomplete="off" enterkeyhint="done"></div>
     </div>
     <div class="s-foot"><div class="btn-row">
       <button type="button" class="btn btn-ghost danger" id="btn-del-exp" hidden>Delete – हटवा</button>
-      <button type="button" class="btn btn-secondary" id="btn-share-exp" hidden>Split bill – वाटा</button>
+      <button type="button" class="btn btn-secondary exp-x" id="btn-share-exp" hidden>Split bill – वाटा</button>
       <button type="button" class="btn btn-secondary" id="btn-save-exp-next">+ Next – पुढील</button>
       <button type="button" class="btn btn-primary" id="btn-save-exp">Save – जतन</button>
     </div></div>

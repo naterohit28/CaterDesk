@@ -89,7 +89,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
     await p.evaluate(async () => { const db = await import('./db.js'); const d = await db.exportAllData(); delete d.manifest;
       d.expenses.push({ id: 'xg', evId: 'E', cat: 'Raw Material', head: 'Vegetable – भाजी', amt: 300, date: d.events[0].date, pay: 'paid', mode: 'UPI', billIds: [] }); await db.importAllData(d, 'replace'); });
     await p.reload(); await p.waitForSelector('#kpi', { state: 'attached' });
-    await p.locator('[data-action="quick"][data-id="expense"]').first().click(); await p.waitForSelector('#exp-modal.active');
+    await p.locator('[data-action="quick"][data-id="expense"]').first().click(); await p.waitForSelector('#exp-modal.active'); await p.locator('#btn-exp-more').click();
     await p.locator('#exp-cats [data-cat="Raw Material"]').click();
     const groups = await p.locator('#exp-head optgroup').evaluateAll(gs => gs.map(g => [g.label, g.children.length]));
     assert.deepEqual(groups.map(g => g[0]), ['Used before – नेहमीचे', 'All items – सर्व']);

@@ -25,7 +25,7 @@ const LONG_MR = 'नमुना श्री महालक्ष्मी आ
           events: [{ id: 'e', name: 'Sample Event', date: new Date().toISOString().slice(0, 10), venue: 'Sample Hall', type: 'Party – पार्टी', billing: 50000, guests: 100, photoIds: [] }],
           vendors: [{ id: 'long', name: n, cat: 'Live Counter', specialty: 'Ice Cream' }, { id: 'short', name: 'Sample Kulfi', cat: 'Live Counter', specialty: 'Ice Cream' }] }); }, name);
       await p.reload(); await p.waitForSelector('#kpi .card');
-      await p.locator('[data-action="quick"][data-id="expense"]').click(); await p.waitForSelector('#exp-modal.active');
+      await p.locator('[data-action="quick"][data-id="expense"]').click(); await p.waitForSelector('#exp-modal.active'); await p.locator('#btn-exp-more').click();
       await p.locator('#exp-cats [data-cat="Live Counter"]').click();
       await p.locator('#exp-head').selectOption(await headFor());
       const chip = p.locator('#exp-ven-quick [data-ven="long"]');

@@ -32,7 +32,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [],
 
   await test('new entries offer Milk & Dairy and Ice; the retired items are not offered', async () => {
     await load(DATA());
-    await p.locator('[data-action="quick"][data-id="expense"]').first().click(); await p.waitForSelector('#exp-modal.active');
+    await p.locator('[data-action="quick"][data-id="expense"]').first().click(); await p.waitForSelector('#exp-modal.active'); await p.locator('#btn-exp-more').click();
     await p.locator('#exp-cats [data-cat="Raw Material"]').click();
     let o = await options(); assert.ok(o.includes(MILK) && o.includes(ICE), 'both new items'); assert.ok(!o.includes(OLD) && !o.includes(PANEER), 'no retired items');
     assert.ok(o.includes('Water – पाणी') && o.includes('Oil / Ghee'), 'water and oil/ghee stay separate');
@@ -43,7 +43,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [],
   await test('usual items count "Paneer / Dairy" as Milk & Dairy and "Ice Blocks" as Ice; never offer "Ice + Milk"', async () => {
     await p.locator('#exp-cats [data-cat="Raw Material"]').click();
     const chips = await p.locator('#exp-item-quick [data-qhead]').evaluateAll(bs => bs.map(b => b.dataset.qhead));
-    assert.deepEqual(chips, [MILK, ICE]);
+    assert.deepEqual(chips.slice(0, 2), [MILK, ICE]); assert.ok(!chips.includes(OLD) && !chips.includes(PANEER) && !chips.includes(BLOCKS));   // everyday items follow (6.8.0)
     await p.locator(`#exp-item-quick [data-qhead="${MILK}"]`).click(); await p.waitForTimeout(150);
     assert.match(await p.locator('#exp-ven-quick').innerText(), /Sample Dairy/, 'the dairy supplier (speciality Paneer / Dairy) is the usual vendor');
     await p.locator(`#exp-item-quick [data-qhead="${ICE}"]`).click(); await p.waitForTimeout(150);

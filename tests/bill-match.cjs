@@ -26,7 +26,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [],
   const snap = async () => { const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.locator('[data-action="snap"]').first().click()]);
     await fc.setFiles({ name: 'bill.png', mimeType: 'image/png', buffer: png }); await p.waitForSelector('[data-action="fill-draft"]'); };
   const fillIn = async amt => {
-    await p.locator('[data-action="fill-draft"]').first().click(); await p.waitForSelector('#exp-modal.active');
+    await p.locator('[data-action="fill-draft"]').first().click(); await p.waitForSelector('#exp-modal.active'); await p.locator('#btn-exp-more').click();
     await p.fill('#exp-amt', String(amt)); await p.selectOption('#exp-ev', 'E');
     await p.locator('#exp-cats [data-cat="Live Counter"]').click(); await p.selectOption('#exp-head', STARTER); await p.selectOption('#exp-vendor', 'vs'); };
   await p.goto(BASE_URL); await p.waitForSelector('#kpi', { state: 'attached' });
