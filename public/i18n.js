@@ -129,6 +129,11 @@ const HI = {
   'Quote': 'Quotation',
   'Received by': 'Kaise mila',
   'Who does it': 'Kaun karega',
+  // Items on the expense buttons (6.8.1); Boys, Ghati and Cook are said the same way
+  'Grocery': 'Kirana', 'Other Grocery': 'Aur kirana', 'Vegetable': 'Sabzi', 'Fruits': 'Phal', 'Water': 'Paani', 'Milk & Dairy': 'Doodh-dahi', 'Ice': 'Baraf',
+  'Pickle': 'Achaar', 'Sweet': 'Mithai', 'Dry Fruits': 'Mewa', 'Spices / Masala': 'Masale', 'Oil / Ghee': 'Tel / ghee', 'Coconut': 'Nariyal', 'Eggs': 'Ande',
+  'Gas / Cylinder': 'Gas cylinder', 'Transport': 'Gaadi bhada', 'Water Tanker': 'Paani tanker', 'Rented Material': 'Kiraye ka saaman',
+  'New Utensils': 'Naye bartan', 'Flowers / Decoration': 'Phool / sajawat', 'Cleaner / Washing': 'Safai / dhulai', 'Electricity Bill': 'Bijli bill', 'Rent': 'Kiraya',
 };
 /* Hindi (Devanagari), keyed by the English text exactly as the app shows it */
 const HD = {
@@ -172,6 +177,14 @@ const HD = {
   'Search': 'खोजें', 'Close': 'बंद करें', 'Done': 'हो गया', 'Next': 'आगे', 'Back': 'पीछे', 'Yes': 'हाँ', 'No': 'नहीं',
   'Total': 'कुल', 'Due': 'देना', 'Balance': 'बाकी', 'Client': 'ग्राहक', 'Upcoming': 'आने वाले', 'Past': 'पुराने', 'All': 'सब',
   'Open order': 'ऑर्डर खोलें', 'Make order': 'ऑर्डर बनाएँ', 'Mark sent': 'भेजा हुआ मानें', 'Not sent yet': 'अभी नहीं भेजा',
+  // Items on the expense buttons (6.8.1)
+  'Grocery': 'किराना', 'Other Grocery': 'और किराना', 'Vegetable': 'सब्ज़ी', 'Fruits': 'फल', 'Juice': 'जूस', 'Water': 'पानी', 'Milk & Dairy': 'दूध-दही', 'Ice': 'बर्फ़', 'Bread': 'ब्रेड',
+  'Pickle': 'अचार', 'Sweet': 'मिठाई', 'Dry Fruits': 'मेवा', 'Spices / Masala': 'मसाले', 'Oil / Ghee': 'तेल / घी', 'Banana Leaves': 'केले के पत्ते', 'Coconut': 'नारियल',
+  'Papad / Fryums': 'पापड़', 'Farsan / Namkeen': 'नमकीन', 'Eggs': 'अंडे', 'Bakery': 'बेकरी', 'Ice Cream': 'आइसक्रीम',
+  'Boys': 'बॉयज़', 'Ghati': 'घाटी', 'Cook': 'रसोइया', 'Chinese Cook': 'चाइनीज़ रसोइया', 'Specialist Cook': 'स्पेशल रसोइया', 'Helper Staff': 'हेल्पर', 'Cleaner / Washing': 'सफ़ाई / धुलाई',
+  'Supervisor': 'सुपरवाइज़र', 'Manager': 'मैनेजर', 'House Keeping': 'हाउसकीपिंग', 'Security': 'सिक्योरिटी', 'Gas / Cylinder': 'गैस सिलेंडर', 'Transport': 'गाड़ी भाड़ा', 'Fuel / Diesel': 'डीज़ल',
+  'Rented Material': 'किराए का सामान', 'Disposable': 'डिस्पोज़ेबल', 'New Utensils': 'नए बर्तन', 'Generator / Power': 'जनरेटर / बिजली', 'Water Tanker': 'पानी टैंकर',
+  'Charcoal / Firewood': 'कोयला / लकड़ी', 'Flowers / Decoration': 'फूल / सजावट', 'Cleaning Material': 'सफ़ाई का सामान', 'Rent': 'किराया', 'Electricity Bill': 'बिजली बिल',
 };
 const hd = s => Object.hasOwn(HD, s) ? HD[s] : s;
 const hi = s => Object.hasOwn(HI, s) ? HI[s] : s;

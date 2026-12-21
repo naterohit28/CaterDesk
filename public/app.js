@@ -29,7 +29,7 @@ import * as LO from './labour-orders.js';
 import { DRIVE_CLIENT_ID, DRIVE_ORIGINS } from './drive-config.js';
 
 // Shown in Settings; bump with each release so the phone can confirm which code it runs
-const APP_BUILD = '6.8.0';
+const APP_BUILD = '6.8.1';
 
 /* ── STATE ───────────────────────────────────────── */
 // drafts: bills snapped but not filled in yet. Stored in the expenses store with
@@ -363,6 +363,7 @@ function saveExpSnapshot() {
    the app so it works offline. Each release adds one entry (version, release date, English and Marathi). No popup after
    updates: only an entry marked `intro` (a notable change) shows a small card on Home once, which can be dismissed. */
 const WHATS_NEW = [
+  { v: '6.8.1', date: '2026-12-15', intro: true, en: 'Add expense is quicker on the phone: the item buttons now come right under the amount, so you can tap Vegetable or Boys while the number keyboard is open. After + Next, “Added now” shows at the top without a message covering it. In Hindi and Hinglish the item names are now in your language too.', mr: 'फोनवर खर्च नोंदवणे आणखी सोपे: वस्तूंची बटणे आता रकमेच्या लगेच खाली आहेत, त्यामुळे अंकांचा कीबोर्ड उघडा असतानाही “भाजी” किंवा “बॉईज” निवडता येते. “पुढील” नंतर “आत्ता जोडले” वर स्पष्ट दिसते. हिंदी आणि Hinglish मध्ये वस्तूंची नावेही आता त्या भाषेत आहेत.' },
   { v: '6.8.0', date: '2026-12-15', intro: true, en: 'Adding an expense is now one short form for everything: market buys, labour and cooks. Type the amount, tap what it was for, choose paid or credit, and save. For labour you can add how many people came and who sent them; you do not need to plan, book or mark attendance first. “+ Next” saves and keeps the form open, and “Added now” lists what you have entered. Photo, vendor, date, notes and bill number are under More details.', mr: 'खर्च नोंदवणे आता एकाच छोट्या फॉर्ममध्ये: बाजारातील खरेदी, मजूर आणि आचारी. रक्कम लिहा, कशासाठी ते निवडा, दिले की उधार ते निवडा आणि जतन करा. मजुरांसाठी किती जण आले व कोणाकडून ते लिहू शकता; आधी नियोजन, बुकिंग किंवा हजेरीची गरज नाही. “पुढील” दाबल्यावर फॉर्म उघडाच राहतो आणि “आत्ता जोडले” मध्ये नोंदी दिसतात. फोटो, विक्रेता, दिनांक, नोंदी व बिल क्रमांक “आणखी माहिती” मध्ये आहेत.' },
   { v: '6.7.1', date: '2026-12-11', intro: true, en: 'Fixes for Labour & cooks. Workers added without a contractor stay without one. When one contractor has two rates for the same workers, each shift is booked and costed at its own rate. If you remove or lower a cost you have already paid, the app asks first. When the rest is given to several contractors, all their bookings are listed, and they appear in Attendance. Messages are shorter: workers are no longer sent the venue’s cooking, power, water and parking details; cooks, counters and suppliers see only what affects them.', mr: 'मजूर व आचारी विभागातील दुरुस्त्या. ठेकेदाराशिवाय जोडलेले मजूर तसेच राहतात. एकाच ठेकेदाराचे दोन दर असतील तर प्रत्येक शिफ्ट तिच्याच दराने धरली जाते. पैसे दिलेला खर्च काढताना किंवा कमी करताना ॲप आधी विचारते. उरलेले काम अनेक ठेकेदारांना दिल्यास सर्व बुकिंग दिसतात आणि हजेरीतही येतात. संदेश छोटे झाले: मजुरांना ठिकाणची स्वयंपाक, वीज, पाणी व पार्किंगची माहिती जात नाही; आचारी, काउंटर व पुरवठादारांना फक्त त्यांच्या कामाचे दिसते.' },
   { v: '6.7.0', date: '2026-12-11', intro: true, en: 'Labour & cooks on the event page is simpler. One line at the top shows what is pending (not booked, waiting for reply, short). Each contractor has one card with their shifts, cooks and charges, a Send booking button and what you owe them. Switch to By day to see each day. + Add → Workers is one short form: worker type, contractor and rate if you know them, and every day and shift with how many and the reporting time. One Save, then Prepare booking sends those shifts to the contractor. + Add → Cook is one short form too: main or specialist cook, meal, time and, for a specialist, their dishes; a specialist is never sent the whole menu. Record reply: for each shift tap All, Some or None, and book the rest from another contractor. Nothing is counted as attendance or cost until it happens.', mr: 'कार्यक्रमातील मजूर व आचारी विभाग सोपा झाला. वर एका ओळीत बाकी कामे दिसतात (बुक नाही, उत्तराची वाट, कमी). प्रत्येक ठेकेदाराचे एक कार्ड: त्याच्या शिफ्ट, आचारी, खर्च, बुकिंग पाठवा बटण आणि देणे. दिवसानुसार पाहण्याचीही सोय. + जोडा → मजूर: एकाच फॉर्ममध्ये मजूर प्रकार, ठेकेदार व दर (माहीत असल्यास), प्रत्येक दिवस व शिफ्ट, किती व हजर वेळ. एकदा जतन करा, मग बुकिंग तयार करा. उत्तर नोंदवा: सर्व, काही किंवा कोणी नाही निवडा; उरलेले दुसऱ्या ठेकेदाराकडून बुक करा. काम होईपर्यंत हजेरी किंवा खर्च धरला जात नाही.' },
@@ -8323,7 +8324,7 @@ function quickItems() {
 const headLabel = head => { const [en, mr] = String(head).split(' – '); return tr(esc(en), esc(mr || en)); };
 function renderExpFind() {
   const hits = findHeads(qv('exp-find'));
-  q('exp-find-res').innerHTML = hits.map(h => `<button type="button" class="f-chip" data-qcat="${esc(h.cat)}" data-qhead="${esc(h.head)}">${esc(short(h.head))} <span class="n">${esc(h.cat)}</span></button>`).join('')
+  q('exp-find-res').innerHTML = hits.map(h => `<button type="button" class="f-chip" data-qcat="${esc(h.cat)}" data-qhead="${esc(h.head)}">${headLabel(h.head)} <span class="n">${esc(h.cat)}</span></button>`).join('')
     || (qv('exp-find').trim().length > 1 ? `<span class="meta">${tr('No match: open More details and choose the category', 'सापडले नाही: “आणखी माहिती” उघडून प्रकार निवडा')}</span>` : '');
 }
 function renderItemQuick() {
@@ -8353,8 +8354,8 @@ function setExpMore(open) {
 let expAdded = [];
 function renderExpAdded() {
   q('exp-added').hidden = !expAdded.length;
-  q('exp-added').innerHTML = expAdded.length ? `<div class="title-sm">${tr('Added now', 'आत्ता जोडले')} · ${fmtCurrency(expAdded.reduce((s, x) => s + toPaise(x.amt), 0) / 100)}</div>
-    <div class="meta">${expAdded.map(x => `${esc(short(x.head))} ${fmtCurrency(x.amt)}`).join(' · ')}</div>` : '';
+  q('exp-added').innerHTML = expAdded.length ? `<b>${tr('Added now', 'आत्ता जोडले')} · ${fmtCurrency(expAdded.reduce((s, x) => s + toPaise(x.amt), 0) / 100)}</b>: `
+    + [...expAdded].reverse().map(x => `<span class="it">${headLabel(x.head)} ${fmtCurrency(x.amt)}</span>`).join(' · ') : '';
 }
 
 // Compare category / item names ignoring the Marathi half, spacing and case
@@ -8725,6 +8726,8 @@ async function saveExpense({ next = false, split = false } = {}) {
     // validate() keys errors by field name; map them onto this sheet's inputs
     const map = { evId: 'exp-ev', amt: 'exp-amt', date: 'exp-date' };
     showFieldErrors(Object.fromEntries(Object.entries(errors).map(([k, v]) => [map[k] || k, v])));
+    // Only the item is missing: go to its buttons, not the search box, whose keyboard would cover them (6.8.1)
+    if (Object.keys(errors).join() === 'exp-find') q('exp-item-quick').querySelector('button')?.focus({ preventScroll: true });
     return;
   }
 
@@ -8847,7 +8850,8 @@ async function saveExpense({ next = false, split = false } = {}) {
     q('exp-ev').disabled = false;   // the next entry is an ordinary expense: its event can be chosen (a purchase's bill locked it)
     updateExpEvHint();
     q('exp-amt').focus({ preventScroll: true });
-    showToast(over ? `Saved · ${over}` : `Saved ${fmtCurrency(record.amt)} · add the next – पुढील खर्च`, over ? 'error' : 'success');
+    // "Added now" at the top says it is saved; a message over the form would cover that and the amount (6.8.1)
+    if (over) showToast(`Saved · ${over}`, 'error');
     return;
   }
   // "Split bill" on a new entry: saved first, then straight on to dividing it between events or stock
@@ -9968,7 +9972,7 @@ function bindAllEvents() {
   });
   q('exp-item-quick').addEventListener('click', e => {
     const b = e.target.closest('[data-qcat]'); if (!b) return;
-    expTouched.item = true; setExpCat(b.dataset.qcat, b.dataset.qhead);
+    expTouched.item = true; setExpCat(b.dataset.qcat, b.dataset.qhead); onFieldEdited({ target: q('exp-find') });
   });
   // Tapping a usual-vendor button picks that vendor (tap again to clear)
   q('exp-ven-quick').addEventListener('click', e => {
