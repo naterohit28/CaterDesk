@@ -498,6 +498,27 @@ export function quoteSuperseded(ev, q) {
 /* The event's bill is the business's income before GST. GST (from an accepted quote) is added to what the client owes,
    never to income or contribution. */
 export const gstPaise = ev => toPaise(ev?.gst?.amount || 0);
+/* 6.8.2: when the bill changes after the quote was accepted (extra plates, a new total), its GST changes with it, at
+   the rate and on the part of the bill the owner chose in that quote. GST on the whole quote stays on the whole bill;
+   GST on a part (say meals only) keeps the same untaxed amount. A discount, waiver or write-off at settlement never
+   changes GST by itself (the accountant reviews it), so it is not taken off here either.
+   Returns { gst } to save with the new bill, or {} when nothing changes. Events are never changed by just opening them. */
+export function gstForBill(ev, to) {
+  const g = ev?.gst, toP = toPaise(to || 0), fromP = toPaise(ev?.billing || 0);
+  if (!g || !(Number(g.rate) > 0) || !(toP > 0) || toP === fromP) return {};
+  const quote = (ev.quotes || []).find(x => x.status === 'accepted' && x.gst && `Quote v${x.v}` === g.from);
+  const quoteP = quote ? quoteTotal(quote).totalP : 0, taxedP = toPaise(g.taxable || 0);
+  let nextP;
+  if (quote ? toPaise(quote.gst.taxable || 0) === quoteP : taxedP === fromP) {
+    const waivedP = (ev.billChanges || []).filter(c => SETTLE_KINDS[c.kind] && (!quote?.acceptedAt || c.at >= quote.acceptedAt))
+      .reduce((s, c) => s + toPaise(c.from) - toPaise(c.to), 0);
+    nextP = toP + waivedP;
+  } else if (fromP > 0) nextP = taxedP + toP - fromP;
+  else if (quote) nextP = toPaise(quote.gst.taxable || 0) + toP - quoteP;   // the bill was cleared and is set again
+  else return {};
+  nextP = Math.max(0, nextP);
+  return { gst: { ...g, taxable: fromPaise(nextP), amount: fromPaise(Math.round(nextP * Number(g.rate) / 100)) } };
+}
 // A bill of 0 means "not set yet" (4.28.2): the form refuses 0 and every bill before 4.28.2 was at least ₹1, so a set
 // bill is never 0. An event without a bill has no contribution, margin, settlement or payment plan until it is set.
 // A bill brought to 0 by a recorded change (a full waiver or write-off at settlement) is a known ₹0 bill: its loss
@@ -1188,6 +1209,16 @@ export const fromPaise = p => p / 100;
 export const sumRupees = (list, get = x => x.amt) => fromPaise(list.reduce((s, x) => s + toPaise(get(x)), 0));
 
 /* ── BUSINESS CALCULATIONS ───────────────────────── */
+// When a record was entered, from its own id (`CP_1797879963000_ab12`); 0 when the id does not say (older imports)
+export const enteredAt = id => Number(/_(\d{13})_/.exec(String(id || ''))?.[1]) || 0;
+/* What the client had paid once `p` was recorded, for its receipt (6.8.2): every payment entered up to then, whatever
+   date is written on it, so the newest receipt always agrees with the event page. An older payment's receipt still
+   leaves out later ones. Records that do not say when they were entered go by their date, as before. */
+export function receivedUpTo(p, cPays) {
+  const at = enteredAt(p.id);
+  return sumRupees(cPays.filter(x => x.id === p.id || (x.evId === p.evId && (at && enteredAt(x.id) ? enteredAt(x.id) <= at
+    : x.date < p.date || (x.date === p.date && x.id <= p.id)))));
+}
 export function calcEventReceived(eventId, cPays) {
   return sumRupees(cPays.filter(p => p.evId === eventId));
 }
@@ -1208,10 +1239,11 @@ export function calcEventPL(ev, cPays, expenses) {
   // Per-plate figures need a guest count; budget figures need an expected cost
   const guests   = eventGuests(ev);   // the meals' own guest numbers when set (4.31.18)
   const budget   = Number(ev.budget) || 0;
-  const perPlate = n => guests ? Math.round(n / guests) : null;
+  const plates   = eventPlates(ev);   // every meal's plates (6.8.2)
+  const perPlate = n => plates ? Math.round(n / plates) : null;
   return {
     received, expTotal, pending, profit, margin, pctPaid,
-    guests, billPerPlate: perPlate(ev.billing), costPerPlate: perPlate(expTotal), profitPerPlate: perPlate(profit),
+    guests, plates, billPerPlate: perPlate(ev.billing), costPerPlate: perPlate(expTotal), profitPerPlate: perPlate(profit),
     budget, budgetUsed: budget ? Math.round(expTotal / budget * 100) : null, overBudget: budget ? expTotal - budget : 0
   };
 }
@@ -1232,23 +1264,23 @@ export function costByCategory(events, expenses) {
 
 // "Usual" comes only from reconciled events (`done`: their ids), whose costs are known to be complete
 export function costVsUsual(ev, events, costs, done = new Set()) {
-  const guests = eventGuests(ev);
+  const own = eventPlates(ev);
   const mine = costs.get(ev.id);
-  if (ev.outsourced || !guests || !mine) return null;
-  const usable = e => e.id !== ev.id && !e.outsourced && eventGuests(e) > 0 && costs.has(e.id) && done.has(e.id);
+  if (ev.outsourced || !own || !mine) return null;
+  const usable = e => e.id !== ev.id && !e.outsourced && eventPlates(e) > 0 && costs.has(e.id) && done.has(e.id);
   let peers = ev.menu ? events.filter(e => usable(e) && e.menu === ev.menu) : [];
   let basis = peers.length ? 'menu' : 'type';
   if (!peers.length) peers = events.filter(e => usable(e) && e.type === ev.type);
   if (!peers.length) return null;
-  const plates = peers.reduce((s, e) => s + eventGuests(e), 0);
+  const plates = peers.reduce((s, e) => s + eventPlates(e), 0);
   const usual = new Map();
   for (const e of peers) for (const [cat, amt] of costs.get(e.id)) usual.set(cat, (usual.get(cat) || 0) + amt);
   const cats = new Set([...mine.keys(), ...usual.keys()]);
   const rows = [...cats].map(cat => {
-    const m = Math.round((mine.get(cat) || 0) / guests), u = Math.round((usual.get(cat) || 0) / plates);
+    const m = Math.round((mine.get(cat) || 0) / own), u = Math.round((usual.get(cat) || 0) / plates);
     return { cat, mine: m, usual: u, diff: m - u, pct: u ? Math.round((m - u) / u * 100) : null };
   }).sort((a, b) => b.diff - a.diff);
-  return { basis, n: peers.length, guests, rows };
+  return { basis, n: peers.length, plates: own, rows };
 }
 
 /* Vendor spend per guest: for each vendor and item, what you paid per plate at their latest event against
@@ -1257,7 +1289,7 @@ export function costVsUsual(ev, events, costs, done = new Set()) {
    look like a change); outsourced events and events without guests are left out. Flags rises of 8%+. */
 export function priceCreep(expenses, events, minPct = 8) {
   const done = reconciledIds(events, expenses);
-  const evs = new Map(events.filter(e => eventGuests(e) > 0 && !e.outsourced && done.has(e.id)).map(e => [e.id, e]));
+  const evs = new Map(events.filter(e => eventPlates(e) > 0 && !e.outsourced && done.has(e.id)).map(e => [e.id, e]));
   const sums = new Map();   // venId|head → Map evId → amount
   for (const x of expenses) {
     if (!x.venId || !x.head || !evs.has(x.evId)) continue;
@@ -1267,7 +1299,7 @@ export function priceCreep(expenses, events, minPct = 8) {
   }
   const out = [];
   for (const [k, byEv] of sums) {
-    const rows = [...byEv].map(([evId, amt]) => ({ ev: evs.get(evId), pp: amt / eventGuests(evs.get(evId)) }))
+    const rows = [...byEv].map(([evId, amt]) => ({ ev: evs.get(evId), pp: amt / eventPlates(evs.get(evId)) }))
       .sort((a, b) => a.ev.date.localeCompare(b.ev.date));
     if (rows.length < 2) continue;
     const latest = rows.at(-1), before = rows.slice(0, -1);
@@ -1289,8 +1321,8 @@ export function menuCostPerPlate(menuId, events, expenses, excludeId = '') {
   for (const x of expenses) if (!x.draft) spent.set(x.evId, (spent.get(x.evId) || 0) + toPaise(x.amt));
   let guests = 0, cost = 0, n = 0;
   for (const e of events) {
-    if (e.menu !== menuId || e.id === excludeId || e.outsourced || !(eventGuests(e) > 0) || !spent.get(e.id) || !done.has(e.id)) continue;
-    guests += eventGuests(e); cost += spent.get(e.id); n++;
+    if (e.menu !== menuId || e.id === excludeId || e.outsourced || !(eventPlates(e) > 0) || !spent.get(e.id) || !done.has(e.id)) continue;
+    guests += eventPlates(e); cost += spent.get(e.id); n++;
   }
   return n ? { n, perPlate: Math.round(fromPaise(cost) / guests) } : null;
 }
@@ -1332,6 +1364,19 @@ export const eventGuests = ev => {
   const own = meals.map(m => Number(plan[m]?.guests) || 0).filter(g => g > 0);
   return own.length ? Math.max(...own) : Number(ev?.guests) || 0;
 };
+/* The plates an event served, for every per-plate figure (6.8.2, owner 22 Dec 2026): each meal's own guests added up
+   (lunch 800 + dinner 500 = 1,300 plates), a meal served again, and extra plates the client approved. How many people
+   came is still eventGuests(). Without meal guests, the event's own number as before. */
+export const eventPlates = ev => {
+  const plan = ev?.mealPlan || {};
+  const meals = Array.isArray(ev?.meals) && ev.meals.length ? ev.meals : Object.keys(plan);
+  const own = meals.reduce((s, m) => s + (Number(plan[m]?.guests) || 0), 0);
+  const base = own || Number(ev?.guests) || 0; if (!base) return 0;
+  const again = own ? eventServices(ev).services.filter(s => !s.main && s.meal).reduce((s, x) => s + (Number(x.guests) || 0), 0) : 0;
+  const extra = Object.entries(ev.guestCounts || {}).filter(([k]) => ev.meals?.length ? ev.meals.includes(k) : k === 'all')
+    .reduce((s, [k]) => s + guestCountStatus(ev, k).accepted, 0);
+  return base + again + extra;
+};
 function sources(list) {
   const ds = list.map(e => e.date).filter(Boolean).sort();
   return { n: list.length, from: ds[0] || '', to: ds.at(-1) || '', ids: list.map(e => e.id), names: [...list].sort((a, b) => (b.date || '').localeCompare(a.date || '')).map(e => e.name) };
@@ -1340,21 +1385,21 @@ export function pastSuggestions(ev, events, expenses) {
   const done = reconciledIds(events, expenses);
   const pool = events.filter(e => e.id !== ev.id && done.has(e.id) && !e.outsourced);
   const costOf = id => expenses.filter(x => x.evId === id && !x.draft).reduce((s, x) => s + toPaise(x.amt), 0) / 100;
-  const out = [], guests = eventGuests(ev);
+  const out = [], guests = eventGuests(ev), plates = eventPlates(ev);
   // 1–2: comparable events – same menu, else same type; a similar size (half to double the guests)
   const sized = e => { const g = eventGuests(e); return g > 0 && (!guests || (g >= guests / 2 && g <= guests * 2)); };
   let basis = 'menu', comps = ev.menu ? pool.filter(e => e.menu === ev.menu && sized(e)) : [];
   if (comps.length < 2) { basis = 'type'; comps = pool.filter(e => e.type === ev.type && sized(e)); }
   if (comps.length >= 2) {
-    const cpp = comps.map(e => costOf(e.id) / eventGuests(e));
+    const cpp = comps.map(e => costOf(e.id) / eventPlates(e));
     const perPlate = Math.round(median(cpp));
-    out.push({ key: 'cost', kind: 'cost', basis, perPlate, total: guests ? perPlate * guests : 0, src: sources(comps) });
+    out.push({ key: 'cost', kind: 'cost', basis, perPlate, total: plates ? perPlate * plates : 0, src: sources(comps) });
     // The selling price learns only from events sold at their price: a bill lowered at settlement by a waiver, an
     // agreed discount or a write-off is not what the event sells for (owner's rule, 19 Nov audit). Their costs above
     // still count. A discount written into the quote is part of the agreed price, so that event still counts.
     const sold = comps.filter(e => !(e.billChanges || []).some(c => SETTLE_KINDS[c.kind]));
     if (sold.length >= 2) {
-      const bpp = sold.map(e => Number(e.billing) / eventGuests(e));
+      const bpp = sold.map(e => Number(e.billing) / eventPlates(e));
       const margins = sold.filter(e => e.billing > 0).map(e => (e.billing - costOf(e.id)) / e.billing * 100);
       out.push({ key: 'price', kind: 'price', basis, perPlate: Math.round(median(bpp)), margin: margins.length ? Math.round(median(margins)) : null, src: sources(sold) });
     }
@@ -1674,7 +1719,11 @@ export function closureReport(ev, { events = [], expenses = [], cPays = [], vPay
 /* A bill is one credit purchase, or every part of one shared bill (same `split.id`), owed once. A vendor payment
    marked for a bill (`billKey`) settles that bill first; anything over it, and every unmarked payment or credit
    note, settles that vendor's oldest bills first. Overpaying leaves an advance (balance below zero), never a
-   hidden negative bill. */
+   hidden negative bill.
+   6.8.2: a payment settles the bills that were entered when it was made, and stays there. A bill entered later, even
+   with an earlier date, only takes what was still left over as an advance; it never takes a payment away from a bill
+   (and event) already settled. Records that do not say when they were entered count as before: bills as known all
+   along, payments as made last. */
 export const billKeyOf = x => x.split?.id || x.id;
 function settle(expenses, vPays) {
   const byVendor = new Map();
@@ -1683,22 +1732,28 @@ function settle(expenses, vPays) {
     const vId = String(x.venId).trim(), k = billKeyOf(x);
     if (!byVendor.has(vId)) byVendor.set(vId, new Map());
     const bills = byVendor.get(vId);
-    if (!bills.has(k)) bills.set(k, { key: k, venId: vId, parts: [], owedP: 0, date: x.date || '' });
-    const b = bills.get(k); b.parts.push(x); b.owedP += toPaise(x.amt || 0); if ((x.date || '') < b.date) b.date = x.date || '';
+    if (!bills.has(k)) bills.set(k, { key: k, venId: vId, parts: [], owedP: 0, date: x.date || '', at: Infinity });
+    const b = bills.get(k); b.parts.push(x); b.owedP += toPaise(x.amt || 0); if ((x.date || '') < b.date) b.date = x.date || ''; b.at = Math.min(b.at, enteredAt(x.id));
   }
   const out = [];
   for (const [venId, bills] of byVendor) {
     const list = [...bills.values()].sort((a, b) => a.date.localeCompare(b.date) || a.key.localeCompare(b.key));
     for (const b of list) b.leftP = b.owedP;
-    let pool = 0;
+    const steps = list.map(b => ({ at: b.at, b }));
     for (const p of vPays) {
       if (String(p.venId ?? '').trim() !== venId) continue;
       let amtP = toPaise(Number(p.amt) || 0);
       const target = p.billKey && bills.get(p.billKey);
       if (target) { const use = Math.min(amtP, target.leftP); target.leftP -= use; amtP -= use; }
-      pool += amtP;
+      if (amtP > 0) steps.push({ at: enteredAt(p.id) || Infinity, amtP });
     }
-    for (const b of list) { const use = Math.min(pool, b.leftP); b.leftP -= use; pool -= use; }
+    // In the order they were entered (a bill before a payment of the same moment)
+    steps.sort((x, y) => x.at === y.at ? (x.b ? 0 : 1) - (y.b ? 0 : 1) : x.at - y.at);
+    let pool = 0; const known = new Set();
+    for (const s of steps) {
+      if (s.b) known.add(s.b); else pool += s.amtP;
+      for (const b of list) if (known.has(b)) { const use = Math.min(pool, b.leftP); b.leftP -= use; pool -= use; }
+    }
     out.push(...list);
   }
   return out;

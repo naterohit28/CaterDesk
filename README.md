@@ -4,7 +4,7 @@
 
 An offline-first app for catering events, expenses, vendor credit, client collections, menus and vendor orders. Business records stay in the device's browser storage; the hosted app also sends limited error diagnostics to its server.
 
-**Current source and hosted web build: v6.8.1.** Documentation checked on **15 December 2026**.
+**Current source and hosted web build: v6.8.2.** Documentation checked on **22 December 2026**.
 
 **Development status: Active — focused improvements (from v5.2.0).** v5.0.0 was the stable internal release (the owner's full 25-check event test passed on their Android phone, the owner confirmed the installed app, and the money is checked against hand-worked figures); 5.1.x then fixed defects found in use. Since the owner's development directive of 26 Nov 2026, small recording-first improvements ship one at a time, each in its own reviewed PR with tests, following [AGENTS.md](AGENTS.md) and the [product roadmap](docs/PRODUCT_ROADMAP.md). Financial rules, stored data and backups stay compatible; nothing is merged or released without the owner's approval.
 
@@ -34,16 +34,16 @@ Four things carry version numbers, and they are **independent**: the **hosted we
 
 | Component | State (checked 20 November 2026 unless noted) | Meaning |
 | --- | --- | --- |
-| Source and hosted web app | **6.8.1** | Current UI, data/export version, service worker and error reporter |
+| Source and hosted web app | **6.8.2** | Current UI, data/export version, service worker and error reporter |
 | Service-worker release cache | `flavor-fusion-v2-cache-v135` | Installed web assets; this number is not the database schema version |
 | Android wrapper in the owner's local workspace | **3.0.0**, versionCode **9** (inspected 3 November 2026) | APK package inspected locally; launches the hosted app, which can run 4.31.16 |
 | Android requirements for that local wrapper | min API **24**, target API **36** | Android 7.0+ and a compatible browser provider |
 | Latest GitHub Release with downloadable binaries | **2.4.7** | APK and desktop ZIP; later source tags do not imply newer binaries were uploaded |
 | Desktop package currently in the owner's `Apps/Desktop` folder | **2.4.7** | A static older bundle, not the current source build |
-| Desktop launcher source/instructions | **6.8.1** | Build a new bundle to use the current source on desktop; see the packaging caveat below |
+| Desktop launcher source/instructions | **6.8.2** | Build a new bundle to use the current source on desktop; see the packaging caveat below |
 | IndexedDB schema | **4** | Kept separate from application version changes |
 
-Do not relabel an older package as 6.8.1. Use the [release assets](https://github.com/naterohit28/CaterDesk/releases) and their verification files for the actual binary you distribute. Source tags and release downloads serve different purposes.
+Do not relabel an older package as 6.8.2. Use the [release assets](https://github.com/naterohit28/CaterDesk/releases) and their verification files for the actual binary you distribute. Source tags and release downloads serve different purposes.
 
 ## Current features
 
@@ -161,13 +161,13 @@ The APK is a **Trusted Web Activity** wrapper around the hosted site. It does no
 1. Keep a business-data backup.
 2. Obtain the intended APK from its actual release assets or the owner's prepared local package. Install over the existing app with the same package/signing identity.
 3. Open online to download updates. Check the **web build in Settings**, not just Android App info.
-4. After saving/closing entries, choose **Check for app updates → Reload saved app**, or reopen the app. The current web build is **6.8.1**.
+4. After saving/closing entries, choose **Check for app updates → Reload saved app**, or reopen the app. The current web build is **6.8.2**.
 
 A newer web release may reload automatically during the first 20 seconds of startup when no active form/save/overlay prevents it, at most once per release per session. Otherwise it waits for a later start or explicit reload. Refresh can also switch versions when no form/save is open. Service-worker cache mappings preserve matching assets for older open pages until navigation.
 
 Do not uninstall or clear browser/site storage to force an update. If Android rejects an APK, check package, versionCode and signing certificate before proceeding. The public certificate association is [`public/.well-known/assetlinks.json`](public/.well-known/assetlinks.json).
 
-The local wrapper currently has package version **3.0.0**, versionCode **9**, while the hosted app is **6.8.1**. That distinction is expected. The latest downloadable GitHub APK is older still; consult the version table rather than assuming a source tag includes a binary.
+The local wrapper currently has package version **3.0.0**, versionCode **9**, while the hosted app is **6.8.2**. That distinction is expected. The latest downloadable GitHub APK is older still; consult the version table rather than assuming a source tag includes a binary.
 
 ## Windows desktop testing
 
@@ -369,6 +369,7 @@ This is a short source-feature history, not a list of available binary downloads
 
 | Version | Main changes |
 | --- | --- |
+| 6.8.2 | **Four money corrections (owner, 22 Dec 2026, from the ten-caterer test).** GST recorded from an accepted quote follows later changes to the bill (Edit event, approved extra plates), at the quote's rate and on the part it was charged on; settlement discounts, waivers and write-offs still leave GST to the accountant. Client receipts count payments by when they were entered, not by the date written on them, and list the GST. An unmarked vendor payment settles the bills entered by then, oldest first, and stays there; a bill entered later takes only an unused advance. Per-plate figures divide by all plates: every meal, repeated meals and approved extra plates (before: the largest meal only, 4.31.18). No storage change; saved events are not rewritten. Cache v143. |
 | 6.8.1 | **Quicker entry on the phone (owner, 15 Dec 2026).** After the 6.8.0 phone test: the item buttons come before the search box and are counted in when the amount is scrolled above the keyboard, so they can be tapped while typing the amount. “Added now” is a slim note, newest first, and replaces the “Saved” message after + Next (an over-budget warning still shows). Saving without an item goes to the buttons and not the search keyboard. Item names are translated in Hindi and Hinglish, on the buttons and in search results. No storage or accounting change. Cache v142. |
 | 6.8.0 | **Simple entry (owner, 15 Dec 2026).** Record expense opens as one short form: amount, what for (your usual items, then everyday ones; Boys, Ghati and Cook always offered), paid or credit, event. Labour also offers the number of people (kept in the entry's notes) and who sent them; credit asks who is owed. Photo, category list, vendor, payment method, date, notes, bill number and Split bill are under More details, and open by themselves when something there is already filled in or an old entry is edited. A new entry starts with no item chosen and asks for it. + Next keeps the form open with an Added now list; the short form clears vendor and credit for the next cost, the full form keeps them. The warning for labour already on the labour sheet stays. No storage or accounting change. |
 | 6.7.1 | **Labour fixes and shorter messages (owner, 11 Dec 2026).** Add workers with no contractor chosen never keeps the contractor used last time. With two rates for one contractor and worker type, a shift entered in Add workers is booked on its own rate line; any other shift asks for the rate; no empty line blocks the booking. Removing or lowering a contractor cost below what was already paid is asked first (accounting unchanged). A reply that moves work to several contractors lists them and opens none. Attendance lists a contractor who is booked but has no sheet line. Venue notes in messages: workers none; cooks cooking limits; counters also power and water; suppliers restricted parking; in the message language. No storage change. |
