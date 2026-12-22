@@ -208,6 +208,7 @@ const DATA = { version: 'ffv2', photos: [], vPays: [], cPays: [],
     const nX = (await dump()).expenses.filter(v => v.evId === 'F1').length;
     await openSheet('F1'); await view('costs');
     await p.locator('#lab-check [data-chk="bill:ka"] [data-chk-d="final"]').click(); await settle();
+    if (await p.locator('#lab-chk-more:not([open])').count()) await p.locator('#lab-chk-more > summary').click();   // 6.8.5: beyond three, folded
     await p.locator('#lab-check [data-chk="extra:travel:kb"] [data-chk-d="na"]').click();
     await p.fill('#lab-chk-reason', 'Came on their own'); await p.locator('#lab-check [data-chk-save]').click(); await settle();
     await p.locator('#lab-check [data-chk="meals"] [data-chk-d="recorded"]').click();

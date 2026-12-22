@@ -368,6 +368,7 @@
         <button type="button" data-pay="paid" aria-pressed="true">Paid now – दिले</button>
         <button type="button" data-pay="credit" aria-pressed="false">On credit – उधार</button>
       </div>
+      <div class="meta due" id="exp-usual-credit" hidden>Usually on credit with this vendor. If it is not paid yet, tap On credit. – या विक्रेत्याकडे नेहमी उधार असते. पैसे दिले नसतील तर उधार निवडा.</div>
     </div>
     <!-- One-tap picks for the vendors who usually supply this item (by speciality and past entries).
          Suggestions only: nothing is chosen until tapped. -->
@@ -420,6 +421,7 @@
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cpay-mtitle">
     <div class="s-handle"></div>
     <div class="s-head"><div class="s-title" id="cpay-mtitle">Payment received – देयक मिळाले</div><button type="button" class="icon-btn" data-action="close-modal" aria-label="Close"><i data-ic="x"></i></button></div>
+    <div class="meta" id="cpay-for" data-nl style="margin:-6px 0 var(--s3)"></div>
     <input type="hidden" id="cpay-evid">
     <input type="hidden" id="cpay-id">
     <div class="field"><label for="cpay-amt">Amount ₹ – रक्कम <span class="req">*</span></label><input type="number" id="cpay-amt" placeholder="0" min="1" inputmode="decimal"></div>
@@ -427,6 +429,7 @@
       <div class="field"><label for="cpay-date">Date – दिनांक <span class="req">*</span></label><input type="date" id="cpay-date"></div>
       <div class="field"><label for="cpay-mode">Mode – पद्धत</label><select id="cpay-mode"></select></div>
     </div>
+    <label class="check-row" id="cpay-refund-row"><input type="checkbox" id="cpay-refund"><span>Refund: money given back to the client – परतावा: ग्राहकाला परत दिले</span></label>
     <div class="field"><label for="cpay-notes">Notes – नोंदी</label><input type="text" id="cpay-notes" placeholder="Reference / remark" enterkeyhint="done"></div>
     <div class="s-foot"><div class="btn-row">
       <button type="button" class="btn btn-ghost danger" id="btn-del-cpay" hidden>Delete – हटवा</button>
@@ -502,6 +505,7 @@
         <div class="field"><label for="svc-rate">₹ / plate – दर</label><input type="number" id="svc-rate" min="0" step="0.01" inputmode="decimal" placeholder="0"></div>
       </div>
       <div class="meta" id="svc-gr-note" hidden></div>
+      <button type="button" class="btn-sm danger" id="btn-svc-remove" style="margin-bottom:var(--s3)" hidden>Remove this meal – हे जेवण काढा</button>
       <div class="field"><label for="svc-tpl">2 · Package from the menu library (optional) – पॅकेज</label><select id="svc-tpl"></select></div>
       <div id="svc-tpl-note"></div>
       <div class="field" style="margin-top:var(--s2)"><label for="svc-add">3 · Dishes – पदार्थ</label>
@@ -638,6 +642,7 @@
     <div class="field"><label for="ord-price">Price of this order (optional) – किंमत</label><input type="number" id="ord-price" min="0" step="any" inputmode="decimal" placeholder="e.g. 12000">
       <div class="meta" data-nl>With a price, it is saved now as an expense to pay this vendor. Without one, record the bill when it comes.</div></div>
     <div class="field"><label for="ord-notes">Notes – नोंदी</label><input type="text" id="ord-notes" placeholder="e.g. Jain option, 2 staff, setup by 6 pm"></div>
+    <div class="field"><label for="ord-lang">Message language – संदेशाची भाषा</label><select id="ord-lang"><option value="en">English</option><option value="mr">मराठी</option><option value="hi">हिंदी</option></select></div>
     <div class="field" style="margin-bottom:var(--s2)"><label for="ord-text">Message – you can change the words – संदेश (बदलता येतो)</label><textarea id="ord-text" data-nl rows="9" maxlength="4000"></textarea></div>
     <div class="meta" id="ord-edited" style="display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center;margin-bottom:var(--s2)" hidden></div>
     <div class="s-foot"><div class="btn-row">

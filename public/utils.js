@@ -482,10 +482,65 @@ export function nextQuoteDraft(ev, { from = null, newOption = false } = {}) {
       ...(Array.isArray(ev.extras) ? ev.extras : []).filter(x => x.charge !== 'included').map(x => x.charge === 'piece'
         ? { kind: 'item', xid: x.id, label: x.name, qty: x.qty, rate: x.rate, ...(x.unit ? { unit: x.unit } : {}), amt: extraAmountP(x) / 100 }
         : { kind: 'item', xid: x.id, label: x.name, amt: x.amt })];   // 6.3.2: xid = the extra it came from (two extras may share a name)
+  // 6.8.5: a first quote for an event with a bill already set and one meal takes its rate from that bill, when it divides exactly
+  if (!last && Number(ev.billing) > 0) {
+    const ls = lines.length ? lines : (lines.push({ kind: 'meal', meal: 'dinner', guests: Number(ev.guests) || '', rate: '' }), lines), ms = ls.filter(l => l.kind === 'meal');
+    const restP = toPaise(ev.billing) - ls.filter(l => l.kind === 'item').reduce((s, l) => s + toPaise(l.amt), 0);
+    if (ms.length === 1 && ms[0].rate === '' && ms[0].guests > 0 && restP > 0 && restP % ms[0].guests === 0) ms[0].rate = restP / ms[0].guests / 100;
+  }
   return { v: Math.max(0, ...qs.map(x => x.v)) + 1, status: 'draft', ...(option !== 'A' || newOption ? { option } : {}), lines: lines.length ? lines : [{ kind: 'meal', meal: 'dinner', guests: Number(ev.guests) || '', rate: '' }],
     showRates: last ? last.showRates !== false : true, terms: last?.terms || '', ...(last?.gst ? { gst: { ...last.gst } } : {}),
     ...(latestApproved(ev) ? { annex: latestApproved(ev).id } : last?.annex === 'draft' ? { annex: 'draft' } : {}) };
 }
+/* 6.8.5: changing a quote the client already accepted. The new version starts from the event as it stands now (its meals,
+   guests, extras and the extra plates already billed), with the accepted quote's discounts, terms and GST. */
+export function nextRevision(ev, accepted) {
+  const fresh = nextQuoteDraft({ ...ev, quotes: [] }), base = nextQuoteDraft(ev, { from: accepted });
+  const old = quoteTotal(accepted), mealsP = ls => ls.filter(l => l.kind === 'meal').reduce((s, l) => s + (Number(l.guests) || 0) * toPaise(l.rate || 0), 0);
+  // an accepted meal the event no longer prices keeps the quoted line; a line hidden behind no rate is never sent as 0
+  const lines = fresh.lines.filter(l => l.kind !== 'meal' || Number(l.rate) > 0);
+  const use = lines.some(l => l.kind === 'meal') || !accepted.lines.some(l => l.kind === 'meal') ? lines : [...accepted.lines.filter(l => l.kind === 'meal'), ...lines];
+  for (const k of Object.keys(ev.guestCounts || {})) {
+    const s = guestCountStatus(ev, k); if (!(s.billed > 0) || !(s.rate > 0)) continue;
+    const label = `Extra plates${k === 'all' ? '' : ' · ' + (MEAL_WORD[k] || k)}`, has = use.find(l => l.kind === 'item' && l.label === label);
+    if (has && Number(has.qty) >= s.billed) continue;
+    const line = { ...(has || { kind: 'item', label }), qty: s.billed, rate: s.rate, amt: s.billed * toPaise(s.rate) / 100 };
+    if (has) use[use.indexOf(has)] = line; else use.push(line);
+  }
+  const all = [...use, ...accepted.lines.filter(l => l.kind === 'discount')].map(l => structuredClone(l));
+  const g = accepted.gst, nowP = quoteTotal({ lines: all }).totalP;
+  const taxP = !g ? 0 : toPaise(g.taxable) === old.totalP ? nowP : toPaise(g.taxable) === mealsP(accepted.lines) ? mealsP(all) : Math.min(toPaise(g.taxable), nowP);
+  return { ...base, lines: all, ...(g ? { gst: { rate: g.rate, taxable: fromPaise(taxP) } } : {}) };
+}
+/* 6.8.5: the final bill for the client. Its lines always add up to the event's bill: the meals and extras as priced,
+   extra plates billed, the accepted quote's discounts, what was agreed at settlement, and (only if something is still
+   unexplained) one line for it. A bill agreed as one amount shows as one line. Costs and margins are never in it. */
+export function clientBill(ev, cPays) {
+  const billP = toPaise(ev.billing || 0), qt = acceptedQuote(ev), rows = [];
+  const add = (label, amtP, detail = '') => { if (amtP) rows.push({ label, detail, amtP, amt: fromPaise(amtP) }); };
+  for (const m of MEAL_ORDER) { const p = ev.mealPlan?.[m]; if (p?.guests > 0 && p.rate > 0) add(MEAL_WORD[m] || m, p.guests * toPaise(p.rate), `${p.guests} × ${fmtCurrency(p.rate)}`); }
+  for (const s of repeatServices(ev)) add(repeatLabel(ev, s), s.guests * toPaise(s.rate), `${s.guests} × ${fmtCurrency(s.rate)}`);
+  const meals = rows.length > 0;
+  for (const x of ev.extras || []) if (x.charge !== 'included') add(x.name, extraAmountP(x), x.charge === 'piece' ? `${x.qty}${x.unit ? ' ' + x.unit : ''} × ${fmtCurrency(x.rate)}` : '');
+  const settled = (ev.billChanges || []).filter(c => SETTLE_KINDS[c.kind]);
+  if (meals) {
+    for (const k of Object.keys(ev.guestCounts || {})) { const s = guestCountStatus(ev, k), label = `Extra plates${k === 'all' ? '' : ' · ' + (MEAL_WORD[k] || k)}`;
+      if (s.billed > 0 && s.rate > 0 && !rows.some(r => r.label === label)) add(label, s.billed * toPaise(s.rate), `${s.billed} × ${fmtCurrency(s.rate)}`); }
+    if (qt && ev.billFrom !== 'calc') for (const l of qt.lines) if (l.kind === 'discount') add(l.label || 'Discount', -toPaise(l.amt));
+  }
+  const sum = () => rows.reduce((s, r) => s + r.amtP, 0);
+  const settleP = settled.filter(c => !qt?.acceptedAt || c.at >= qt.acceptedAt).reduce((s, c) => s + toPaise(c.to) - toPaise(c.from), 0);
+  if (!meals) { const restP = billP - settleP - sum(); if (restP > 0) rows.unshift({ label: 'Catering, as agreed', detail: Number(ev.guests) > 0 ? `${ev.guests} guests` : '', amtP: restP, amt: fromPaise(restP) }); }
+  if (settleP) add('Reduction agreed', settleP);
+  const offP = billP - sum(); if (offP) add(offP > 0 ? 'Other charges, as agreed' : 'Adjustment, as agreed', offP);
+  const pays = cPays.filter(p => p.evId === ev.id).sort((a, b) => String(a.date).localeCompare(String(b.date)) || (enteredAt(a.id) || 0) - (enteredAt(b.id) || 0));
+  const st = settlementStatus(ev, cPays);
+  return { rows, showRates: qt ? qt.showRates !== false : true, bill: fromPaise(billP), gst: ev.gst?.amount ? { rate: ev.gst.rate, taxable: ev.gst.taxable, amount: ev.gst.amount } : null,
+    total: st.billed, pays, received: st.received, balance: st.outstanding, over: st.over };
+}
+// 6.8.5: an accepted quote can be changed by accepting a newer version. The earlier one stays exactly as it was (its date
+// and proof are history); the newest accepted version is the one the event follows.
+export const acceptedQuote = ev => (ev?.quotes || []).filter(x => x.status === 'accepted').reduce((a, x) => !a || x.v > a.v ? x : a, null);
 // A sent version is 'replaced' by a later sent/accepted version of the same option, and 'notchosen' once the client
 // accepted another option; '' while it is still open
 export function quoteSuperseded(ev, q) {
@@ -1114,7 +1169,7 @@ export function validate(rules, data) {
     if (checks.numeric && val !== undefined && val !== '') {
       const num = Number(val);
       if (!Number.isFinite(num) || num < 0 || num > 1e12 || Math.abs(num * 100 - Math.round(num * 100)) > .001) {
-        errors[field] = checks.numericMsg || `${field} must be a positive number`;
+        errors[field] = checks.numericMsg || 'Write a number, 0 or more, with up to 2 decimals – योग्य रक्कम लिहा';
         continue;
       }
       if (checks.min !== undefined && num < checks.min) {
@@ -1681,7 +1736,7 @@ export function closureReport(ev, { events = [], expenses = [], cPays = [], vPay
     .map(r => { const xs = withVen.filter(x => x.venId === r.key), creditP = xs.filter(isOnCredit).reduce((s, x) => s + P(x.amt), 0);
       const leftP = xs.reduce((s, x) => s + (leftOf.get(x.id) || 0), 0);
       return { venId: r.key, name: ven(r.key).name, amt: r.amt, credit: R(creditP), settled: R(Math.max(0, creditP - leftP)), outstanding: R(leftP) }; });
-  const accepted = (ev.quotes || []).find(q => q.status === 'accepted') || [...(ev.quotes || [])].reverse().find(q => q.status === 'sent') || null;
+  const accepted = acceptedQuote(ev) || [...(ev.quotes || [])].reverse().find(q => q.status === 'sent') || null;
   const qt = accepted ? quoteTotal(accepted) : null;
   const estimates = mine.filter(x => x.fromOrder);
   const purchaseEst = (ev.purchases || []).filter(x => x.status !== 'cancelled' && Number(x.estCost) > 0).reduce((s, x) => s + P(x.estCost), 0);

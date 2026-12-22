@@ -50,9 +50,9 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [], expenses: [], 
   await test('with meals: one guest box per meal, each required; a meal is kept with its guests before it is priced', async () => {
     await newEventForm();
     await p.fill('#ev-name', 'Sample Two Meals'); await p.fill('#ev-date', day(31)); await p.fill('#ev-venue', 'Sample Hall'); await p.fill('#ev-billing', '150000');
-    await p.locator('#ev-meals [data-meal="dinner"]').click(); await p.locator('#ev-meals [data-meal="lunch"]').click();
+    for (const m of ['dinner', 'lunch', 'breakfast']) await p.locator(`#ev-meals [data-meal="${m}"]`).click();
     assert.equal(await p.locator('#ev-guests').isHidden(), true, 'one box per meal instead');
-    assert.deepEqual(await p.locator('#ev-g-meals label').allInnerTexts(), ['Breakfast', 'Lunch', 'Dinner'], 'lunch brings breakfast, as before');
+    assert.deepEqual(await p.locator('#ev-g-meals label').allInnerTexts(), ['Breakfast', 'Lunch', 'Dinner'], 'one box for each meal chosen');
     await p.fill('#ev-mp-breakfast-g', '40'); await p.fill('#ev-mp-lunch-g', '200'); await save();
     assert.match((await errText()).join('|'), /Dinner: guests/);
     await p.fill('#ev-mp-dinner-g', '300'); await save();

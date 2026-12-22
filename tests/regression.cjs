@@ -160,9 +160,9 @@ await test('v3.1: reopens last screen, resumes unsaved expense, vendor habits, c
  assert.match(await p.locator('#cost-vs-usual').innerText(),/Live Counter[\s\S]*₹300 · usual ₹200[\s\S]*\+50%/);
  await p.locator('#n-summary').click();await p.locator('#tab-summary [data-period-seg] [data-id="all"]').click();
  assert.match(await p.locator('#costs-higher').innerText(),/Live Counter[\s\S]*₹10,000/);
- // Vendor first: picking Rajiv fills Chaat and credit; a hand-picked item is never overridden
+ // Vendor first: picking Rajiv fills Chaat; Paid now stays, with a note that he is usually on credit (6.8.5); a hand-picked item is never overridden
  await p.locator('#n-home').click();await p.locator('[data-action="quick"][data-id="expense"]').click();await p.waitForSelector('#exp-modal.active');await p.locator('#btn-exp-more').click();
- await p.locator('#exp-vendor').selectOption('rajiv');assert.equal(await p.locator('#exp-head').inputValue(),chaat);assert.equal(await p.locator('#exp-pay').getAttribute('data-value'),'credit');
+ await p.locator('#exp-vendor').selectOption('rajiv');assert.equal(await p.locator('#exp-head').inputValue(),chaat);assert.equal(await p.locator('#exp-pay').getAttribute('data-value'),'paid');assert.equal(await p.locator('#exp-usual-credit').isVisible(),true);await p.locator('#exp-pay [data-pay="credit"]').click();
  await p.locator('#exp-cats [data-cat="Labour"]').click();await p.locator('#exp-vendor').selectOption('');await p.locator('#exp-vendor').selectOption('rajiv');assert.equal(await p.locator('#exp-cat').inputValue(),'Labour','hand-picked item kept');
  // Unsaved entry survives the app closing, and is offered back
  await p.locator('#exp-amt').fill('4321');await p.waitForTimeout(100);await p.reload();await p.waitForSelector('#kpi .card');
@@ -336,10 +336,10 @@ await test('labour sheet matches real contractor bills (shifts, fare, mukadam fe
 await test('meals (any mix of breakfast, lunch, high tea, dinner), headcount per shift and bill total',async()=>{
  const H=await p.evaluate(async()=>(await import('./utils.js')).EXPENSE_HEADS);const boys=H.Labour.find(h=>h.startsWith('Boys'));
  await seed({...empty(),events:[{...ev,guests:300}]});
- // Meal: lunch ticks breakfast by default; dinner leaves high tea off; tapping again clears
+ // Meal: each meal is ticked on its own (6.8.5: lunch no longer brings breakfast); dinner leaves high tea off; tapping again clears
  await p.locator('#n-events').click();await p.locator('#fab').click();await p.waitForSelector('#ev-modal.active');
  const pressed=m=>p.locator(`#ev-meals [data-meal="${m}"]`).getAttribute('aria-pressed');
- await p.locator('#ev-meals [data-meal="lunch"]').click();assert.equal(await pressed('breakfast'),'true','lunch brings breakfast');
+ await p.locator('#ev-meals [data-meal="lunch"]').click();assert.equal(await pressed('breakfast'),'false','lunch is only lunch');await p.locator('#ev-meals [data-meal="breakfast"]').click();
  await p.locator('#ev-meals [data-meal="hightea"]').click();await p.locator('#ev-meals [data-meal="dinner"]').click();assert.equal(await pressed('hightea'),'true');
  for(const [id,v] of [['ev-name','Dinner Party'],['ev-date','2026-12-12'],['ev-venue','Hall'],['ev-billing','90000']])await p.locator('#'+id).fill(v);for(const m of ['breakfast','lunch','hightea','dinner'])await p.locator(`#ev-mp-${m}-g`).fill('100');await p.locator('#btn-save-event').click();await p.waitForTimeout(300);
  const dp=(await db(async d=>d.getAll('events'))).find(e=>e.name==='Dinner Party');assert.deepEqual(dp.meals,['breakfast','lunch','hightea','dinner'],'all four, in day order');

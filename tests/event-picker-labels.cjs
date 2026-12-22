@@ -41,13 +41,13 @@ const DATA = () => ({ version: 'ffv2', photos: [], vPays: [], expenses: [],
     const l = Object.fromEntries(o);
     assert.match(l.A, /^Sample Lawns, Vashi · /, 'locality added');
     assert.match(l.D, /^Sample Vashi Gymkhana · /, 'locality already in the venue: not repeated');
-    assert.match(l.B, /^Sample Grand Hall, Nerul · .* · 12:30 PM$/, 'same venue and day: told apart by time');
-    assert.match(l.C, /^Sample Grand Hall, Nerul · .* · 7:30 PM$/);
+    assert.match(l.B, /^Sample Grand Hall, Nerul · .* · Sample Rao Reception$/, 'same venue and day: told apart by name (6.8.5)');
+    assert.match(l.C, /^Sample Grand Hall, Nerul · .* · Sample Mehta Sangeet$/);
     assert.match(l.G, / · Sample Iyer Haldi$/, 'no time to tell them apart: the name');
     assert.match(l.H, / · Sample Nair Haldi$/);
     assert.match(l.E, /^Sample Office Lunch · /, 'no venue: name and date as before');
     assert.match(l.F, /^Sample Club · /, 'no locality');
-    assert.doesNotMatch(l.A, /Joshi/, 'one event at that venue that day: no name needed');
+    assert.match(l.A, /Joshi/, 'the event is always named (6.8.5)');
     assert.equal(l.L.startsWith('Sample Shree Mahalaxmi Banquets and Lawns Complex · '), true, 'a long venue drops the locality');
   });
 
@@ -67,7 +67,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], vPays: [], expenses: [],
     await p.locator('#ven-list [data-action="vendetail"]', { hasText: 'Sample Grocer' }).first().click(); await p.waitForSelector('#tab-vendetail.active');
     await p.locator('#fab').click(); await p.waitForSelector('#vpay-modal.active');   // Pay vendor
     const v = Object.fromEntries(await opts('#vpay-ev'));
-    assert.match(v.C, /^Sample Grand Hall, Nerul · .* · 7:30 PM$/); assert.match(v[''], /No event/);
+    assert.match(v.C, /^Sample Grand Hall, Nerul · .* · Sample Mehta Sangeet$/); assert.match(v[''], /No event/);
   });
 
   await test('nothing sideways on a 360px phone with the long venue chosen', async () => {
