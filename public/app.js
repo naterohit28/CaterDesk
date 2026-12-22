@@ -14,14 +14,14 @@ import {
   EXPENSE_HEADS, RETIRED_HEADS, headNow, catNow, EVENT_TYPES, VENUE_TYPES, LOGISTICS, venueTypeLabel, logisticsPrompts, venueSuggestion, PAY_MODES, PERIODS, PERIOD_SHORT, MENUS, allMenus, setSavedMenus, menusForMeal, cleanSlabs, isEditedStarter, menuById, menuRate, menuCostPerPlate, costChecklist, costGaps,
   uid, today, localDay, localTime, localStamp, daysSince, fmtDate, fmtCurrency, esc,
   validate, EVENT_RULES, EXPENSE_RULES, PAYMENT_RULES, VENDOR_RULES, VPAY_RULES,
-  calcEventReceived, calcEventPL, toPaise, EXTRA_CHARGES, extraAmountP, extrasTotalP, billParts, repeatServices, repeatTotalP, BILL_FROM, checkExtra, usualExtras, billSet, billingSplit, calcVendorBalance, normGstin, gstinValid, isOnCredit, isPerson, unpaidCredit, unpaidBills, billKeyOf, daysUntil, addDays,
+  calcEventReceived, receivedUpTo, clientBill, nextRevision, gstForBill, eventPlates, calcEventPL, toPaise, EXTRA_CHARGES, extraAmountP, extrasTotalP, billParts, repeatServices, repeatTotalP, BILL_FROM, checkExtra, usualExtras, billSet, billingSplit, calcVendorBalance, normGstin, gstinValid, isOnCredit, isPerson, unpaidCredit, unpaidBills, billKeyOf, daysUntil, addDays,
   sliceByPeriod, eventsMissingCosts, costByCategory, costVsUsual, priceCreep, sumRupees,
-  RECON_CHECKS, ACTIVE_ORDER, COUNT_MEALS, COUNT_METHODS, countPolicyAgreed, countKey, contractedFor, guestCountStatus, addOrderMessage, nameFreeGreeting, markOrderMessage, labourCovers, billOrderIds, deliveredWithoutBill, labourDuplicates, splitParts, checkSplit, equalSplit, pastSuggestions, eventGuests, gstPaise, clientDue, clientDueP, quoteOption, quoteOptions, QUOTE_STATUS, quoteTotal, checkQuote, nextQuoteDraft, quoteSuperseded, settlementStatus, SETTLE_KINDS, booksCheck, STOCK, duplicateBill, repeatBill, repeatBills, billCandidates, findHeads, closureReport, pendingWork, paymentSchedule, keepPaidMilestones, PAY_WHEN, counterGuests, counterSuggestion, lastCounterPlan, priceForMargin, priceForMarkup, marginPct, mealPlanTotal, MEAL_ORDER, menuChangeImpact, eventStage, reconStatus, reconciledIds, reconBlockers, reconcileFields, reopenFields, parseMenu, menuText, dishCounter, dishSource, learnedDishes, kitchenDishes, dishesTaken, devName, JOB_STAGES, jobStage, jobGuests, jobScope, usualLabourRate, syncServices, isUnassigned, eventServices, applyServices, dishProblem, DISH_CATS, FOOD_TYPES, DIET_TAGS, menuSinceApproved, menuDiff, approvedMenus, approvedVersion, menuSnapshot,
+  RECON_CHECKS, ACTIVE_ORDER, COUNT_MEALS, COUNT_METHODS, countPolicyAgreed, countKey, contractedFor, guestCountStatus, addOrderMessage, nameFreeGreeting, markOrderMessage, labourCovers, billOrderIds, deliveredWithoutBill, labourDuplicates, splitParts, checkSplit, equalSplit, pastSuggestions, eventGuests, gstPaise, clientDue, clientDueP, quoteOption, quoteOptions, QUOTE_STATUS, quoteTotal, checkQuote, nextQuoteDraft, acceptedQuote, quoteSuperseded, settlementStatus, SETTLE_KINDS, booksCheck, STOCK, duplicateBill, repeatBill, repeatBills, billCandidates, findHeads, closureReport, pendingWork, paymentSchedule, keepPaidMilestones, PAY_WHEN, counterGuests, counterSuggestion, lastCounterPlan, priceForMargin, priceForMarkup, marginPct, mealPlanTotal, MEAL_ORDER, menuChangeImpact, eventStage, reconStatus, reconciledIds, reconBlockers, reconcileFields, reopenFields, parseMenu, menuText, dishCounter, dishSource, learnedDishes, kitchenDishes, dishesTaken, devName, JOB_STAGES, jobStage, jobGuests, jobScope, usualLabourRate, syncServices, isUnassigned, eventServices, applyServices, dishProblem, DISH_CATS, FOOD_TYPES, DIET_TAGS, menuSinceApproved, menuDiff, approvedMenus, approvedVersion, menuSnapshot,
   generateInsights, isOverdue, hashPin, verifyPin, isLegacyPinHash
 } from './utils.js';
 
 import { icon, hydrateIcons, CAT_ICON } from './icons.js';
-import { initLang, getLang, setLang } from './i18n.js';
+import { initLang, getLang, setLang, L } from './i18n.js';
 import { understand } from './nl.js';
 import { newRecoveryKey, parseRecoveryKey, differingGroups, keyIdOf, importBackupKey, encryptBackup, decryptBackup, readHeader, checkEnds } from './backup-crypto.js';
 import * as drive from './drive-backup.js';
@@ -29,7 +29,7 @@ import * as LO from './labour-orders.js';
 import { DRIVE_CLIENT_ID, DRIVE_ORIGINS } from './drive-config.js';
 
 // Shown in Settings; bump with each release so the phone can confirm which code it runs
-const APP_BUILD = '6.8.1';
+const APP_BUILD = '6.8.5';
 
 /* ── STATE ───────────────────────────────────────── */
 // drafts: bills snapped but not filled in yet. Stored in the expenses store with
@@ -363,6 +363,8 @@ function saveExpSnapshot() {
    the app so it works offline. Each release adds one entry (version, release date, English and Marathi). No popup after
    updates: only an entry marked `intro` (a notable change) shows a small card on Home once, which can be dismissed. */
 const WHATS_NEW = [
+  { v: '6.8.5', date: '2026-12-22', intro: true, en: 'Fixes from ten test caterers. A bill to send the client: meals, extras, GST, payments and balance. Money given back is recorded as a refund. An accepted quote can be changed with a new version. Client messages carry your business name, in English, Marathi or Hindi. A second sitting or a meal on another day can be added from the menu. Speak or type no longer takes a cook’s advance as client money; deleting a payment asks first; Lunch no longer adds Breakfast; a new cook can be added from the event.', mr: 'दहा चाचणी केटररकडून आलेल्या दुरुस्त्या. ग्राहकाला पाठवण्यासाठी बिल: जेवण, अतिरिक्त, जीएसटी, मिळालेले पैसे आणि बाकी. परत दिलेले पैसे नोंदवता येतात. मान्य दरपत्रक नव्या आवृत्तीने बदलता येते. ग्राहकाच्या संदेशात तुमच्या व्यवसायाचे नाव, इंग्रजी, मराठी किंवा हिंदीत. दुसरी पंगत किंवा दुसऱ्या दिवसाचे जेवण मेनूमधून जोडता येते. आचाऱ्याचा अॅडव्हान्स आता ग्राहकाचे पैसे धरला जात नाही; देयक काढण्याआधी विचारले जाते; दुपारचे जेवण निवडल्यावर नाश्ता आपोआप येत नाही; कार्यक्रमातूनच नवीन आचारी जोडता येतो.' },
+  { v: '6.8.2', date: '2026-12-22', intro: true, en: 'Four money corrections. When a bill changes after the client accepted the quote, its GST now changes too. A payment receipt shows the GST and the same balance as the event page. A payment to a supplier stays on the bills it paid, even if you enter an older bill later. Cost per plate now counts the plates of every meal, not only the biggest one, so it will look lower for events with more than one meal.', mr: 'पैशांच्या चार दुरुस्त्या. ग्राहकाने कोटेशन मान्य केल्यानंतर बिल बदलले तर जीएसटीही आता बदलतो. पावतीत जीएसटी आणि कार्यक्रमाच्या पानावरचीच बाकी दिसते. पुरवठादाराला दिलेले पैसे ज्या बिलांसाठी दिले त्यांवरच राहतात, नंतर जुने बिल नोंदवले तरी. प्रति ताट खर्चात आता सर्व जेवणांची ताटे मोजली जातात, फक्त सर्वात मोठ्या जेवणाची नाही; त्यामुळे एकापेक्षा जास्त जेवणांच्या कार्यक्रमात तो कमी दिसेल.' },
   { v: '6.8.1', date: '2026-12-15', intro: true, en: 'Add expense is quicker on the phone: the item buttons now come right under the amount, so you can tap Vegetable or Boys while the number keyboard is open. After + Next, “Added now” shows at the top without a message covering it. In Hindi and Hinglish the item names are now in your language too.', mr: 'फोनवर खर्च नोंदवणे आणखी सोपे: वस्तूंची बटणे आता रकमेच्या लगेच खाली आहेत, त्यामुळे अंकांचा कीबोर्ड उघडा असतानाही “भाजी” किंवा “बॉईज” निवडता येते. “पुढील” नंतर “आत्ता जोडले” वर स्पष्ट दिसते. हिंदी आणि Hinglish मध्ये वस्तूंची नावेही आता त्या भाषेत आहेत.' },
   { v: '6.8.0', date: '2026-12-15', intro: true, en: 'Adding an expense is now one short form for everything: market buys, labour and cooks. Type the amount, tap what it was for, choose paid or credit, and save. For labour you can add how many people came and who sent them; you do not need to plan, book or mark attendance first. “+ Next” saves and keeps the form open, and “Added now” lists what you have entered. Photo, vendor, date, notes and bill number are under More details.', mr: 'खर्च नोंदवणे आता एकाच छोट्या फॉर्ममध्ये: बाजारातील खरेदी, मजूर आणि आचारी. रक्कम लिहा, कशासाठी ते निवडा, दिले की उधार ते निवडा आणि जतन करा. मजुरांसाठी किती जण आले व कोणाकडून ते लिहू शकता; आधी नियोजन, बुकिंग किंवा हजेरीची गरज नाही. “पुढील” दाबल्यावर फॉर्म उघडाच राहतो आणि “आत्ता जोडले” मध्ये नोंदी दिसतात. फोटो, विक्रेता, दिनांक, नोंदी व बिल क्रमांक “आणखी माहिती” मध्ये आहेत.' },
   { v: '6.7.1', date: '2026-12-11', intro: true, en: 'Fixes for Labour & cooks. Workers added without a contractor stay without one. When one contractor has two rates for the same workers, each shift is booked and costed at its own rate. If you remove or lower a cost you have already paid, the app asks first. When the rest is given to several contractors, all their bookings are listed, and they appear in Attendance. Messages are shorter: workers are no longer sent the venue’s cooking, power, water and parking details; cooks, counters and suppliers see only what affects them.', mr: 'मजूर व आचारी विभागातील दुरुस्त्या. ठेकेदाराशिवाय जोडलेले मजूर तसेच राहतात. एकाच ठेकेदाराचे दोन दर असतील तर प्रत्येक शिफ्ट तिच्याच दराने धरली जाते. पैसे दिलेला खर्च काढताना किंवा कमी करताना ॲप आधी विचारते. उरलेले काम अनेक ठेकेदारांना दिल्यास सर्व बुकिंग दिसतात आणि हजेरीतही येतात. संदेश छोटे झाले: मजुरांना ठिकाणची स्वयंपाक, वीज, पाणी व पार्किंगची माहिती जात नाही; आचारी, काउंटर व पुरवठादारांना फक्त त्यांच्या कामाचे दिसते.' },
@@ -1235,7 +1237,7 @@ function rEvents() {
 function costingBlock(pl, noCosts) {
   const plate = pl.guests ? `
     <div class="metrics lines" style="margin:0;padding:0;border:0">
-      <div class="metric"><div class="label">${tr(`Bill/plate · ${pl.guests}`, `बिल/ताट · ${pl.guests}`)}</div><div class="amt-md">${fmtCurrency(pl.billPerPlate)}</div></div>
+      <div class="metric"><div class="label">${tr(`Bill/plate · ${pl.plates}`, `बिल/ताट · ${pl.plates}`)}</div><div class="amt-md">${fmtCurrency(pl.billPerPlate)}</div></div>
       <div class="metric"><div class="label">Cost/plate – खर्च/ताट</div><div class="amt-md">${fmtCurrency(pl.costPerPlate)}</div></div>
       <div class="metric"><div class="label">Contribution / plate – योगदान / ताट</div><div class="amt-md ${noCosts ? 'muted' : pl.profitPerPlate >= 0 ? 'pos' : 'neg'}">${noCosts && !pl.expTotal ? '—' : fmtCurrency(pl.profitPerPlate)}</div></div>
     </div>` : '';
@@ -1296,42 +1298,45 @@ function vendorDuesLink(vn, bal) {
 
 /* Payment receipt for the client on WhatsApp: this payment, then the event's account so far.
    Opens WhatsApp with the text filled in; nothing is sent until you press send. */
+const payModeText = m => { const [en, mr] = String(m || 'Cash – रोख').split(' – '); return [esc(en), esc(mr || en)]; };
+/* 6.8.5: messages to a client go in one language, chosen in the message sheet and remembered: English, Marathi, Hindi, or
+   English and Marathi together (as before; still what an app shown in both languages starts with). They carry the
+   caterer's own business name when it is saved, never the app's. The link itself holds the English words; the sheet
+   writes the chosen language (MSG_BY: link → words in a language). */
+const MSG_BY = new Map(), MSG_LANGS = [['both', 'English + मराठी'], ['en', 'English'], ['mr', 'मराठी'], ['hi', 'हिंदी']];
+const msgLang = () => { const l = readPref('ffv2_msglang', ''); return MSG_LANGS.some(([k]) => k === l) ? l : { both: 'both', mr: 'mr', hi: 'hi', hd: 'hi' }[getLang()] || 'en'; };
+const msgLink = (ev, words) => { const by = l => l === 'both' ? `${words.en}\n\n${words.mr}` : words[l] || words.en, href = `https://wa.me/${phoneDigits(ev.mobile)}?text=${encodeURIComponent(words.en)}`;
+  if (MSG_BY.size > 500) MSG_BY.clear(); MSG_BY.set(new URL(href).href, by); return href; };
+const signOff = () => { const n = getProfile().name; return n ? `\n${n}` : ''; };
+const MODE_HI = { Cash: 'नकद', 'Bank Transfer': 'बैंक ट्रांसफर', Cheque: 'चेक', Card: 'कार्ड' };
 function receiptLink(ev, p) {
   // "Paid so far" as of this payment, so a receipt for an older payment ignores later ones
-  const upTo = D.cPays.filter(x => x.evId === ev.id && (x.date < p.date || (x.date === p.date && x.id <= p.id)) || x.id === p.id);
-  const received = upTo.reduce((s, x) => s + (Number(x.amt) || 0), 0), left = Math.max(0, clientDue(ev) - received);
-  const mode = String(p.mode || 'Cash').split(' – ')[0];
-  const msg = `Namaste! Payment receipt for ${ev.name} (${evWhere(ev)})
-`
-    + `Received: ${fmtCurrency(p.amt)} on ${fmtDate(p.date)} by ${mode}${p.notes ? ' · ' + p.notes : ''}
-
-`
-    + `Total bill: ${billSet(ev) ? fmtCurrency(ev.billing) : 'to be confirmed'}
-Paid so far: ${fmtCurrency(received)}
-`
-    + (!billSet(ev) ? `Received as an advance; the balance follows once the bill is confirmed.` : left ? `Balance: ${fmtCurrency(left)}` : `Fully paid – thank you!`) + `
-
-Thank you!
-
-`
-    + `नमस्कार! ${ev.name} साठी ${fmtCurrency(p.amt)} मिळाले. एकूण मिळाले ${fmtCurrency(received)}`
-    + (left ? `, बाकी ${fmtCurrency(left)}.` : `, पूर्ण देयक झाले.`) + ` धन्यवाद!`;
-  return `https://wa.me/${phoneDigits(ev.mobile)}?text=${encodeURIComponent(msg)}`;
+  const received = receivedUpTo(p, D.cPays), left = Math.max(0, clientDue(ev) - received), gst = billSet(ev) && ev.gst?.amount;
+  const [mEn, mMr] = String(p.mode || 'Cash – रोख').split(' – '), back = !!p.refund, amt = fmtCurrency(Math.abs(p.amt)), bill = fmtCurrency(clientDue(ev)), set = billSet(ev), sign = signOff();
+  const make = (W, mode) => `${W.head}\n${W.got}: ${amt} ${W.on(fmtDate(p.date), mode)}${p.notes ? ' · ' + p.notes : ''}\n\n`
+    + (gst ? `${W.bill}: ${fmtCurrency(ev.billing)}\nGST ${ev.gst.rate}%: ${fmtCurrency(gst)}\n` : '')
+    + `${W.total}: ${set ? bill : W.later}\n${W.soFar}: ${fmtCurrency(received)}\n${!set ? W.advance : left ? `${W.left}: ${fmtCurrency(left)}` : W.done}\n\n${W.thanks}${sign}`;
+  const at = `${ev.name} (${evWhere(ev)})`;
+  return msgLink(ev, {
+    en: make({ head: `Namaste! ${back ? 'Refund' : 'Payment'} receipt for ${at}`, got: back ? 'Given back' : 'Received', on: (d, m) => `on ${d} by ${m}`, bill: 'Bill', total: 'Total bill', later: 'to be confirmed', soFar: 'Paid so far', advance: 'Received as an advance; the balance follows once the bill is confirmed.', left: 'Balance', done: 'Fully paid – thank you!', thanks: 'Thank you!' }, mEn),
+    mr: make({ head: `नमस्कार! ${at} – ${back ? 'परताव्याची' : 'देयकाची'} पावती`, got: back ? 'परत दिले' : 'मिळाले', on: (d, m) => `· ${d} · ${m}`, bill: 'बिल', total: 'एकूण बिल', later: 'अजून ठरायचे आहे', soFar: 'आतापर्यंत मिळाले', advance: 'आगाऊ रक्कम मिळाली; बिल ठरल्यावर बाकी कळवू.', left: 'बाकी', done: 'पूर्ण देयक मिळाले.', thanks: 'धन्यवाद!' }, mMr || mEn),
+    hi: make({ head: `नमस्ते! ${at} – ${back ? 'वापसी की' : 'भुगतान की'} रसीद`, got: back ? 'वापस दिए' : 'मिले', on: (d, m) => `· ${d} · ${m}`, bill: 'बिल', total: 'कुल बिल', later: 'अभी तय होना है', soFar: 'अब तक मिले', advance: 'एडवांस मिला; बिल तय होने पर बाकी बताएंगे.', left: 'बाकी', done: 'पूरा भुगतान मिल गया.', thanks: 'धन्यवाद!' }, MODE_HI[mEn] || mEn) });
 }
 
 // Red (overdue) only when money is past its due date: by the payment plan if there is one, else after the event
 function pendingOverdue(ev) { const s = paymentSchedule(ev, D.cPays); return s.scheduled ? s.overdue > 0 : isOverdue(ev); }
+// Said when the GST on an accepted quote follows a changed bill (6.8.2)
+const gstText = c => c.gst ? ` GST is now ${fmtCurrency(c.gst.amount)} (${c.gst.rate}% on ${fmtCurrency(c.gst.taxable)}).` : '';
 // What a reminder may ask for: with a payment plan, only what is due now; without one, the balance once the event is over
 function remindAmount(ev, pending) { const s = paymentSchedule(ev, D.cPays); return s.scheduled ? s.dueNow : pending; }
 function reminderLink(ev, pending) {
   // With a schedule, ask only for what is due now (never the whole outstanding as if it were overdue)
   const s = paymentSchedule(ev, D.cPays);
-  const msg = s.scheduled && s.dueNow > 0
-    ? `Namaste! A gentle reminder from CaterDesk: ${fmtCurrency(s.dueNow)} is now due for ${ev.name} (${evWhere(ev)}) as per the payment schedule (total balance ${fmtCurrency(s.outstanding)}). Kindly arrange the payment. Thank you!\n\n`
-      + `नमस्कार! ${ev.name} साठी ठरलेल्या हप्त्यानुसार ${fmtCurrency(s.dueNow)} आता देय आहे (एकूण बाकी ${fmtCurrency(s.outstanding)}). धन्यवाद!`
-    : `Namaste! A gentle reminder from CaterDesk: ${fmtCurrency(pending)} is pending for ${ev.name} (${evWhere(ev)}). Kindly arrange the payment. Thank you!\n\n`
-      + `नमस्कार! ${ev.name} साठी ${fmtCurrency(pending)} बाकी आहे. कृपया देयक करावे. धन्यवाद!`;
-  return `https://wa.me/${phoneDigits(ev.mobile)}?text=${encodeURIComponent(msg)}`;
+  const plan = s.scheduled && s.dueNow > 0, amt = fmtCurrency(plan ? s.dueNow : pending), all = fmtCurrency(s.outstanding), at = `${ev.name} (${evWhere(ev)})`, biz = getProfile().name, sign = biz ? `\n${biz}` : '';
+  return msgLink(ev, {
+    en: `Namaste! A gentle reminder${biz ? ` from ${biz}` : ''}: ${amt} is ${plan ? `now due for ${at} as per the payment schedule (total balance ${all})` : `pending for ${at}`}. Kindly arrange the payment. Thank you!`,
+    mr: plan ? `नमस्कार! ${at} साठी ठरलेल्या हप्त्यानुसार ${amt} आता देय आहे (एकूण बाकी ${all}). कृपया देयक करावे. धन्यवाद!${sign}` : `नमस्कार! ${at} साठी ${amt} बाकी आहे. कृपया देयक करावे. धन्यवाद!${sign}`,
+    hi: plan ? `नमस्ते! ${at} के लिए तय किस्त के अनुसार ${amt} अब देना है (कुल बाकी ${all}). कृपया भुगतान करें. धन्यवाद!${sign}` : `नमस्ते! ${at} के लिए ${amt} बाकी है. कृपया भुगतान करें. धन्यवाद!${sign}` });
 }
 
 /* 11 Dec 2026 (owner: too many things on screen): what is needed only now and then sits in a fold, one tap away. A fold
@@ -1391,6 +1396,7 @@ async function showEvDetail(id, { fromHistory = false } = {}) {
       </div>
       ${rec > 0 ? `<div class="prog" style="margin-top:var(--s3)" aria-label="Collected ${pct}%"><span style="width:${pct}%"></span></div>
       <div class="meta" style="margin-top:6px" id="ev-collected">${tr(`${Math.round(pct)}% of ${ev.gst?.amount ? `${fmtCurrency(clientDue(ev))} (incl. GST)` : 'the bill'} collected`, `बिलाच्या ${Math.round(pct)}% वसुली`)}</div>` : ''}
+      ${billSet(ev) && rec > clientDue(ev) && !settleDue(ev) ? `<div class="meta due" id="ev-over" style="margin-top:6px">${tr(`Received ${fmtCurrency(money(rec - clientDue(ev)))} more than the bill`, `बिलापेक्षा ${fmtCurrency(money(rec - clientDue(ev)))} जास्त मिळाले`)}</div>` : ''}
       ${mealPlanLine(ev)}
       ${scheduleBlock(ev)}
       ${quoteLine(ev)}
@@ -1436,12 +1442,12 @@ async function showEvDetail(id, { fromHistory = false } = {}) {
       <button type="button" class="btn-sm" data-action="open-cpay" data-id="${esc(ev.id)}">${icon('plus', 16)}Add – जोडा</button></div>
     <div class="card list">
       ${rowsOrEmpty(pays.map(p => `<div class="row" role="button" tabindex="0" data-action="edit-cpay" data-id="${esc(p.id)}">
-        <div class="row-ic" style="background:var(--pos-soft);color:var(--pos)">${icon('wallet', 18)}</div>
+        <div class="row-ic" style="background:var(--${p.refund ? 'neg' : 'pos'}-soft);color:var(--${p.refund ? 'neg' : 'pos'})">${icon('wallet', 18)}</div>
         <div class="row-body">
-          <div class="amt-sm pos">${fmtCurrency(p.amt)}</div>
-          <div class="meta trunc">${fmtDate(p.date)} · ${esc(p.mode || 'Cash')}${p.notes ? ` · <span data-nl>${esc(p.notes)}</span>` : ''}</div>
+          <div class="amt-sm ${p.refund ? 'neg' : 'pos'}">${fmtCurrency(p.amt)}</div>
+          <div class="meta trunc">${p.refund ? tr('Refund', 'परतावा') + ' · ' : ''}${fmtDate(p.date)} · ${tr(...payModeText(p.mode))}${p.notes ? ` · <span data-nl>${esc(L(p.notes))}</span>` : ''}</div>
         </div>
-        ${phone ? `<a class="del-btn" data-action="ext" href="${esc(receiptLink(ev, p))}" target="_blank" rel="noopener" aria-label="Send receipt on WhatsApp" style="color:var(--pos)">${icon('message', 16)}</a>` : ''}
+        <a class="del-btn" data-action="ext" href="${esc(receiptLink(ev, p))}" target="_blank" rel="noopener" aria-label="Send receipt on WhatsApp" style="color:var(--pos)">${icon('message', 16)}</a>
         <button type="button" class="del-btn" data-action="delete" data-type="cPays" data-id="${esc(p.id)}" aria-label="Delete payment">${icon('trash', 16)}</button>
       </div>`).join(''), 'No payments yet – देयक नाही')}
     </div>
@@ -1725,7 +1731,7 @@ function labourCard(ev) {
         <div class="row-ic">${icon('pencil', 18)}</div>
         <div class="row-body"><div class="title-sm">${tr('Bill adjustment', 'बिल फरक')}</div><div class="meta">${tr(`Contractor's bill ${fmtCurrency(bill)}`, `ठेकेदाराचे बिल ${fmtCurrency(bill)}`)}</div></div>
         <div class="amt-sm">${adj > 0 ? '+' : '−'}${fmtCurrency(Math.abs(adj))}</div></div>` : ''}
-      <div class="row" style="min-height:48px"><div class="row-body title-sm">${tr(`Total · ${shifts} shift${shifts === 1 ? '' : 's'}`, `एकूण · ${shifts} शिफ्ट`)}</div><div class="amt-md">${fmtCurrency(bill || lines)}</div></div></div>` : ''}</div>`
+      <div class="row" style="min-height:48px"><div class="row-body title-sm">${shifts ? tr(`Total · ${shifts} shift${shifts === 1 ? '' : 's'}`, `एकूण · ${shifts} शिफ्ट`) : tr('Total', 'एकूण')}</div><div class="amt-md">${fmtCurrency(bill || lines)}</div></div></div>` : ''}</div>`
       : `<div class="card pad"><div class="meta">${tr('Add the workers and cooks you need. Book them on WhatsApp, record who came, and the app saves the cost as Labour expenses.', 'लागणारे मजूर व आचारी जोडा. WhatsApp वर बुक करा, कोण आले ते नोंदवा; खर्च मजुरी म्हणून नोंदला जातो.')}</div></div>`}
   </section>`;
 }
@@ -1747,7 +1753,7 @@ const CM_WORDS = {
     people: n => `${n} जण`, team: 'तुमची टीम', report: 'हजर', other: 'करणार:', outside: 'तयार येईल, बनवायचे नाही',
     work: 'इतर काम', close: 'कृपया कळवा. धन्यवाद!', none: 'अजून पदार्थ नाहीत' },
   hi: { hi: 'नमस्ते!', whole: 'खाना बनाने के लिए मेनू', mine: 'आपके पकवान', date: 'तारीख', venue: 'जगह', guests: 'मेहमान',
-    people: n => `${n} लोग`, team: 'आपकी टीम', report: 'हाज़िर', other: 'बनाएँगे:', outside: 'तैयार आएगा, बनाना नहीं',
+    people: n => `${n} ${n === 1 ? 'व्यक्ति' : 'लोग'}`, team: 'आपकी टीम', report: 'हाज़िर', other: 'बनाएँगे:', outside: 'तैयार आएगा, बनाना नहीं',
     work: 'और काम', close: 'कृपया पक्का करें. धन्यवाद!', none: 'अभी पकवान नहीं' } };
 const MEAL_MR = { breakfast: 'नाश्ता', lunch: 'दुपारचे जेवण', hightea: 'हाय टी', dinner: 'रात्रीचे जेवण', latenight: 'उशिरा रात्री' };
 const cmMeal = (m, L) => L === 'mr' ? MEAL_MR[m] || MEALS[m] || '' : L === 'hi' ? HI_NAMES[MEALS[m]] || MEALS[m] || '' : MEALS[m] || '';
@@ -1934,7 +1940,7 @@ function loNewDraft(ev, venId) {
   }
   // A second line of a worker type whose planned shifts are offered already is not added empty (it could not be left out)
   for (const r of blank) if (Object.values(rows).some(x => x.offer && x.role === r.role)) delete rows[r.id];
-  return { date, note: o?.draft.note || '', rates: !!o?.draft.rates, ingr: !!o?.draft.ingr, lang: o?.lang || 'en', rows };
+  return { date, note: o?.draft.note || '', rates: !!o?.draft.rates, ingr: !!o?.draft.ingr, lang: o?.lang || cmLangDefault(), rows };
 }
 // The lines in sheet order, then lines kept on the saved order whose sheet line is gone or moved (e.g. given the rest)
 function loKeys(ev, d = loDraft) {
@@ -1989,7 +1995,7 @@ const LO_WORDS = {
     cancelled: 'स्टाफ बुकिंग रद्द', dont: 'कृपया पाठवू नका', sorry: 'त्रासाबद्दल क्षमस्व. मिळाल्याचे कळवा. धन्यवाद!', hi: 'नमस्कार!' },
   hi: { order: 'स्टाफ बुकिंग', cook: 'रसोई टीम बुकिंग', revision: 'बदली हुई स्टाफ बुकिंग (पहले वाली की जगह)',
     reduction: 'कम लोग चाहिए. बदली हुई स्टाफ बुकिंग (पहले वाली की जगह)', date: 'तारीख', venue: 'जगह', at: 'जगह पर',
-    need: 'ज़रूरी टीम', total: 'कुल', people: n => `${n} लोग`, report: 'हाज़िर', per: 'प्रति शिफ्ट',
+    need: 'ज़रूरी टीम', total: 'कुल', people: n => `${n} ${n === 1 ? 'व्यक्ति' : 'लोग'}`, report: 'हाज़िर', per: 'प्रति शिफ्ट',
     cooking: 'रसोई का काम', team: 'कितने लोग: कृपया बताएँ', guests: 'मेहमान', agreed: 'तय', transport: 'भाड़े के साथ',
     ingr: 'सामान: हमारी तरफ़ से', note: 'निर्देश', late: 'आधी रात के बाद खत्म', gone: 'अब नहीं चाहिए', close: 'कृपया उपलब्धता और संख्या बताएँ. धन्यवाद!',
     cancelled: 'स्टाफ बुकिंग रद्द', dont: 'कृपया न भेजें', sorry: 'तकलीफ़ के लिए माफ़ी. मिलने पर जवाब दें. धन्यवाद!', hi: 'नमस्ते!' } };
@@ -2669,6 +2675,12 @@ function newWorkerRow(role) { return { id: uid('LB'), role, rate: '', counts: {}
 /* Contractors for a worker type: those whose specialty is that type first, then the other labour contractors, then the
    rest. One is picked for you only when exactly one has that specialty, or else the one you used last for it (5.1.0). */
 const labContractors = (role, keep = '') => rankVendors('Labour', role, keep);
+/* 6.8.5: cooks and labour contractors first; shops and suppliers only under their own heading at the end */
+function workerOpts(mine, inCat, others, cur) {
+  const all = [...mine, ...inCat, ...others], opt = v => `<option value="${esc(v.id)}"${v.id === cur ? ' selected' : ''}>${esc(v.name)}</option>`;
+  const own = all.filter(v => mine.includes(v) || inCat.includes(v) || isContractor(v)), rest = all.filter(v => !own.includes(v));
+  return own.map(opt).join('') + (rest.length ? `<optgroup label="Suppliers and others – इतर विक्रेते">${rest.map(opt).join('')}</optgroup>` : '');
+}
 function autoContractor(role) {
   const own = D.vendors.filter(v => !isPerson(v) && !v.oneTime && normal(v.cat) === normal('Labour') && role && normal(v.specialty) === normal(role));
   if (own.length === 1) return own[0].id;
@@ -2870,6 +2882,8 @@ function labItemWho(ev, it) {
     n ? esc(`${short(n.role)} · ${fmtDate(n.date)} ${shiftName(n.shift)}`) : '',
     it.kind === 'bill' ? (it.recorded ? tr(`recorded ${fmtCurrency(it.recorded)}`, `नोंदले ${fmtCurrency(it.recorded)}`) : tr('no cost recorded yet', 'खर्च नोंदलेला नाही')) : ''].filter(Boolean).join(' · ');
 }
+// 6.8.5: the first few checks show; the rest wait folded, so a long list is not a wall in front of the rates
+const LAB_CHK_SHOW = 3; let labChkAll = false;
 function renderLabCheck(ev) {
   const box = q('lab-check'); if (!box) return;
   const chk = LO.labourCostCheck(ev, D.expenses, new Date());
@@ -2888,7 +2902,8 @@ function renderLabCheck(ev) {
       ${labChk?.key === it.key ? form(it) : `<div class="btn-row lab-chk-d">${it.allow.map(d => `<button type="button" class="btn-sm" data-chk-d="${d}">${tr(...labDLabel(it, d))}</button>`).join('')}${LAB_GO[it.kind] ? `<button type="button" class="btn-sm" data-action="lab-view" data-id="${LAB_GO[it.kind]}">${tr('Record attendance', 'हजेरी नोंदवा')}</button>` : ''}</div>`}
     </div>`;
   box.innerHTML = `<div class="card pad lab-check-card" id="lab-check-card"><div class="title-sm" data-chk-head>${chk.open.length ? tr(`Cost check · ${chk.open.length} to resolve`, `खर्च तपासणी · ${chk.open.length} बाकी`) : tr('Cost check · all resolved', 'खर्च तपासणी · पूर्ण')}</div>
-    ${chk.open.length ? `<div class="meta">${tr('Record each one, or decide it here. A decision is undone by any later change to what it was based on. Nothing here creates an expense.', 'प्रत्येक बाब नोंदवा किंवा इथे ठरवा. आधारात बदल झाल्यास निर्णय पुन्हा उघडतो. इथे खर्च तयार होत नाही.')}</div>${chk.open.map(item).join('')}` : ''}</div>`;
+    ${chk.open.length ? `<div class="meta">${tr('Record each one, or decide it here. A decision is undone by any later change to what it was based on. Nothing here creates an expense.', 'प्रत्येक बाब नोंदवा किंवा इथे ठरवा. आधारात बदल झाल्यास निर्णय पुन्हा उघडतो. इथे खर्च तयार होत नाही.')}</div>${chk.open.slice(0, LAB_CHK_SHOW).map(item).join('')}${chk.open.length > LAB_CHK_SHOW ? `<details id="lab-chk-more"${labChkAll || (labChk && chk.open.findIndex(i => i.key === labChk.key) >= LAB_CHK_SHOW) ? ' open' : ''}><summary class="title-sm">${tr(`${chk.open.length - LAB_CHK_SHOW} more to check later`, `आणखी ${chk.open.length - LAB_CHK_SHOW}, नंतर तपासा`)}</summary>${chk.open.slice(LAB_CHK_SHOW).map(item).join('')}</details>` : ''}` : ''}</div>`;
+  q('lab-chk-more')?.addEventListener('toggle', e => { labChkAll = e.target.open; });
 }
 async function labDecide(key, d) {
   const ev = labEvent(); if (!ev) return;
@@ -3012,7 +3027,7 @@ function renderAddWorkers() {
       ${g.shifts.length > 1 ? `<div class="row-btns"><button type="button" class="btn-sm" data-aw-act="del-shift" data-aw-i="${i}.${j}" aria-label="Remove this shift">${icon('trash', 16)}${tr('Remove', 'काढा')}</button></div>` : ''}</div>`;
   q('aw-body').innerHTML = `
     <div class="field"><label for="aw-ven">${tr('Contractor', 'ठेकेदार')} <span class="meta">${tr('optional', 'ऐच्छिक')}</span></label><select id="aw-ven" data-aw-f="ven">
-      <option value="">Choose later – नंतर निवडा</option>${[...mine, ...inCat, ...others].map(v => opt(v.id, v.name, d.venId)).join('')}</select></div>
+      <option value="">Choose later – नंतर निवडा</option><option value="__new">+ New contractor – नवीन ठेकेदार</option>${workerOpts(mine, inCat, others, d.venId)}</select></div>
     ${last && last.venId !== d.venId ? `<div class="row-btns aw-sug"><button type="button" class="btn-sm" data-aw-act="use-ven" data-aw-i="${esc(last.venId)}">${tr(`${esc(venName(last.venId))} supplied ${esc(short(d.groups[0].role))} last time · Use`, `मागच्या वेळी ${esc(venName(last.venId))} · वापरा`)}</button></div>` : ''}
     ${d.groups.map((g, i) => { const lr = awLastTime(g.role, ev.id);
       return `<div class="aw-group" data-aw-group="${i}">
@@ -3035,6 +3050,7 @@ function renderAddWorkers() {
 // Typing updates the draft without redrawing (the keyboard stays); a new worker type or contractor redraws for its suggestions
 function awInput(el) {
   const d = awDraft, f = el.dataset.awF; if (!d || !f) return;
+  if (f === 'ven' && el.value === '__new') { newWorker('aw', d.groups[0]?.role); el.value = d.venId; return; }
   if (f === 'ven') { d.venId = el.value; renderAddWorkers(); return; }
   const [i, j, k] = f.split('.'), g = d.groups[+i]; if (!g) return;
   if (j === 'role' || j === 'rate') { g[j] = el.value; if (j === 'role' && el.type !== 'number') renderAddWorkers(); return; }
@@ -3124,7 +3140,7 @@ function openAddCook(rowId = '') {
   const ev = labEvent(); if (!ev) return;
   const rows = ev.labour?.rows || [], r = rowId ? rows.find(x => x.id === rowId && isJob(x)) : null; if (rowId && !r) return;
   const meals = labMeals();
-  ckDraft = { evId: ev.id, id: r?.id || '', main: r ? r.role === MAIN_COOK : !rows.some(x => isJob(x) && x.role === MAIN_COOK), role: r && r.role !== MAIN_COOK ? r.role : ckSpecial()[0] || '',
+  ckDraft = { evId: ev.id, id: r?.id || '', main: r ? r.role === MAIN_COOK : !rows.some(x => isJob(x) && x.role === MAIN_COOK), role: r && r.role !== MAIN_COOK ? r.role : ckSpecial().find(h => h.startsWith('Specialist Cook')) || ckSpecial()[0] || '',
     venId: r?.venId || '', meal: r ? (r.svc ? `${r.meal}|${r.svc}` : r.meal || '') : meals.length === 1 ? meals[0].v : '', people: '', date: '', time: '', dishes: [...(r?.dishes || [])], items: r?.items || '', rate: '' };
   ckDraft.date = ckDay(ev, ckDraft);
   renderAddCook();
@@ -3145,7 +3161,7 @@ function renderAddCook() {
       .map(([v, en, mr]) => `<button type="button" data-ck-act="kind" data-v="${v}" aria-pressed="${d.main === v}">${tr(en, mr)}</button>`).join('')}</div>
     ${d.main ? '' : `<div class="field"><label for="ck-role">${tr('Cook type', 'आचारी प्रकार')}</label><select id="ck-role" data-ck-f="role">${ckSpecial().map(h => opt(h, h, d.role)).join('')}</select></div>`}
     <div class="field"><label for="ck-ven">${tr('Cook or contractor', 'आचारी किंवा ठेकेदार')} <span class="meta">${tr('optional', 'ऐच्छिक')}</span></label><select id="ck-ven" data-ck-f="venId">
-      <option value="">Choose later – नंतर निवडा</option>${[...mine, ...inCat, ...others].map(v => opt(v.id, v.name, d.venId)).join('')}</select></div>
+      <option value="">Choose later – नंतर निवडा</option><option value="__new">+ New cook – नवीन आचारी</option>${workerOpts(mine, inCat, others, d.venId)}</select></div>
     ${last && last.venId !== d.venId ? `<div class="row-btns aw-sug"><button type="button" class="btn-sm" data-ck-act="use-ven" data-v="${esc(last.venId)}">${tr(`${esc(venName(last.venId))} cooked last time · Use`, `मागच्या वेळी ${esc(venName(last.venId))} · वापरा`)}</button></div>` : ''}
     <div class="pair">${mealBox}
       <div class="field"><label for="ck-people">${tr('Team', 'किती जण')} <span class="meta">${tr('optional', 'ऐच्छिक')}</span></label><input type="number" id="ck-people" data-ck-f="people" min="1" max="1000" step="1" inputmode="numeric" placeholder="e.g. 3" value="${esc(d.people)}"></div></div>
@@ -3162,6 +3178,7 @@ function renderAddCook() {
 }
 function ckInput(el) {
   const d = ckDraft, f = el.dataset.ckF, ev = labEvent(); if (!d || !f || !ev) return;
+  if (f === 'venId' && el.value === '__new') { newWorker('ck', ckRow(d).role); el.value = d.venId; return; }
   if (f === 'meal') {
     const was = ckDay(ev, d); d.meal = el.value;
     if (!d.date || d.date === was) d.date = ckDay(ev, d);   // follows the meal until you set another day
@@ -3169,6 +3186,11 @@ function ckInput(el) {
     d.dishes = d.dishes.filter(n => on.has(k(n)));   // only dishes of the meal shown
   } else d[f] = el.value;
   if (el.tagName === 'SELECT') renderAddCook();
+}
+// "+ New cook / contractor" from Add cook or Add workers: the vendor form, then back here with them chosen (6.8.5)
+function newWorker(where, role) {
+  pickVendorForOrder = where; openVenModal(null, 'vendor', { cat: 'Labour' });
+  q('ven-cat').value = 'Labour'; loadVenSpecialty(role || '');
 }
 function ckAct(b) {
   const d = ckDraft; if (!d) return;
@@ -3489,7 +3511,9 @@ async function saveLabour(opts = {}) {
   const leftOf = new Map(unpaidCredit(D.expenses, D.vPays).map(u => [u.x.id, u.left]));
   const paidOf = x => x.pay === 'credit' && x.venId ? money((Number(x.amt) || 0) - (leftOf.get(x.id) || 0)) : 0;
   const below = [...removed.map(id => [D.expenses.find(x => x.id === id), 0]), ...saved.map(r => [D.expenses.find(x => x.id === r.id), Number(r.amt) || 0])]
-    .filter(([x, amt]) => x && amt < (Number(x.amt) || 0) && paidOf(x) > amt);
+    .filter(([x, amt]) => x && amt < (Number(x.amt) || 0) && paidOf(x) > amt)
+    // 6.8.5: only the work type changed: the same contractor's cost moves to a new line that still covers what was paid
+    .filter(([x, amt]) => amt || !saved.some(r => r.venId === x.venId && !D.expenses.some(y => y.id === r.id) && Number(r.amt) >= paidOf(x)));
   if (below.length) {
     const go = await askSheet({ title: 'Already paid – आधीच पैसे दिले',
       message: below.map(([x, amt]) => `${venName(x.venId)}: ${fmtCurrency(paidOf(x))} is already paid for ${short(x.head)}. ${amt ? `The cost becomes ${fmtCurrency(amt)}` : 'The cost is removed'}; ${fmtCurrency(money(paidOf(x) - amt))} more than the cost stays with them as paid.`).join('\n'),
@@ -3705,6 +3729,11 @@ function keepForDates(before, after) {
   return orders === after.orders && purchases === after.purchases ? after : { ...after, ...(after.orders ? { orders } : {}), ...(after.purchases ? { purchases } : {}) };
 }
 const offDateText = d => tr(`Sent for ${fmtDate(d)}, not the event date: tell the vendor, or Edit / send again`, `${fmtDate(d)} साठी पाठवले – कार्यक्रमाची तारीख नाही`);
+// 6.8.5: planned shifts still on the old date after the event moved (nothing is changed by itself: a contractor may be booked)
+function staffOnOldDate(ev, was) {
+  const plan = LO.planOf(ev), ns = plan ? [...needsByDay(plan)].flatMap(([, x]) => x).filter(n => !n.cancel && n.date === was) : [];
+  return ns.length ? [{ what: `Labour & cooks: ${ns.length} planned shift${ns.length > 1 ? 's' : ''}`, ven: '', date: was }] : [];
+}
 function movedOrders(ev) {
   return [...(ev.orders || []).filter(o => offDate(ev, o)).map(o => ({ what: short(o.head), ven: D.vendors.find(v => v.id === o.venId)?.name || '', date: o.date })),
     ...(ev.purchases || []).filter(p => offDate(ev, p)).map(p => ({ what: p.item, ven: D.vendors.find(v => v.id === p.venId)?.name || '', date: p.date }))];
@@ -3788,7 +3817,7 @@ function openBuyModal({ key = '', id = '', free = null }) {
   q('buy-qtext-f').hidden = !(free || p?.extra); q('buy-qtext').value = p?.qtyText || '';
   buyEdit = null;
   const lastLang = [...(p ? buyGroup(ev, p) : [])].flatMap(x => x.messages || []).at(-1)?.lang;
-  q('buy-lang').value = BUY_WORDS[lastLang] ? lastLang : 'en';
+  q('buy-lang').value = BUY_WORDS[lastLang] ? lastLang : cmLangDefault();
   if (free) {   // v6.0-E: items said in words, not on the menu: an order of "other items", checked before saving
     const [first, ...rest] = free.items;
     q('buy-qty').value = first.qty; q('buy-unit').value = BUY_UNITS.some(([u]) => u === first.unit) ? first.unit : 'pcs';
@@ -3930,7 +3959,7 @@ async function buyAction(id) {
       { label: 'Edit / send again – बदला', value: 'edit', style: 'btn-secondary' },
       ...((p.messages || []).length ? [{ label: `Message history (${p.messages.length}) – संदेशांचा इतिहास`, value: 'history', style: 'btn-secondary' }] : []),
       ...(p.status === 'delivered' && !purchaseBillOf(p) ? [{ label: 'Record / link its bill – बिल नोंदवा', value: 'bill', style: 'btn-primary' }] : []),
-      ...(p.status !== 'delivered' ? [{ label: 'Cancel purchase – रद्द', value: 'cancelled', style: 'btn-danger' }] : [])] });
+      ...(p.status !== 'delivered' ? [{ label: 'Cancel purchase – रद्द', value: 'cancelled', style: 'btn-danger' }] : [])], cancel: 'Go back – मागे' });
   if (!next) return;
   if (next === 'wa' || next === 'blocked') { await waOpened(ev.id, 'purchases', id, next); return; }   // opened is still not sent
   if (next === 'edit') { openBuyModal({ id }); return; }
@@ -4165,6 +4194,8 @@ function openOrderModal({ head, svc = '', orderId }) {
   q('ord-price').value = o?.price || '';
   q('ord-price').closest('.field').hidden = !!ev.outsourced;   // an outsourced event's charge is recorded when it is booked
   q('btn-cancel-ord').hidden = !o;
+  const ordWas = (o?.messages || []).at(-1);
+  q('ord-lang').value = BUY_WORDS[ordWas?.lang] ? ordWas.lang : ordWas ? 'en' : cmLangDefault();
   ordEdit = null;
   clearFieldErrors();
   openSheet('ord-modal'); renderOrdText();
@@ -4175,7 +4206,7 @@ let ordEdit = null, ordWords = '';
 const ordDraft = () => ({ head: qv('ord-head'), venId: qv('ord-ven'), plates: Number(qv('ord-plates')) || '', date: qv('ord-date'), time: qv('ord-time'), notes: qv('ord-notes'), ...(qv('ord-svc') ? { svc: qv('ord-svc') } : {}) });
 function renderOrdText() {
   const ev = D.events.find(e => e.id === curRef); if (!ev || !q('ord-modal').classList.contains('active')) return;
-  ordWords = orderMessage(ev, ordDraft(), D.vendors.find(v => v.id === qv('ord-ven')));
+  ordWords = orderMessage(ev, ordDraft(), D.vendors.find(v => v.id === qv('ord-ven')), qv('ord-lang'));
   const box = q('ord-text');
   if (!ordEdit) { if (box.value !== ordWords) box.value = ordWords; }
   else if (box.value !== ordEdit.text) box.value = ordEdit.text;
@@ -4249,7 +4280,21 @@ function initTimePickers() {
   }
 }
 
-function orderMessage(ev, o, ven) {
+// The vendor order in Marathi or Hindi (6.8.5), the same facts in the same order as the English one
+const ORD_WORDS = {
+  mr: { hi: 'नमस्कार! नवीन ऑर्डर:', order: 'ऑर्डर', full: 'पूर्ण कार्यक्रमाचे केटरिंग', part: 'केटरिंग (कार्यक्रमाचा काही भाग)', menu: 'मेनू', counter: 'काउंटर', items: 'पदार्थ', qty: 'संख्या', guests: 'पाहुणे', plates: 'ताटे', by: 'कधीपर्यंत तयार' },
+  hi: { hi: 'नमस्ते! नया ऑर्डर:', order: 'ऑर्डर', full: 'पूरे कार्यक्रम की केटरिंग', part: 'केटरिंग (कार्यक्रम का एक हिस्सा)', menu: 'मेनू', counter: 'काउंटर', items: 'पकवान', qty: 'मात्रा', guests: 'मेहमान', plates: 'प्लेट', by: 'कब तक तैयार' } };
+function orderMessageL(ev, o, L) {
+  const W = ORD_WORDS[L], B = BUY_WORDS[L], items = orderItems(ev, o).map(x => devName(x, L)).join(', ') || '-', n = o.plates || '-';
+  const all = eventServices(ev).services, s = o.svc ? all.find(x => x.id === o.svc) : null;
+  const meal = s?.meal ? cmMeal(s.meal, L) : (ev.meals || []).length === 1 ? cmMeal(ev.meals[0], L) : '', venue = venueNotes(ev, 'counter', L);
+  const [en, mr] = String(o.head).split(' – '), head = L === 'mr' ? mr || en : devName(en, L);
+  return `${W.hi}\n` + (ev.outsourced || o.head === OUT_HEAD ? `${W.order}: ${ev.outsourced ? W.full : W.part}\n${W.menu}: ${items}\n${W.qty}: ${n} ${W.guests}\n` : `${W.counter}: ${head}\n${W.items}: ${items}\n${W.qty}: ${n} ${W.plates}\n`)
+    + `${B.date}: ${fmtDate(o.date)}${meal ? ` (${meal})` : ''}\n${W.by}: ${fmtTime(o.time) || '-'}\n${B.venue}: ${placeOf(ev, true) || '-'}\n`
+    + (venue ? `${B.at}: ${venue}\n` : '') + (o.notes ? `${B.note}: ${o.notes}\n` : '') + `\n${B.close}`;
+}
+function orderMessage(ev, o, ven, L = 'en') {
+  if (ORD_WORDS[L]) return orderMessageL(ev, o, L);
   const items = orderItems(ev, o).join(', ');
   const all = eventServices(ev).services, s = o.svc ? all.find(x => x.id === o.svc) : null;
   const meal = s ? svcLabel(ev, s, all) : ev.meals?.length ? mealLabel(ev) : '';
@@ -4307,7 +4352,8 @@ async function sendOrder(mode = 'send') {
   const g = orderGuests(ev, o.head, o.svc); if (g.guests && !ev.outsourced) o.basis = { guests: g.guests, from: g.from }; else delete o.basis;
   // Keep every different message sent for this order (G-26); the latest version starts as opened/prepared
   const now = new Date().toISOString();
-  const versioned = addOrderMessage(old?.messages, ordEdit ? nameFreeGreeting(ordEdit.text.trim()) : orderMessage(ev, o, ven), false, now);
+  const versioned = addOrderMessage(old?.messages, ordEdit ? nameFreeGreeting(ordEdit.text.trim()) : orderMessage(ev, o, ven, qv('ord-lang')), false, now);
+  versioned.messages[versioned.messages.length - 1] = { ...versioned.messages.at(-1), lang: qv('ord-lang') || 'en' };
   o.messages = versioned.messages;
   // A new instruction is not yet sent or confirmed. An order from before message versions (no recorded messages) can't
   // be shown to be unchanged, so a resend of it is treated the same way.
@@ -4346,8 +4392,11 @@ function openWa(phone, text) {
    then opens from the next sheet, so a failed save opens nothing. Returns 'wa' / 'blocked' (send), the words (save),
    'empty', or null when closed. share: a document (quote, menu, function sheet, closing report) goes to the phone's share
    list where there is one ('shared'), else to WhatsApp. Changing the words changes only what is sent, never the saved record. */
-function composeWa({ title, text, phone = '', mode = 'send', label, note = '', share = '' }) {
-  const html = (note ? `<p class="meta" style="white-space:pre-line;margin:0">${esc(note)}</p>` : '') + `<div class="field" style="margin:var(--s3) 0 0;white-space:normal"><label for="wa-words">${tr('Message – you can change the words', 'संदेश – शब्द बदलू शकता')}</label>`
+function composeWa({ title, text, phone = '', mode = 'send', label, note = '', share = '', langs = MSG_LANGS }) {
+  // text: the words, or (6.8.5) a function giving them in a language, which adds the language choice above them
+  const by = typeof text === 'function' ? text : null;
+  if (by) { const l = msgLang(); text = by(langs.some(([k]) => k === l) ? l : 'en'); }
+  const html = (by ? `<div class="field" style="margin:var(--s3) 0 0"><label for="wa-lang">${tr('Message language', 'संदेशाची भाषा')}</label><select id="wa-lang">${langs.map(([k, l]) => `<option value="${k}"${k === msgLang() ? ' selected' : ''}>${l}</option>`).join('')}</select></div>` : '') + (note ? `<p class="meta" style="white-space:pre-line;margin:0">${esc(note)}</p>` : '') + `<div class="field" style="margin:var(--s3) 0 0;white-space:normal"><label for="wa-words">${tr('Message – you can change the words', 'संदेश – शब्द बदलू शकता')}</label>`
     + `<textarea id="wa-words" rows="9" style="white-space:pre-wrap">${esc(text)}</textarea></div>`
     + `<div class="meta" id="wa-edited" hidden style="white-space:normal;margin-top:var(--s2)"><span>${tr('You changed the words: check names, numbers, dates and times before sending.', 'तुम्ही शब्द बदलले: नावे, आकडे, दिनांक व वेळ तपासा.')}</span> `
     + `<button type="button" class="btn-sm" id="wa-reset">${tr('Use CaterDesk’s words', 'CaterDesk चे शब्द वापरा')}</button></div>`;
@@ -4360,6 +4409,8 @@ function composeWa({ title, text, phone = '', mode = 'send', label, note = '', s
           return openWa(phone, w); } }] });
   const box = q('wa-words'), hint = q('wa-edited');
   box.addEventListener('input', () => { hint.hidden = box.value === text; });
+  if (by) { if (!langs.some(([k]) => k === msgLang())) q('wa-lang').value = 'en';
+    q('wa-lang').addEventListener('change', e => { writePref('ffv2_msglang', e.target.value); text = by(e.target.value); box.value = text; hint.hidden = true; }); }
   q('wa-reset').addEventListener('click', () => { box.value = text; hint.hidden = true; box.focus(); });
   return out.then(r => { if (r === 'empty') showToast('The message is empty: nothing was sent. – संदेश रिकामा', 'error'); return r; });
 }
@@ -4367,7 +4418,7 @@ function composeWa({ title, text, phone = '', mode = 'send', label, note = '', s
 function composeFromLink(href, title = 'Check the message – संदेश तपासा') {
   let u; try { u = new URL(href); } catch { return false; }
   if (u.hostname !== 'wa.me' || !u.searchParams.get('text')) return false;
-  composeWa({ title, text: u.searchParams.get('text'), phone: u.pathname.replace(/\D/g, '') });
+  composeWa({ title, text: MSG_BY.get(u.href) || u.searchParams.get('text'), phone: u.pathname.replace(/\D/g, '') });
   return true;
 }
 document.addEventListener('click', e => {
@@ -4610,6 +4661,7 @@ function eventTools(ev) {
   return `<div id="ev-tools"><div class="tool-row">
     ${b('quote-open', 'receipt', 'Quote', 'दरपत्रक')}
     ${b('fs-open', 'clipboard', 'Function sheet', 'फंक्शन शीट')}
+    ${billSet(ev) ? b('bill-open', 'receipt', ev.date > today() ? 'Bill for client' : 'Final bill', 'ग्राहकाचे बिल') : ''}
     ${settleDue(ev) ? b('settle-open', 'check', 'Final settlement', 'अंतिम हिशोब') : ''}</div>
     ${fold('tools', tr('More', 'आणखी'), '', `<div class="tool-row">
     ${paymentSchedule(ev, D.cPays).scheduled ? '' : b('plan-edit', 'calendar', 'Payment plan', 'हप्ते ठरवा')}
@@ -4622,8 +4674,8 @@ function eventTools(ev) {
 // Event page: one line on where the quote stands
 function quoteLine(ev) {
   const sent = (ev.quotes || []).filter(x => x.status !== 'draft'); if (!sent.length) return '';
-  const accepted = sent.find(x => x.status === 'accepted');
-  const latest = accepted ? [accepted] : quoteOptions(ev).map(o => sent.filter(x => quoteOption(x) === o).at(-1)).filter(Boolean);
+  const accepted = acceptedQuote(ev);
+  const latest = accepted ? [accepted, ...sent.filter(x => x.status === 'sent' && x.v > accepted.v).slice(-1)] : quoteOptions(ev).map(o => sent.filter(x => quoteOption(x) === o).at(-1)).filter(Boolean);
   const many = quoteOptions(ev).length > 1;
   return `<div class="meta" style="margin-top:var(--s2)" id="quote-line">${latest.map(q => { const st = QUOTE_STATUS[q.status], name = esc(`${many ? `Option ${quoteOption(q)} ` : ''}v${q.v}`);
     return tr(`Quote ${name} · ${st[0]} · ${fmtCurrency(quoteTotal(q).total)} before tax`, `दरपत्रक ${name} · ${st[1]} · ${fmtCurrency(quoteTotal(q).total)}`); }).join('<br>')}</div>`;
@@ -4676,9 +4728,9 @@ function renderQuote() {
   const qs = ev.quotes || [];
   const all = quoteDraft && !qs.some(q => q.v === quoteDraft.v) ? [...qs, quoteDraft] : qs;
   const many = quoteOptions({ quotes: all }).length > 1;
-  q('quote-versions').innerHTML = all.map(x => { const st = QUOTE_STATUS[x.status], sup = x.status === 'sent' && quoteSuperseded({ quotes: all }, x);
+  q('quote-versions').innerHTML = all.map(x => { const st = QUOTE_STATUS[x.status], sup = x.status === 'sent' ? quoteSuperseded({ quotes: all }, x) : x.status === 'accepted' && x.v !== acceptedQuote(ev)?.v;
     return `<button type="button" class="f-chip" data-qv="${x.v}" aria-pressed="${x.v === quoteView}">${many ? quoteOption(x) + ' · ' : ''}v${x.v} · ${sup === 'notchosen' ? tr('Not chosen', 'निवडले नाही') : sup ? tr('Replaced', 'बदलले') : tr(st[0], st[1])}</button>`; }).join('')
-    + (all.some(x => x.status === 'draft') || all.some(x => x.status === 'accepted') ? '' : `<button type="button" class="f-chip" data-action="quote-new">+ ${tr('New version', 'नवीन आवृत्ती')}</button><button type="button" class="f-chip" data-action="quote-option">+ ${tr('Another option', 'दुसरा पर्याय')}</button>`);
+    + (all.some(x => x.status === 'draft') ? '' : `<button type="button" class="f-chip" data-action="quote-new">+ ${all.some(x => x.status === 'accepted') ? tr('Change this quote', 'दरपत्रक बदला') : tr('New version', 'नवीन आवृत्ती')}</button>${all.some(x => x.status === 'accepted') ? '' : `<button type="button" class="f-chip" data-action="quote-option">+ ${tr('Another option', 'दुसरा पर्याय')}</button>`}`);
   const cur = quoteDraft && quoteDraft.v === quoteView ? quoteDraft : qs.find(x => x.v === quoteView);
   if (!cur) { q('quote-body').innerHTML = ''; return; }
   const t = quoteTotal(cur);
@@ -4732,7 +4784,7 @@ function renderQuote() {
     return;
   }
   const sup = cur.status === 'sent' && quoteSuperseded(ev, cur);
-  const acceptedOther = sup === 'notchosen' ? (ev.quotes || []).find(o => o.status === 'accepted') : null;
+  const acceptedOther = sup === 'notchosen' ? acceptedQuote(ev) : null;
   const when = at => at ? fmtDate(localDay(at)) : '';
   q('quote-body').innerHTML = `
     <div class="list" style="padding:0">${t.lines.map(l => `<div class="row" style="min-height:44px"><div class="row-body"><div class="title-sm">${l.kind === 'meal' ? esc(qMealName(l)) : esc(l.label)}</div>
@@ -4846,7 +4898,8 @@ async function quoteAction(action) {
   const now = new Date().toISOString();
   if (action === 'quote-new' || action === 'quote-option') {
     const from = (ev.quotes || []).find(x => x.v === quoteView) || null;
-    quoteDraft = nextQuoteDraft(ev, { from, newOption: action === 'quote-option' }); quoteView = quoteDraft.v; renderQuoteFit(); return;
+    const agreed = acceptedQuote(ev);   // 6.8.5: a change after acceptance starts from the event as it is now
+    quoteDraft = agreed ? nextRevision(ev, agreed) : nextQuoteDraft(ev, { from, newOption: action === 'quote-option' }); quoteView = quoteDraft.v; renderQuoteFit(); return;
   }
   if (action === 'quote-save') { if (await saveQuoteDraft()) { refreshCurrent(); renderQuote(); showToast('Draft saved – मसुदा जतन'); } return; }
   if (action === 'quote-share') {
@@ -5034,7 +5087,7 @@ function kitchenRow(ev, s, kitchen) {
   const need = noCook ? `<div class="meta due" data-no-cook>${tr(`${noCook} not given to a cook yet`, `${noCook} पदार्थ अजून आचाऱ्याला नाहीत`)}</div>` : '';
   const per = new Map(); for (const d of kitchen) { const k = d.cat || ''; per.set(k, (per.get(k) || 0) + 1); }
   const order = [...DISH_CATS.map(([k]) => k).filter(k => per.has(k)), ...[...per.keys()].filter(k => k && !CAT_NAME[k]), ...(per.has('') ? [''] : [])];
-  const counts = order.map(k => `${esc(k ? CAT_NAME[k] || k : 'Other')} ${per.get(k)}`).join(' · ');
+  const counts = order.length === 1 && !order[0] ? '' : order.map(k => `${esc(k ? CAT_NAME[k] || k : 'No type')} ${per.get(k)}`).join(' · ');   // 6.8.5: dishes with no type say so
   const key = `${ev.id}|${s.id}`, open = kitchenOpen.has(key) ? kitchenOpen.get(key) : false;   // 6.2.0 phone test: the same in every meal, folded until opened
   return `<div class="row mo-row" data-kitchen><div class="row-body"><details class="mo-fold" data-fold="${esc(key)}"${open ? ' open' : ''}><summary><span class="title-sm mo-ft">${tr(`Our kitchen · ${kitchen.length} dish${kitchen.length === 1 ? '' : 'es'}`, `आपले किचन · ${kitchen.length} पदार्थ`)}</span><span class="meta mo-sum" data-courses>${counts}</span></summary>
       <div class="meta mo-dishes">${moCourses(ev, kitchen)}</div>${ev.outsourced || !kitchen.some(d => !d.part) ? '' : `<button type="button" class="btn-sm mo-out" data-action="kitchen-out" data-id="${esc(s.id)}">${tr(`Outside caterer makes these ${kitchen.filter(d => !d.part).length}`, `बाहेरचा केटरर हे ${kitchen.filter(d => !d.part).length} बनवेल`)}</button>`}</details>${need}</div></div>`;
@@ -5055,7 +5108,7 @@ function moCourses(ev, dishes) {
   const order = [...DISH_CATS.map(([k]) => k).filter(k => groups.has(k)), ...[...groups.keys()].filter(k => k && !CAT_NAME[k]), ...(groups.has('') ? [''] : [])];
   const list = k => sepJoin(groups.get(k).map(d => moDish(ev, d, kitchenName(d))));
   if (order.length === 1 && order[0] === '') return `<div class="mo-line">${list('')}</div>`;
-  return order.map(k => `<div class="mo-line"><b class="mo-cl">${esc(k ? CAT_NAME[k] || k : 'Other')}:</b> ${list(k)}</div>`).join('');
+  return order.map(k => `<div class="mo-line"><b class="mo-cl">${esc(k ? CAT_NAME[k] || k : 'No type')}:</b> ${list(k)}</div>`).join('');
 }
 // The newest order still standing for a counter row
 const rowOrder = (ev, r, rows) => [...(ev.orders || [])].reverse().find(x => x.status !== 'cancelled' && rowOf(ev, x, rows)?.key === r.key);
@@ -5327,10 +5380,10 @@ function printDoc(html) {
   window.addEventListener('afterprint', done);
   try { window.print(); } finally { setTimeout(done, 1500); }
 }
-function needProfile(profile, what) {
+function needProfile(profile, what, back = null) {
   if (profile.name) return false;
   askSheet({ title: 'Add your business details first – आधी व्यवसाय तपशील', message: `The ${what} shows your business name, address, phone and GSTIN at the top. None are saved yet, so the PDF would have no name on it. It takes a minute and is asked only once.`,
-    actions: [{ label: 'Add business details – तपशील भरा', value: true, style: 'btn-primary' }] }).then(ok => { if (ok) closeOverlay().then(openProfile); });
+    actions: [{ label: 'Add business details – तपशील भरा', value: true, style: 'btn-primary' }] }).then(ok => { if (ok) closeOverlay().then(() => { openProfile(); afterProfile = back; }); });
   return true;
 }
 
@@ -5415,15 +5468,48 @@ function svcLabel(ev, s, all) {
 const SVC_MAX_GUESTS = 100000, SVC_MAX_RATE = 100000;
 const svcDirty = () => !!svcState?.id && (svcDishKey(svcState.draft) !== svcState.base || q('svc-date').value !== svcState.date0 || q('svc-time').value !== svcState.time0 || q('svc-tpl').value !== svcState.tpl0
   || q('svc-guests').value !== svcState.guests0 || q('svc-rate').value !== svcState.rate0);
+/* 6.8.5: a second sitting, or a meal on another day (a two-day wedding, a festival): a repeated meal of the same event, with
+   its own date, guests, price and dishes. It exists only once its menu is saved. */
+let svcNew = null;
+const svcList = ev => { const all = eventServices(ev).services; return svcNew?.evId === ev.id && !all.some(s => s.id === svcNew.s.id) ? [...all, svcNew.s] : all; };
+async function addSitting() {
+  const ev = D.events.find(e => e.id === curRef); if (!ev) return;
+  const all = eventServices(ev).services, meal = await askSheet({ title: 'Which meal? – कोणते जेवण?', message: 'Another sitting, or a meal on another day of this event. You set its date, guests and dishes next.',
+    actions: Object.keys(MEALS).map(m => ({ label: MEAL_NAME(m), value: m, style: 'btn-secondary' })), cancel: 'Go back – मागे' });
+  if (!meal) { q('svc-meal').value = svcState?.id || ''; return; }
+  const first = all.find(s => s.meal === meal), next = new Date((ev.date || today()) + 'T00:00:00'); next.setDate(next.getDate() + 1);
+  svcNew = { evId: ev.id, s: { id: uid('SV'), meal, main: false, date: localDay(next), guests: first?.guests || 0, rate: first?.rate || 0, template: null, dishes: [] } };
+  fillSvcMeals(ev, svcNew.s.id); loadService(svcNew.s.id);
+}
+// A repeated meal can be taken away again, unless something was ordered or booked for it
+async function removeSitting() {
+  const ev = D.events.find(e => e.id === curRef), id = svcState?.id, s = ev && svcList(ev).find(x => x.id === id); if (!s || s.main) return;
+  if (svcNew?.s.id === id) { svcNew = null; svcState = { id: '' }; closeModals(); return; }
+  const used = [...(ev.orders || []), ...(ev.purchases || []), ...(ev.labour?.rows || [])].some(x => x.svc === id && x.status !== 'cancelled');
+  if (used) { showToast('This meal has orders, purchases or a cook: cancel or move them first. – आधी ऑर्डर रद्द करा', 'error'); return; }
+  if (!await askSheet({ title: `Remove ${svcState.label}? – काढायचे?`, message: 'This meal and its dishes are removed from the event.', actions: [{ label: 'Remove – काढा', value: true, style: 'btn-danger' }] })) return;
+  const patch = applyServices(ev, eventServices(ev).services.filter(x => x.id !== id).map(x => ({ ...x, dishes: x.dishes.filter(d => !d.preview) })));
+  const nextP = billParts(syncServices({ ...ev, ...patch })).totalP;
+  if (ev.billFrom === 'calc' && !ev.recon && !(ev.quotes || []).some(x => x.status === 'accepted') && nextP > 0 && nextP !== toPaise(ev.billing || 0))
+    Object.assign(patch, { billing: nextP / 100, billChanges: [...(ev.billChanges || []), { at: new Date().toISOString(), from: Number(ev.billing) || 0, to: nextP / 100, reason: 'Meal removed' }], ...gstForBill(ev, nextP / 100) });
+  try { await patchEvent(ev.id, patch); } catch (e) { showToast(e.message || 'Could not save. Nothing was changed.', 'error'); return; }
+  svcState = null; closeModals(); refreshCurrent(); showToast('Meal removed – जेवण काढले');
+}
+function fillSvcMeals(ev, pick) {
+  const all = svcList(ev);
+  q('svc-meal').innerHTML = `<option value="">Choose a meal – जेवण निवडा</option>` + all.map(s => {
+    const n = s.dishes.filter(d => !d.shared && !d.preview).length;
+    return `<option value="${esc(s.id)}">${esc(svcLabel(ev, s, all))} · ${n ? `${n} dish${n > 1 ? 'es' : ''}` : 'no dishes yet'}</option>`; }).join('')
+    + (all.some(s => s.meal) ? '<option value="__more">+ Another day or sitting – दुसरा दिवस / पंगत</option>' : '');
+  q('svc-meal').value = pick;
+}
 function openServiceSheet(id = '') {
+  svcNew = null;
   const ev = D.events.find(e => e.id === curRef); if (!ev) return;
   const all = eventServices(ev).services;
   svcState = { id: '' };
-  q('svc-meal').innerHTML = `<option value="">Choose a meal – जेवण निवडा</option>` + all.map(s => {
-    const n = s.dishes.filter(d => !d.shared && !d.preview).length;
-    return `<option value="${esc(s.id)}">${esc(svcLabel(ev, s, all))} · ${n ? `${n} dish${n > 1 ? 'es' : ''}` : 'no dishes yet'}</option>`; }).join('');
   const pick = id || (all.length === 1 ? all[0].id : '');
-  q('svc-meal').value = pick;
+  fillSvcMeals(ev, pick);
   loadService(pick);
   openSheet('svc-modal');
 }
@@ -5439,8 +5525,8 @@ function libraryOptions(meal, sel) {
 }
 function loadService(id) {
   const ev = D.events.find(e => e.id === curRef); if (!ev) return;
-  const all = eventServices(ev).services, s = all.find(x => x.id === id);
-  q('svc-body').hidden = !s;
+  const all = svcList(ev), s = all.find(x => x.id === id);
+  q('svc-body').hidden = !s; q('btn-svc-remove').hidden = !s || s.main || (!s.main && !s.meal);
   if (!s) { svcState = { id: '' }; setServiceTitle('Add a menu – मेनू जोडा', 'Save menu – जतन करा', true); return; }
   const own = s.dishes.filter(d => !d.shared && !d.preview).map(({ ref, ...d }) => d);
   const label = svcLabel(ev, s, all);
@@ -5531,11 +5617,13 @@ async function replaceServiceDishes() {
 }
 async function switchServiceMeal() {
   const next = q('svc-meal').value;
+  if (next === '__more' && !svcDirty()) { await addSitting(); return; }
   if (svcDirty()) {
     const ok = await askSheet({ title: `Discard changes to ${svcState.label} menu? – बदल सोडायचे?`, message: 'They are not saved yet. Save them first, or discard them to open another meal.',
       actions: [{ label: 'Discard changes – सोडा', value: true, style: 'btn-danger' }] });
     if (!ok) { q('svc-meal').value = svcState.id; return; }
   }
+  if (next === '__more') { await addSitting(); return; }
   loadService(next);
 }
 async function saveServiceSheet() {
@@ -5574,7 +5662,7 @@ async function saveServiceSheet() {
   if (Object.keys(gErr).length) { showFieldErrors(gErr); return; }
   const grChanged = gRaw !== st.guests0 || rRaw !== st.rate0;
   const tplId = menuRec ? menuRec.id : v && v !== '__new' ? v : '';
-  const all = eventServices(ev).services.map(s => {
+  const all = svcList(ev).filter(s => s.id !== svcNew?.s.id || s.id === st.id).map(s => {
     if (s.id !== st.id) return { ...s, dishes: s.dishes.filter(d => !d.preview) };
     const clean = st.draft.map(d => { const x = { ...d, head: d.head || '' }; if (!x.cat) delete x.cat; if (!x.type) delete x.type; if (!x.diet?.length) delete x.diet; return x; });
     return { ...s, date: date && date !== ev.date ? date : undefined, time: time || undefined, ...(grChanged ? { guests: gRaw ? guests : 0, rate: gRaw ? rate : 0 } : {}), template: tplId ? { id: tplId, name: menuRec?.name || menuById(tplId)?.name || tplId } : null,
@@ -5594,7 +5682,7 @@ async function saveServiceSheet() {
      reconciled event, never changes here */
   const nextBillP = billParts(syncServices({ ...ev, ...patch })).totalP, billFollows = ev.billFrom === 'calc' && !ev.recon
     && !(ev.quotes || []).some(x => x.status === 'accepted') && nextBillP > 0 && nextBillP !== toPaise(ev.billing || 0);
-  if (billFollows) Object.assign(patch, { billing: nextBillP / 100, billChanges: [...(ev.billChanges || []), { at: new Date().toISOString(), from: Number(ev.billing) || 0, to: nextBillP / 100, reason: 'Meal prices changed' }] });
+  if (billFollows) Object.assign(patch, { billing: nextBillP / 100, billChanges: [...(ev.billChanges || []), { at: new Date().toISOString(), from: Number(ev.billing) || 0, to: nextBillP / 100, reason: 'Meal prices changed' }], ...gstForBill(ev, nextBillP / 100) });
   const btn = q('btn-save-svc'), label = btn.textContent;
   btn.disabled = true; btn.textContent = 'Saving… – जतन होत आहे';
   try {
@@ -5639,12 +5727,12 @@ function srcLine(src) {
 function pastCard(ev) {
   if (reconStatus(ev, D.expenses).state === 'reconciled') return '';
   const list = pastSuggestions(ev, D.events, D.expenses); if (!list.length) return '';
-  const g = eventGuests(ev), basisText = s => s.basis === 'menu' ? `on the ${esc(menuById(ev.menu)?.name || 'same')} menu` : `of this type (${esc(short(ev.type))})`;
+  const g = eventPlates(ev), basisText = s => s.basis === 'menu' ? `on the ${esc(menuById(ev.menu)?.name || 'same')} menu` : `of this type (${esc(short(ev.type))})`;
   const row = (s, body, action = '') => `<div class="tip" data-tip="${esc(s.key)}"><div class="tip-body">${body}${s.src ? `<div class="meta">${srcLine(s.src)}</div>` : ''}</div>
     <div class="tip-act">${action}<button type="button" class="icon-btn" data-tip-ignore="${esc(s.key)}" aria-label="Ignore this suggestion">${icon('x', 16)}</button></div></div>`;
   const rows = list.map(s => {
     if (s.kind === 'insufficient') return row(s, `<div class="title-sm">${tr('Expected cost: not enough history yet', 'अंदाजे खर्च: पुरेसा इतिहास नाही')}</div><div class="meta">${tr(`Needs 2 reconciled events ${s.basis === 'menu' ? 'on this menu or ' : ''}of this type with a similar guest count (found ${s.n}).`, `२ जुळवलेले कार्यक्रम हवेत (${s.n})`)}</div>`);
-    if (s.kind === 'cost') return row(s, `<div class="title-sm">${tr(`Expected cost ${fmtCurrency(s.perPlate)}/plate`, `अंदाजे खर्च ${fmtCurrency(s.perPlate)}/ताट`)}${g ? ` · ${fmtCurrency(s.total)} ${tr(`for ${g}`, `${g} साठी`)}` : ''}</div><div class="meta">${tr(`Middle value of events ${basisText(s)}`, 'तुलनात्मक कार्यक्रमांचे मधले मूल्य')}</div>`,
+    if (s.kind === 'cost') return row(s, `<div class="title-sm">${tr(`Expected cost ${fmtCurrency(s.perPlate)}/plate`, `अंदाजे खर्च ${fmtCurrency(s.perPlate)}/ताट`)}${g ? ` · ${fmtCurrency(s.total)} ${tr(`for ${g} plates`, `${g} ताटांसाठी`)}` : ''}</div><div class="meta">${tr(`Middle value of events ${basisText(s)}`, 'तुलनात्मक कार्यक्रमांचे मधले मूल्य')}</div>`,
       g && Number(ev.budget) !== s.total ? `<button type="button" class="btn-sm" data-tip-use="cost">${tr('Use as budget', 'बजेट म्हणून')}</button>` : '');
     if (s.kind === 'price') return row(s, `<div class="title-sm">${tr(`Similar events billed ${fmtCurrency(s.perPlate)}/plate${s.margin != null ? ` · ${s.margin}% contribution` : ''}`, `तत्सम कार्यक्रम ${fmtCurrency(s.perPlate)}/ताट`)}</div><div class="meta">${tr('Before overheads; for your pricing, not a rule', 'ओव्हरहेडपूर्वी')}</div>`);
     if (s.kind === 'counter') { const v = D.vendors.find(x => x.id === s.venId);
@@ -5672,17 +5760,20 @@ async function tipAction(el) {
    copy of the details it went out with, so changing them later never changes an old quote. */
 const PROFILE_FIELDS = ['name', 'tagline', 'contact', 'address', 'phone', 'email', 'gstin', 'pay', 'footer'];
 function getProfile() { const p = readPref('ffv2_profile', {}); return p && typeof p === 'object' ? Object.fromEntries(PROFILE_FIELDS.filter(k => typeof p[k] === 'string' && p[k]).map(k => [k, p[k]])) : {}; }
+let afterProfile = null;   // where to go back to once the business details are saved (6.8.5)
 function openProfile() {
+  afterProfile = null;
   const p = getProfile();
   for (const k of PROFILE_FIELDS) q('pf-' + k).value = p[k] || '';
   clearFieldErrors(); openSheet('profile-modal');
 }
-function saveProfile() {
+async function saveProfile() {
   const p = Object.fromEntries(PROFILE_FIELDS.map(k => [k, qv('pf-' + k).trim()]).filter(([, v]) => v));
   if (p.gstin) p.gstin = p.gstin.toUpperCase();
   if (p.gstin && !/^[0-9]{2}[A-Z0-9]{13}$/.test(p.gstin)) { showFieldErrors({ 'pf-gstin': 'A GSTIN has 15 letters and numbers, starting with the 2-digit state code – तपासा' }); return; }
   if (!p.name) { showFieldErrors({ 'pf-name': 'Write your business name – व्यवसायाचे नाव' }); return; }
-  writePref('ffv2_profile', p); closeModals(); showToast('Business details saved – जतन');
+  writePref('ffv2_profile', p); const back = afterProfile; afterProfile = null;
+  await closeModals(); showToast('Business details saved – जतन'); refreshCurrent(); back?.();
 }
 /* An issued (sent) quote carries a frozen copy of what it said: the event's name, date and venue and each menu's name
    and dishes at that moment (`snap`), beside the business details (`profile`). Reprinting it uses the copy, so later
@@ -5737,15 +5828,55 @@ function printQuote() {
   const profile = cur.status !== 'draft' && cur.profile ? cur.profile : getProfile();
   // No business details yet: the quotation would go out with no name on it. Ask for them first.
   if (!profile.name) {
-    askSheet({ title: 'Add your business details first – आधी व्यवसाय तपशील', message: 'The quotation shows your business name, address, phone and GSTIN at the top. None are saved yet, so the PDF would have no name on it. It takes a minute and is asked only once.',
-      actions: [{ label: 'Add business details – तपशील भरा', value: true, style: 'btn-primary' }] }).then(ok => { if (ok) closeOverlay().then(openProfile); });
+    const kept = quoteDraft && structuredClone(quoteDraft), view = quoteView, id = ev.id;
+    needProfile(profile, 'quotation', () => { if (curRef !== id) return; openQuote(); if (kept) { quoteDraft = kept; quoteView = view; renderQuoteFit(); } });
     return;
   }
-  q('print-doc').innerHTML = quoteDocHtml(ev, cur, profile);
-  document.body.classList.add('printing');
-  const done = () => { document.body.classList.remove('printing'); window.removeEventListener('afterprint', done); };
-  window.addEventListener('afterprint', done);
-  try { window.print(); } finally { setTimeout(done, 1500); }
+  printDoc(quoteDocHtml(ev, cur, profile));
+}
+/* ── FINAL BILL FOR THE CLIENT (6.8.5) ── */
+/* One tap from the event: what the client is charged, what they paid and what is left, to print / save as PDF or send as a
+   message. It is made from the event each time, so it always matches the bill; nothing is stored. No costs or margins. */
+function billDocHtml(ev, p) {
+  const B = clientBill(ev, D.cPays), line = (a, b, c, cls = '') => `<tr class="${cls}"><td>${a}</td><td class="n">${b}</td><td class="n">${c}</td></tr>`;
+  return `<div class="pd">
+    ${docHead(p)}
+    <h1 class="pd-title">${ev.date > today() ? 'Bill' : 'Final bill'}</h1>
+    <div class="pd-meta"><div><b>${esc(ev.name)}</b><br>${fmtDate(ev.date)}${ev.venue ? ` · ${esc(ev.venue)}` : ''}</div><div class="n">Date ${fmtDate(today())}</div></div>
+    <table class="pd-table"><thead><tr><th>Item</th><th class="n">${B.showRates ? 'Quantity × rate' : ''}</th><th class="n">Amount</th></tr></thead>
+      <tbody>${B.rows.map(r => line(esc(r.label), B.showRates ? esc(r.detail) : '', fmtCurrency(r.amt))).join('')}</tbody>
+      <tfoot>${B.gst ? line('Subtotal', '', fmtCurrency(B.bill), 'pd-sub') + line(`GST @ ${B.gst.rate}% on ${fmtCurrency(B.gst.taxable)}`, '', fmtCurrency(B.gst.amount), 'pd-sub') : ''}${line('<b>Total</b>', '', `<b>${fmtCurrency(B.total)}</b>`, 'pd-total')}</tfoot></table>
+    <table class="pd-table"><thead><tr><th>Payments</th><th class="n"></th><th class="n">Amount</th></tr></thead>
+      <tbody>${B.pays.map(x => line(`${fmtDate(x.date)}${x.refund ? ' – refund given' : ''}`, esc(String(x.mode || 'Cash').split(' – ')[0]), fmtCurrency(x.amt))).join('') || line('No payment received yet', '', '')}</tbody>
+      <tfoot>${line('Received', '', fmtCurrency(B.received), 'pd-sub')}${line(`<b>${B.over ? 'To be returned to you' : 'Balance due'}</b>`, '', `<b>${fmtCurrency(B.over || B.balance)}</b>`, 'pd-total')}</tfoot></table>
+    ${B.gst ? '<div class="pd-block pd-muted">This is a bill summary. A GST tax invoice, if you need one, is issued separately.</div>' : ''}
+    ${p.pay && B.balance ? `<div class="pd-block"><b>Payment details</b><div>${esc(p.pay).replace(/\n/g, '<br>')}</div></div>` : ''}
+    ${p.footer ? `<footer class="pd-foot">${esc(p.footer)}</footer>` : ''}
+  </div>`;
+}
+function billText(ev, lang = msgLang()) {
+  const B = clientBill(ev, D.cPays), W = BILL_WORDS[lang] || BILL_WORDS.en, p = getProfile();
+  return [`${W.hello} ${ev.date > today() ? W.bill : W.final}: ${ev.name}`, [fmtDate(ev.date), ev.venue].filter(Boolean).join(' · '), '',
+    ...B.rows.map(r => `${r.label}${B.showRates && r.detail ? ` (${r.detail})` : ''}: ${fmtCurrency(r.amt)}`),
+    ...(B.gst ? ['', `${W.sub}: ${fmtCurrency(B.bill)}`, `GST ${B.gst.rate}%: ${fmtCurrency(B.gst.amount)}`] : ['']),
+    `${W.total}: ${fmtCurrency(B.total)}`, `${W.got}: ${fmtCurrency(B.received)}`, B.over ? `${W.back}: ${fmtCurrency(B.over)}` : B.balance ? `${W.left}: ${fmtCurrency(B.balance)}` : W.done,
+    ...(p.pay && B.balance ? ['', p.pay] : []), '', W.thanks, ...(p.name ? [p.name] : [])].join('\n');
+}
+const BILL_WORDS = {
+  en: { hello: 'Namaste!', final: 'Final bill', bill: 'Bill', sub: 'Subtotal', total: 'Total', got: 'Received', left: 'Balance due', back: 'To be returned to you', done: 'Fully paid', thanks: 'Thank you!' },
+  mr: { hello: 'नमस्कार!', final: 'अंतिम बिल', bill: 'बिल', sub: 'उप-एकूण', total: 'एकूण', got: 'मिळाले', left: 'बाकी', back: 'तुम्हाला परत द्यायचे', done: 'पूर्ण देयक मिळाले', thanks: 'धन्यवाद!' },
+  hi: { hello: 'नमस्ते!', final: 'फाइनल बिल', bill: 'बिल', sub: 'उप-योग', total: 'कुल', got: 'मिला', left: 'बाकी', back: 'आपको लौटाना है', done: 'पूरा भुगतान मिल गया', thanks: 'धन्यवाद!' }
+};
+async function openClientBill() {
+  const ev = D.events.find(e => e.id === curRef); if (!ev) return;
+  if (!billSet(ev)) { showToast('Set the bill first: tap Edit on the event – आधी बिल ठरवा', 'error'); return; }
+  const B = clientBill(ev, D.cPays), row = (l, v, cls = '') => `<div class="q-sum${cls}"><span>${l}</span><span>${v}</span></div>`;
+  const pick = await askSheet({ title: ev.date > today() ? 'Bill for the client – ग्राहकाचे बिल' : 'Final bill for the client – अंतिम बिल',
+    html: `<div id="bill-view" style="white-space:normal"><div class="list" style="padding:0">${B.rows.map(r => `<div class="row" style="min-height:44px"><div class="row-body"><div class="title-sm" data-nl>${esc(r.label)}</div>${r.detail ? `<div class="meta" data-nl>${esc(r.detail)}</div>` : ''}</div><div class="amt-sm">${fmtCurrency(r.amt)}</div></div>`).join('')}</div>
+      <div style="margin-top:var(--s2)">${B.gst ? row(tr('Subtotal', 'उप-एकूण'), fmtCurrency(B.bill)) + row(`GST ${esc(String(B.gst.rate))}%`, fmtCurrency(B.gst.amount)) : ''}${row(tr('Total', 'एकूण'), fmtCurrency(B.total), ' grand')}${row(tr('Received', 'मिळाले'), fmtCurrency(B.received))}${B.over ? row(tr('To give back', 'परत द्यायचे'), fmtCurrency(B.over), ' grand') : row(tr('Balance', 'बाकी'), fmtCurrency(B.balance), ' grand')}</div></div>`,
+    actions: [{ label: 'Print / Save as PDF – प्रिंट', value: 'print', style: 'btn-secondary' }, { label: 'Send on WhatsApp – पाठवा', value: 'send', style: 'btn-wa' }] });
+  if (pick === 'print') { const p = getProfile(), id = ev.id; if (needProfile(p, 'bill', () => { if (curRef === id) openClientBill(); })) return; printDoc(billDocHtml(ev, p)); }
+  if (pick === 'send') composeWa({ title: 'Send the bill – बिल पाठवा', text: l => billText(ev, l), phone: phoneDigits(ev.mobile), langs: MSG_LANGS.slice(1) });
 }
 
 function openSettle() { renderSettle(); openSheet('settle-modal'); }
@@ -5762,7 +5893,8 @@ function renderSettle() {
     ${row(tr('Received', 'मिळाले'), fmtCurrency(st.received), 'pos')}
     ${row(tr('Still owed', 'बाकी'), fmtCurrency(st.outstanding), st.outstanding ? 'due' : 'muted')}
     ${st.outstanding ? `<button type="button" class="btn btn-secondary" style="margin-top:var(--s3);width:100%" data-action="settle-pay">${tr('+ Record a payment received', '+ मिळालेले पेमेंट नोंदवा')}</button>` : ''}
-    ${st.over ? `<div class="meta due" style="margin-top:var(--s2)">${tr(`Received ${fmtCurrency(st.over)} more than the bill. Check for a refund due or a bill change.`, `बिलापेक्षा ${fmtCurrency(st.over)} जास्त मिळाले.`)}</div>` : ''}
+    ${st.over ? `<div class="meta due" style="margin-top:var(--s2)">${tr(`Received ${fmtCurrency(st.over)} more than the bill. Check for a refund due or a bill change.`, `बिलापेक्षा ${fmtCurrency(st.over)} जास्त मिळाले.`)}</div>
+      <button type="button" class="btn btn-secondary" style="margin-top:var(--s3);width:100%" data-action="settle-refund">${tr('Record money given back', 'परत दिलेले पैसे नोंदवा')}</button>` : ''}
     ${st.outstanding ? `
     <div class="ask-msg" style="margin:var(--s4) 0 var(--s2)">${tr('If the client paid less, the rest stays owed until you decide. Only an agreed discount, waiver or write-off lowers the bill; payments received are never changed.', 'ग्राहकाने कमी दिल्यास, तुम्ही ठरवेपर्यंत बाकी तशीच राहते.')}</div>
     <div class="f2">
@@ -5928,11 +6060,11 @@ async function countAction(action, id) {
     if (!add) return;
     const to = (toPaise(ev.billing) + add) / 100;
     const ok = await askSheet({ title: 'Add to the bill? – बिलात जोडायचे?',
-      message: `${s.unbilled} approved extra ${MEAL_NAME(countMeal).toLowerCase()} plates: bill ${fmtCurrency(ev.billing)} → ${fmtCurrency(to)}. A reconciled event becomes provisional again.`,
+      message: `${s.unbilled} approved extra ${MEAL_NAME(countMeal).toLowerCase()} plates: bill ${fmtCurrency(ev.billing)} → ${fmtCurrency(to)}.${gstText(gstForBill(ev, to))} A reconciled event becomes provisional again.`,
       actions: [{ label: `Add ${fmtCurrency(add / 100)} – जोडा`, value: true, style: 'btn-primary' }] });
     if (!ok) return;
     const saved = await saveGuestCounts(c => { for (const r of c.requests) if (r.status === 'approved' && !r.billedAt && r.accepted > 0) r.billedAt = now; },
-      (c, e) => ({ billing: to, billFrom: 'agreed', billChanges: [...(e.billChanges || []), { at: now, from: e.billing, to, reason: `${s.unbilled} approved extra ${MEAL_NAME(countMeal).toLowerCase()} plates` }] }));
+      (c, e) => ({ billing: to, billFrom: 'agreed', billChanges: [...(e.billChanges || []), { at: now, from: e.billing, to, reason: `${s.unbilled} approved extra ${MEAL_NAME(countMeal).toLowerCase()} plates` }], ...gstForBill(e, to) }));
     if (!saved) return;   // saveGuestCounts already said why; the bill is unchanged
     closeModals(); refreshCurrent(); showToast(`Bill is now ${fmtCurrency(to)} – बिल अद्ययावत`); return;
   }
@@ -6036,7 +6168,8 @@ function sayNextPart() {
 let sayGoing = false;   // closing the sheet to open a form is not cancelling the rest
 function openSay() {
   sayQueue = []; sayTotal = 0; sayPart = null;
-  q('say-text').value = ''; q('say-result').innerHTML = ''; say = null; sayLangOnce = ''; q('say-lang').hidden = true; q('btn-say-langs').setAttribute('aria-expanded', 'false');
+  q('say-text').value = String(readPref('ffv2_saytext', '') || '');   // typed before a reload and never used (6.8.5)
+  q('say-result').innerHTML = ''; say = null; sayLangOnce = ''; q('say-lang').hidden = true; q('btn-say-langs').setAttribute('aria-expanded', 'false');
   clearFieldErrors(); sayMicSetup(); openSheet('say-modal', stopMic);
   q('say-text').focus({ preventScroll: true });
 }
@@ -6093,7 +6226,7 @@ const hasDues = venId => calcVendorBalance(venId, D.expenses, D.vPays).balance >
 function renderSay() {
   const UNCLEAR = { negative: ['This says it was not done, or should not be done ("nahi", "mat"). Nothing to record. If it did happen, write it again without that word.', 'हे झाले नाही असे दिसते. काहीही नोंदवले जाणार नाही.'],
     cancel: ['This says it was cancelled. Nothing is recorded here: open the entry itself to cancel it.', 'रद्द झाले असे दिसते. इथे काहीही नोंदवले जाणार नाही.'],
-    refund: ['Money coming back (a refund) is not recorded by typing yet. Open the bill or payment itself to correct it.', 'परतावा इथे नोंदवला जात नाही. ते बिल किंवा देयक उघडून दुरुस्त करा.'],
+    refund: ['Money coming back is not recorded by typing. For money you gave back to a client: open the event, tap Add under Payments received, and tick Refund.', 'परतावा इथे नोंदवला जात नाही. ग्राहकाला पैसे परत दिले असतील तर कार्यक्रमात देयक जोडा व परतावा निवडा. इतर वेळी ते बिल किंवा देयक उघडून दुरुस्त करा.'],
     document: ['Bills and quotations are made from the event page, not here. Nothing is recorded.', 'बिल आणि कोटेशन कार्यक्रमाच्या पानावरून बनवा. काहीही नोंदवले नाही.'],
     future: ['This sounds like money still to be paid or still to come, not paid yet. Nothing to record now. To note what you owe a supplier, write it with "udhaar".', 'हे अजून द्यायचे आहे असे दिसते. आता काहीही नोंदवले जाणार नाही.'] };
   const R0 = say.r;
@@ -6220,7 +6353,7 @@ async function sayGo() {
   if (k === 'payven' && !say.ven) return sayErr('Choose who was paid – कोणाला दिले ते निवडा');
   if (((k === 'expense' && say.pay === 'paid') || k === 'cpay' || k === 'payven' || (k === 'event' && r.advance)) && !say.mode) return sayErr('Choose how it was paid – कसे दिले ते निवडा');
   if (qv('say-text').trim() !== say.text) { say = null; q('say-result').innerHTML = ''; return; }   // the text changed after it was understood
-  sayGoing = true; await closeOverlay(); sayGoing = false;
+  sayGoing = true; await closeOverlay(); sayGoing = false; writePref('ffv2_saytext', '');
   if (k === 'expense') {
     openExpModal({ prefill: { evId: say.ev, cat: r.head?.cat || '', head: r.head?.head || '', venId: say.ven, pay: say.pay, mode: say.pay === 'paid' ? say.mode : '', ...(r.txDate ? { date: r.txDate } : {}) } });
     q('exp-amt').value = r.amount; expTouched.pay = true;
@@ -6337,7 +6470,7 @@ document.addEventListener('click', e => {
   else if (e.target.closest('#btn-say-topay')) { sayRead(); say.r = { ...say.r, kind: 'payven', owedAsk: false, alt: 'expense' }; renderSay(); }
   else if (e.target.closest('#btn-say-alt')) { sayRead(); say.r = { ...say.r, kind: 'expense', head: say.r.head || null }; say.pay = say.mode ? 'paid' : ''; renderSay(); }
 });
-document.addEventListener('input', e => { if (e.target.id !== 'say-text' || !say) return;
+document.addEventListener('input', e => { if (e.target.id === 'say-text') writePref('ffv2_saytext', e.target.value.slice(0, 1000)); if (e.target.id !== 'say-text' || !say) return;
   say = null; q('say-result').innerHTML = `<div class="meta due" data-say-stale>${tr('The text changed. Tap Understand again.', 'मजकूर बदलला. पुन्हा "समजून घ्या" दाबा.')}</div>`; });
 document.addEventListener('change', e => { const sel = e.target.closest('#say-modal select'); if (!sel || !say) return;
   sayRead(); if (sel.id === 'say-ev') say.evGuess = false;
@@ -6544,7 +6677,7 @@ async function commitExtras(ev, list, what, name) {
     from = how; b.follow = how === 'calc'; b.why = how === 'calc' ? '' : 'typed';
   }
   const patch = { extras: list, ...(from ? { billFrom: from } : {}),
-    ...(b.follow ? { billing: to, billChanges: [...(ev.billChanges || []), { at: now, from: Number(ev.billing) || 0, to, reason: 'Client extras changed' }], ...(to === 0 ? { billClearedAt: now } : { billFrom: 'calc' }) } : {}) };
+    ...(b.follow ? { billing: to, billChanges: [...(ev.billChanges || []), { at: now, from: Number(ev.billing) || 0, to, reason: 'Client extras changed' }], ...gstForBill(ev, to), ...(to === 0 ? { billClearedAt: now } : { billFrom: 'calc' }) } : {}) };
   const btn = q('btn-save-extra'); btn.disabled = true;
   try { await patchEvent(ev.id, list.length ? patch : { ...patch, extras: [] }, b.follow && to === 0 ? ['billFrom'] : []); }
   catch (e) { btn.disabled = false; showToast(e.message || 'Could not save. Nothing was changed.', 'error'); return; }
@@ -6585,7 +6718,7 @@ function fsModel(ev, extra = ev.functionSheet || {}, { who = 'all', meal = '' } 
     addContact(ven); return { t: 'counter', name: title, dishes: r.names, ven: ven?.name || '', plates: o?.plates || 0, status: fsStatus(o), older: !!(o && !own) }; };
   const buyItem = r => { const pu = buyOf(ev, r.key), sv = pu && D.vendors.find(v => v.id === pu.venId); addContact(sv);
     return { t: 'buy', kind: SRC_NAME[r.src], name: r.name, ven: pu ? sv?.name || 'Supplier' : '', qty: pu ? qtyText(pu) : '', status: fsStatus(pu) }; };
-  const cookItem = r => ({ t: 'cook', name: `${short(r.role)}${r.venId ? ` (${venName(r.venId)})` : ''}`, detail: [jobWork(r) || 'work not set', heads(r) ? `${heads(r)} ${heads(r) === 1 ? 'person' : 'people'}` : '', r.time ? fmtTime(r.time) : '', JOB_STAGES[jobStage(r)][0]].filter(Boolean).join(' · ') });
+  const cookItem = r => (addContact(D.vendors.find(v => v.id === r.venId)), { t: 'cook', name: `${short(r.role)}${r.venId ? ` (${venName(r.venId)})` : ''}`, detail: [jobWork(r) || (r.role === MAIN_COOK ? 'whole menu' : 'work not set'), heads(r) ? `${heads(r)} ${heads(r) === 1 ? 'person' : 'people'}` : '', r.time ? fmtTime(r.time) : '', JOB_STAGES[jobStage(r)][0]].filter(Boolean).join(' · ') });
   const sections = [];
   const groups = dishGroups(ev), menu = menuById(ev.menu);
   if (ev.outsourced && groups.size) { if (V) sections.push({ title: 'WHOLE EVENT', items: crows.map(r => counterItem(r, 'Whole event')) }); }
@@ -7051,13 +7184,14 @@ function creditChip(x) {
   if (!isOnCredit(x)) return '';
   const left = CREDIT_LEFT.get(x.id) || 0;
   if (left <= 0) return `<span class="chip pos">${tr('Credit paid', 'उधार फेडले')}</span>`;
+  const part = left < Number(x.amt) ? `<span class="chip info" data-part>${tr(`${fmtCurrency(left)} left`, `${fmtCurrency(left)} बाकी`)}</span>` : '';   // 6.8.5
   if (x.dueDate) {
     const d = daysUntil(x.dueDate);
     if (d < 0)  return `<span class="chip neg">${tr(`Overdue ${-d}d`, `${-d} दिवस थकीत`)}</span>`;
     if (d === 0) return `<span class="chip neg">${tr('Due today', 'आज द्यायचे')}</span>`;
     return `<span class="chip due">${tr(`Due ${fmtDate(x.dueDate).slice(0, 6)}`, `${fmtDate(x.dueDate).slice(0, 6)} पर्यंत`)}</span>`;
   }
-  return `<span class="chip due">${tr('Credit', 'उधार')}</span>`;
+  return part || `<span class="chip due">${tr('Credit', 'उधार')}</span>`;
 }
 
 function vendorDuesTotal() {
@@ -7065,6 +7199,7 @@ function vendorDuesTotal() {
 }
 
 function rExp() {
+  const words = new Set(F.expQ ? findHeads(F.expQ, 99).map(h => h.head) : []);
   const cats = Object.keys(EXPENSE_HEADS).filter(c => D.expenses.some(x => x.cat === c));
   const creditN = D.expenses.filter(isOnCredit).length;
   q('exp-filters').innerHTML = D.expenses.length ? [
@@ -7083,7 +7218,8 @@ function rExp() {
     .filter(x => {
       if (!F.expQ) return true;
       const ev = D.events.find(e => e.id === x.evId), ven = D.vendors.find(v => v.id === x.venId);
-      return matches(F.expQ, x.head, x.cat, x.notes, ev?.name, ven?.name, x.amt);
+      if (words.has(x.head)) return true;   // 6.8.5: "sabzi" finds Vegetable
+      return matches(F.expQ, x.head, L(x.head || ''), x.cat, x.notes, ev?.name, ven?.name, x.amt, x.billNo);
     })
     .sort((a, b) => new Date(b.date) - new Date(a.date));
 
@@ -7277,7 +7413,7 @@ function showVenDetail(id, { fromHistory = false } = {}) {
     ${priceCheckCard(vn)}
 
     <div class="sec"><span class="sec-title">${isPerson(vn) ? 'Paid for you – तुमच्यासाठी भरलेले खर्च' : 'Supplied – पुरवलेले खर्च'}</span>
-      <button type="button" class="btn-sm" data-action="open-link" data-id="${esc(vn.id)}">${icon('link', 16)}Link – जोडा</button></div>
+      <span class="row-btns" style="margin:0">${isPerson(vn) ? '' : `<button type="button" class="btn-sm" data-action="ven-bill" data-id="${esc(vn.id)}">${icon('plus', 16)}${tr('Bill', 'बिल')}</button>`}<button type="button" class="btn-sm" data-action="open-link" data-id="${esc(vn.id)}">${icon('link', 16)}Link – जोडा</button></span></div>
     <div class="card list">
       ${rowsOrEmpty(exps.map(x => expenseRow(x)).join(''), 'No expenses linked – खर्च नाही')}
     </div>
@@ -7313,7 +7449,7 @@ function menuRanking(rows) {
   for (const r of rows) {
     const m = menuById(r.ev.menu); if (!m) continue;
     const g = by.get(m.name) || { n: 0, guests: 0, cost: 0, bill: 0 };
-    g.n++; g.guests += r.guests; g.cost += r.expTotal; g.bill += r.ev.billing;
+    g.n++; g.guests += r.plates; g.cost += r.expTotal; g.bill += r.ev.billing;
     by.set(m.name, g);
   }
   return [...by].map(([name, g]) => ({ name, ...g, profit: Math.round((g.bill - g.cost) / g.guests), margin: Math.round((g.bill - g.cost) / g.bill * 100) }))
@@ -7351,7 +7487,7 @@ function costsHigherReport(P) {
     const cmp = costVsUsual(ev, D.events, costs, done); if (!cmp) continue;
     for (const r of cmp.rows) if (r.diff > 0 && r.usual) {
       const o = over.get(r.cat) || { amt: 0, events: 0 };
-      o.amt += r.diff * cmp.guests; o.events++; over.set(r.cat, o);
+      o.amt += r.diff * cmp.plates; o.events++; over.set(r.cat, o);
     }
   }
   const list = [...over].sort((a, b) => b[1].amt - a[1].amt).slice(0, 5);
@@ -7381,7 +7517,7 @@ function perPlateReport(P, missing) {
     finals.forEach(r => {
       const t = keyOf(r.ev); if (!t) return;
       const g = by.get(t) || { n: 0, guests: 0, cost: 0, bill: 0 };
-      g.n++; g.guests += r.guests; g.cost += r.expTotal; g.bill += r.ev.billing;
+      g.n++; g.guests += r.plates; g.cost += r.expTotal; g.bill += r.ev.billing;
       by.set(t, g);
     });
     return [...by].sort((a, b) => b[1].n - a[1].n).map(([t, g]) => `
@@ -7396,7 +7532,7 @@ function perPlateReport(P, missing) {
   const noFinal = finals.length ? '' : `<div class="meta">${tr('Menu and type averages use reconciled events only. Reconcile finished events to see them.', 'मेनू व प्रकार सरासरी फक्त जुळवलेल्या कार्यक्रमांवरून.')}</div>`;
   const eventRows = rows.sort((a, b) => b.profitPerPlate - a.profitPerPlate).map(r => `
     <div class="row" role="button" tabindex="0" data-action="evdetail" data-id="${esc(r.ev.id)}" style="min-height:52px">
-      <div class="row-body"><div class="title-sm trunc" data-nl>${esc(r.ev.name)}</div><div class="meta">${tr(`${r.guests} plates · cost ${fmtCurrency(r.costPerPlate)}/plate${r.final ? '' : ' · provisional'}`, `${r.guests} ताट · खर्च ${fmtCurrency(r.costPerPlate)}/ताट${r.final ? '' : ' · अंदाजे'}`)}</div></div>
+      <div class="row-body"><div class="title-sm trunc" data-nl>${esc(r.ev.name)}</div><div class="meta">${tr(`${r.plates} plates · cost ${fmtCurrency(r.costPerPlate)}/plate${r.final ? '' : ' · provisional'}`, `${r.plates} ताट · खर्च ${fmtCurrency(r.costPerPlate)}/ताट${r.final ? '' : ' · अंदाजे'}`)}</div></div>
       <div class="row-end"><div class="amt-sm ${r.profitPerPlate >= 0 ? 'pos' : 'neg'}">${fmtCurrency(r.profitPerPlate)}</div><div class="meta">${tr('contribution/plate', 'योगदान/ताट')}</div></div>
     </div>`).join('');
   return `<div class="card pad" style="padding-bottom:var(--s2)">
@@ -7736,14 +7872,12 @@ const evWhere = e => [placeOf(e, true), fmtDate(e.date)].filter(Boolean).join(' 
 const firstTime = e => (e.services || []).map(s => s.time).filter(Boolean).sort()[0] || e.time || '';
 function eventOptions() {
   const evs = [...D.events].sort((a, b) => b.date.localeCompare(a.date));
-  const key = e => placeOf(e).toLocaleLowerCase() + '|' + e.date, groups = new Map();
-  for (const e of evs) if (placeOf(e)) groups.set(key(e), [...(groups.get(key(e)) || []), e]);
   return evs.map(e => {
     const place = placeOf(e);
     if (!place) return { v: e.id, l: `${e.name} · ${fmtDate(e.date)}` };
-    const same = groups.get(key(e)), t = firstTime(e);
-    const extra = same.length < 2 ? '' : t && same.filter(x => firstTime(x) === t).length === 1 ? ` · ${fmtTime(t)}` : ` · ${e.name}`;
-    return { v: e.id, l: `${place} · ${fmtDate(e.date)}${extra}` };
+    // 6.8.5: the event's name always, so two events at one hall are told apart; its time when even the name is the same
+    const t = firstTime(e), twin = evs.some(x => x !== e && x.date === e.date && x.name === e.name && placeOf(x) === place);
+    return { v: e.id, l: `${place} · ${fmtDate(e.date)} · ${e.name}${twin && t ? ` · ${fmtTime(t)}` : ''}` };
   });
 }
 
@@ -7868,9 +8002,10 @@ function readPlanRow(m) {
 function updatePlanSum() {
   const ev = D.events.find(e => e.id === curRef); if (!ev) return;
   const rows = planDraft.map(readPlanRow);
-  const total = rows.reduce((s, r) => s + (r.fixedAmt != null ? toPaise(r.fixedAmt) : r.pct != null ? Math.round(toPaise(ev.billing) * (r.pct || 0) / 100) : toPaise(r.amt || 0)), 0) / 100;
-  const diff = Math.round(ev.billing * 100) / 100 - total;
-  q('plan-sum').textContent = `Bill ${fmtCurrency(ev.billing)} · scheduled ${fmtCurrency(total)}` + (diff > 0 ? ` · ${fmtCurrency(diff)} left as balance after the event` : diff < 0 ? ` · ${fmtCurrency(-diff)} more than the bill` : ' · all of the bill');
+  const total = rows.reduce((s, r) => s + (r.fixedAmt != null ? toPaise(r.fixedAmt) : r.pct != null ? Math.round(toPaise(clientDue(ev)) * (r.pct || 0) / 100) : toPaise(r.amt || 0)), 0) / 100;
+  // 6.8.5: the instalments divide what the client pays (GST included), as the schedule on the event does; money already in is said
+  const due = clientDue(ev), diff = money(due - total), got = money(D.cPays.filter(x => x.evId === ev.id).reduce((s, x) => s + x.amt, 0));
+  q('plan-sum').textContent = `Bill ${fmtCurrency(due)}${ev.gst?.amount && billSet(ev) ? ' with GST' : ''} · scheduled ${fmtCurrency(total)}` + (diff > 0 ? ` · ${fmtCurrency(diff)} left as balance after the event` : diff < 0 ? ` · ${fmtCurrency(-diff)} more than the bill` : ' · all of the bill') + (got > 0 ? ` · ${fmtCurrency(got)} already received` : '');
 }
 async function savePlan() {
   const ev = D.events.find(e => e.id === curRef); if (!ev) return;
@@ -7883,10 +8018,10 @@ async function savePlan() {
   }
   // Bill not set: the paused plan can only be removed; milestones wait for the bill
   if (!billSet(ev) && rows.length) { showToast('Set the bill before changing the plan. To remove it, clear every milestone and save. – आधी बिल भरा', 'error'); return; }
-  const total = rows.reduce((s, r) => s + (r.fixedAmt != null ? toPaise(r.fixedAmt) : r.pct != null ? Math.round(toPaise(ev.billing) * r.pct / 100) : toPaise(r.amt)), 0);
+  const total = rows.reduce((s, r) => s + (r.fixedAmt != null ? toPaise(r.fixedAmt) : r.pct != null ? Math.round(toPaise(clientDue(ev)) * r.pct / 100) : toPaise(r.amt)), 0);
   // With a milestone kept as paid, open % milestones give up any excess (as the schedule shows); only fixed amounts can be too much
   const firm = rows.reduce((s, r) => s + (r.fixedAmt != null ? toPaise(r.fixedAmt) : r.pct != null ? 0 : toPaise(r.amt)), 0);
-  if (rows.some(r => r.fixedAmt != null) ? firm > toPaise(ev.billing) : total > toPaise(ev.billing)) { showToast('The schedule is more than the bill – हप्ते बिलापेक्षा जास्त', 'error'); return; }
+  if (rows.some(r => r.fixedAmt != null) ? firm > toPaise(clientDue(ev)) : total > toPaise(clientDue(ev))) { showToast('The schedule is more than the bill – हप्ते बिलापेक्षा जास्त', 'error'); return; }
   try { await patchEvent(ev.id, { payPlan: rows }, rows.length ? [] : ['payPlan']); } catch (e) { showToast(e.message || 'Could not save. Nothing was changed.', 'error'); return; }
   closeModals(); refreshCurrent();
   showToast(rows.length ? 'Payment schedule saved – हप्ते जतन' : 'Payment schedule removed – हप्ते काढले');
@@ -7903,7 +8038,7 @@ function mealTable(t) {
 /* 6.2.2: where the bill came from (owner: "remember it"), under the amount. A calculated bill that no longer adds up
    (e.g. approved plates were added) is pointed out below it instead. */
 function billFromText(ev) {
-  const qt = ev.billFrom === 'quote' ? (ev.quotes || []).find(x => x.status === 'accepted') : null;
+  const qt = ev.billFrom === 'quote' ? acceptedQuote(ev) : null;
   const txt = ev.billFrom === 'calc' ? tr('Calculated: meals + extras', 'जेवण + अतिरिक्त यावरून') : ev.billFrom === 'agreed' ? tr('Agreed with the client', 'ग्राहकाशी ठरलेले')
     : ev.billFrom === 'quote' ? tr(`From accepted quote${qt ? ` v${qt.v}` : ''}`, 'मान्य कोटेशनवरून') : '';
   return txt ? `<div class="meta" data-bill-from="${esc(ev.billFrom)}">${txt}</div>` : '';
@@ -7914,6 +8049,19 @@ function mealLines(ev) {
   const reps = repeatServices(ev).map(s => ({ meal: s.meal, svc: s.id, label: svcLabel(ev, s, all), guests: Number(s.guests), rate: Number(s.rate), total: Number(s.guests) * toPaise(s.rate) / 100, ...(s.template?.id ? { menu: s.template.id } : {}) }));
   return { lines: [...t.lines, ...reps], total: (t.totalPaise + repeatTotalP(ev)) / 100 };
 }
+// 6.8.5: a bill that no longer matches its meals and extras can take their sum in one step, asked first. Never on an
+// accepted quote (a changed quote does that) or a reconciled event.
+const canMatchBill = (ev, totalP) => totalP > 0 && billSet(ev) && !ev.recon && ev.billFrom !== 'quote' && !(ev.quotes || []).some(x => x.status === 'accepted');
+async function matchBill() {
+  const ev = D.events.find(e => e.id === curRef); if (!ev) return;
+  const to = billParts(ev).totalP / 100; if (!canMatchBill(ev, toPaise(to)) || toPaise(ev.billing) === toPaise(to)) return;
+  const gst = gstForBill(ev, to);
+  if (!await askSheet({ title: 'Change the bill? – बिल बदलायचे?', message: `Bill ${fmtCurrency(ev.billing)} → ${fmtCurrency(to)} (meals + extras).${gstText(gst)}`,
+    actions: [{ label: 'Yes, change it – हो', value: true, style: 'btn-primary' }] })) return;
+  try { await patchEvent(ev.id, { billing: to, billFrom: 'calc', billChanges: [...(ev.billChanges || []), { at: new Date().toISOString(), from: Number(ev.billing) || 0, to, reason: 'Matched to meals + extras' }], ...gst }); }
+  catch (e) { showToast(e.message || 'Could not save. Nothing was changed.', 'error'); return; }
+  refreshCurrent(); showToast(`Bill now ${fmtCurrency(to)} – बिल बदलले`);
+}
 function mealPlanLine(ev) {
   const t = mealLines(ev), parts = billParts(ev), xs = (ev.extras || []).filter(x => x.charge !== 'included');
   if (!t.lines.length && !xs.length) return '';
@@ -7923,7 +8071,7 @@ function mealPlanLine(ev) {
   const table = t.lines.length ? mealTable(t).replace(/<\/div>$/, `${extrasRow}</div>`) : `<div class="meal-table">${extrasRow}</div>`;
   const what = xs.length ? tr('meals + extras', 'जेवण + अतिरिक्त') : tr('the meal prices (extras or a discount?)', 'जेवणाच्या दरांपेक्षा');
   return `<div id="meal-plan" data-nl style="margin-top:var(--s3)">${table}
-    ${diff ? `<div class="meta due" style="margin-top:6px">${tr(`Bill is ${fmtCurrency(Math.abs(diff) / 100)} ${diff > 0 ? 'more' : 'less'} than ${what}`, `बिल ${what} पेक्षा ${fmtCurrency(Math.abs(diff) / 100)} ${diff > 0 ? 'जास्त' : 'कमी'}`)}</div>` : ''}</div>`;
+    ${diff ? `<div class="meta due" style="margin-top:6px">${tr(`Bill is ${fmtCurrency(Math.abs(diff) / 100)} ${diff > 0 ? 'more' : 'less'} than ${what}`, `बिल ${what} पेक्षा ${fmtCurrency(Math.abs(diff) / 100)} ${diff > 0 ? 'जास्त' : 'कमी'}`)}</div>${canMatchBill(ev, parts.totalP) ? `<button type="button" class="btn-sm" style="margin-top:6px" data-action="bill-match">${tr(`Make the bill ${fmtCurrency(parts.totalP / 100)}`, `बिल ${fmtCurrency(parts.totalP / 100)} करा`)}</button>` : ''}` : ''}</div>`;
 }
 
 /* ── Price by meal in the event form (spec §6.4) ── */
@@ -8065,16 +8213,21 @@ let evAuto = { bill: '', budget: '' };
    the lowest per-plate price for a 30% margin, and what you have actually billed on this menu. */
 const TARGET_MARGIN = 30;               // own events: minimum margin
 const COMMISSION_MARGIN = [10, 20];     // outsourced (commission) work: usual range
+// The plates of the event being edited, counted as eventPlates() counts a saved one
+function formPlates() {
+  const meals = MEAL_ORDER.filter(m => evMeals().includes(m)), base = D.events.find(e => e.id === qv('ev-id'));
+  return eventPlates({ ...base, guests: Number(qv('ev-guests')) || 0, meals, mealPlan: mealPlanFields(meals) });
+}
 function updateQuote() {
   const box = q('ev-quote');
   const id = qv('ev-id'), menu = menuById(qv('ev-menu')), type = qv('ev-type');
-  const guests = Number(qv('ev-guests')) || 0, bill = Number(qv('ev-billing')) || 0;
+  const guests = Number(qv('ev-guests')) || 0, plates = formPlates(), bill = Number(qv('ev-billing')) || 0;
   if (q('ev-handling').dataset.value === 'out') { box.hidden = true; return; }
   const spent = new Map();
   for (const x of D.expenses) spent.set(x.evId, (spent.get(x.evId) || 0) + x.amt);
   const peers = D.events.filter(e => e.id !== id && !e.outsourced && eventGuests(e) > 0);
   const avg = (list, val) => {
-    const g = list.reduce((s, e) => s + eventGuests(e), 0);
+    const g = list.reduce((s, e) => s + eventPlates(e), 0);
     return g ? { n: list.length, perPlate: Math.round(list.reduce((s, e) => s + val(e), 0) / g) } : null;
   };
   const done = reconciledIds(D.events, D.expenses);
@@ -8086,8 +8239,8 @@ function updateQuote() {
   const lines = [];
   if (cost) {
     lines.push(`${esc(basis)} usually costs you <b>${fmtCurrency(cost.perPlate)}/plate</b> (${cost.n} reconciled event${cost.n > 1 ? 's' : ''})`);
-    if (bill && guests) {
-      const pp = Math.round(bill / guests), m = Math.round((pp - cost.perPlate) / pp * 100);
+    if (bill && plates) {
+      const pp = Math.round(bill / plates), m = Math.round((pp - cost.perPlate) / pp * 100);
       lines.push(`At ${fmtCurrency(pp)}/plate your margin is about <b class="${m < TARGET_MARGIN ? 'due' : 'pos'}">${m}%</b> · minimum ${TARGET_MARGIN}%`);
     }
     const pm = priceForMargin(cost.perPlate, TARGET_MARGIN), pu = priceForMarkup(cost.perPlate, TARGET_MARGIN);
@@ -8112,7 +8265,7 @@ function updateMenuHint() {
   };
   if (guests) {
     fill('ev-billing', 'bill', rate * guests);
-    if (past) fill('ev-budget', 'budget', past.perPlate * guests);
+    if (past) fill('ev-budget', 'budget', past.perPlate * formPlates());
   }
   hint.textContent = `${menu.name} @ ${fmtCurrency(rate)}/plate` + (guests ? ` × ${guests} = ${fmtCurrency(rate * guests)}` : ' · add guests to fill the bill')
     + (past ? ` · usually costs ${fmtCurrency(past.perPlate)}/plate (${past.n} reconciled event${past.n > 1 ? 's' : ''})` : ' · cost per plate shows once an event on this menu is reconciled');
@@ -8221,6 +8374,7 @@ async function saveEvent() {
     ...venueFields(),
     ...(Object.keys(mealPlanFields(meals)).length ? { mealPlan: mealPlanFields(meals) } : {}),
     billing:  Number(data.billing) || 0,
+    ...gstForBill(base, Number(data.billing) || 0),
     ...(billFrom ? { billFrom } : {}),
     // A set bill cleared by hand: noted, so an older waiver to ₹0 in its history no longer counts as today's bill
     ...(base && Number(base.billing) > 0 && !(Number(data.billing) > 0) ? { billClearedAt: new Date().toISOString() } : {}),
@@ -8253,12 +8407,13 @@ async function saveEvent() {
   if (vendorBill) D.expenses.push(vendorBill);
 
   closeModals();
-  const msg = advance ? `Event saved with ${fmtCurrency(advance.amt)} advance – अॅडव्हान्ससह जतन` : 'Event saved – कार्यक्रम जतन झाला';
+  const gstNew = base ? gstText(gstForBill(base, record.billing)) : '';
+  const msg = gstNew ? `Event saved.${gstNew} – जतन झाला` : advance ? `Event saved with ${fmtCurrency(advance.amt)} advance – अॅडव्हान्ससह जतन` : 'Event saved – कार्यक्रम जतन झाला';
   // A new event saved from another page: one tap to open it
   showToast(msg, 'success', !id && CT !== 'evdetail' ? { label: 'Open – उघडा', run: () => showEvDetail(record.id) } : null);
   if (!id && CT !== 'evdetail') setTimeout(hideToast, 6000);
   refreshCurrent();
-  const moved = id && base && base.date !== record.date ? movedOrders(record) : [];
+  const moved = id && base && base.date !== record.date ? [...movedOrders(record), ...staffOnOldDate(record, base.date)] : [];
   // Plain text: the notice shows its words as written (tr() returns markup for the language switch)
   if (moved.length) await askSheet({ title: 'Tell your vendors about the new date – विक्रेत्यांना नवी तारीख कळवा',
     message: `The event is now on ${fmtDate(record.date)}. These were sent for another date and keep it until you change them:\n`
@@ -8325,7 +8480,7 @@ const headLabel = head => { const [en, mr] = String(head).split(' – '); return
 function renderExpFind() {
   const hits = findHeads(qv('exp-find'));
   q('exp-find-res').innerHTML = hits.map(h => `<button type="button" class="f-chip" data-qcat="${esc(h.cat)}" data-qhead="${esc(h.head)}">${headLabel(h.head)} <span class="n">${esc(h.cat)}</span></button>`).join('')
-    || (qv('exp-find').trim().length > 1 ? `<span class="meta">${tr('No match: open More details and choose the category', 'सापडले नाही: “आणखी माहिती” उघडून प्रकार निवडा')}</span>` : '');
+    || (qv('exp-find').trim().length > 1 ? `<button type="button" class="f-chip" data-qcat="Admin" data-qhead="Misc – इतर खर्च" data-qnote="${esc(qv('exp-find').trim().slice(0, 80))}"><span>${tr('Other', 'इतर')}: <span data-nl>${esc(qv('exp-find').trim().slice(0, 80))}</span></span></button> <span class="meta">${tr('No match: save it as Other with this name, or choose under More details', 'यादीत नाही: या नावाने “इतर” म्हणून जतन करा, किंवा आणखी माहितीत निवडा')}</span>` : '');
 }
 function renderItemQuick() {
   const cat = qv('exp-cat'), head = qv('exp-head');
@@ -8341,6 +8496,7 @@ function syncExpShort() {
   m.classList.toggle('exp-ask-who', labour || credit);
   q('exp-n-field').hidden = !labour || !!qv('exp-id') || /tips|fee/i.test(qv('exp-head'));
   q('exp-bills-field').classList.toggle('exp-on', expWork.bills.length > 0);
+  q('exp-usual-credit').hidden = !usualCredit || credit || !qv('exp-vendor');
   const d = qv('exp-date'), mode = qv('exp-mode'), [en, mr] = String(mode).split(' – ');
   q('exp-more-sum').innerHTML = tr(`Photo, date, notes. Now: ${d === today() ? 'today' : esc(fmtDate(d))}${credit || !mode ? '' : `, ${esc(en)}`}`,
     `फोटो, दिनांक, नोंदी. सध्या: ${d === today() ? 'आज' : esc(fmtDate(d))}${credit || !mode ? '' : `, ${esc(mr || en)}`}`);
@@ -8439,7 +8595,7 @@ function updateExpEvHint() {
 }
 
 function setExpPay(pay) {
-  q('exp-pay').dataset.value = pay;
+  q('exp-pay').dataset.value = pay; if (pay === 'credit') usualCredit = false;
   q('exp-pay').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.pay === pay)));
   const credit = pay === 'credit';
   q('exp-mode-field').hidden = credit;
@@ -8547,7 +8703,9 @@ let expTouched = { item: false, pay: false };
 
 /* Picking a vendor first fills what you usually record with them: their most common item,
    and whether you usually pay them now (and how) or take credit. New entries only. */
+let usualCredit = false;   // the vendor just chosen is usually on credit, while Paid now is chosen
 function applyVendorHabits(venId) {
+  usualCredit = false; syncExpShort();
   if (qv('exp-id')) return;
   const mine = D.expenses.filter(x => x.venId === venId);
   if (!mine.length) return;
@@ -8561,9 +8719,12 @@ function applyVendorHabits(venId) {
     if (item) { const [cat, head] = item.split('\u0000'); setExpCat(cat, head); }
   }
   if (!expTouched.pay) {
-    setExpPay(top(x => isOnCredit(x) ? 'credit' : 'paid') || 'paid');
+    // 6.8.5: choosing a vendor never turns "Paid now" into credit by itself (a bill already paid would show as owed);
+    // it only says that this vendor is usually on credit
+    if (top(x => isOnCredit(x) ? 'credit' : 'paid') === 'credit' && q('exp-pay').dataset.value !== 'credit') usualCredit = true;
     const mode = top(x => !isOnCredit(x) ? x.mode : '');
     if (mode) q('exp-mode').value = mode;
+    syncExpShort();
   }
   q('exp-vendor').value = venId; q('exp-vendor').dataset.prev = venId;
   renderVendorQuick();
@@ -8731,6 +8892,14 @@ async function saveExpense({ next = false, split = false } = {}) {
     return;
   }
 
+  // 6.8.5: an amount far beyond the usual (an extra zero) is asked about once, never blocked
+  const evBill = Number(D.events.find(e => e.id === data.evId)?.billing) || 0;
+  if ((!base || base.draft || base.amt !== data.amt) && (data.amt >= 1e6 || (evBill && data.amt >= 1e5 && data.amt > evBill))) {
+    const sure = await askSheet({ title: 'Check the amount – रक्कम तपासा', message: `${fmtCurrency(data.amt)} for ${short(qv('exp-head'))}${evBill && data.amt > evBill ? ` is more than this event's whole bill (${fmtCurrency(evBill)})` : ' is a very large amount'}. Is it right?`,
+      actions: [{ label: 'Yes, it is right – बरोबर आहे', value: true, style: 'btn-secondary' }], cancel: 'Go back – मागे' });
+    if (!sure) return;
+  }
+
   // The same vendor's bill number already recorded: warn, never block (numbers can repeat across years)
   const billNo = qv('exp-billno').trim().slice(0, 60);
   const dup = billNo && billNo !== (base?.billNo || '') ? duplicateBill(D.expenses, { id: expWork.id, venId, billNo, date: data.date, splitId: base?.split?.id }) : null;
@@ -8861,41 +9030,55 @@ async function saveExpense({ next = false, split = false } = {}) {
 }
 
 /* ── CLIENT PAYMENT SHEET ────────────────────────── */
-function openCPayModal(evId, payId) {
+function openCPayModal(evId, payId, { refund = false, amt = '' } = {}) {
   const p = payId ? D.cPays.find(x => x.id === payId) : null;
   formBase.cpay = snapshot(p);
   q('cpay-evid').value  = p?.evId || evId;
   q('cpay-id').value    = p?.id || '';
-  q('cpay-amt').value   = p?.amt || '';
+  q('cpay-amt').value   = p ? Math.abs(p.amt) || '' : amt;
+  q('cpay-refund').checked = p ? !!p.refund : refund;
+  // 6.8.5: which event this is for, and what is still to come, so money never goes to the wrong event unseen
+  const ev = D.events.find(e => e.id === (p?.evId || evId)), st = ev && settlementStatus(ev, D.cPays);
+  q('cpay-for').innerHTML = !ev ? '' : `${esc(ev.name)} · ${esc(evWhere(ev))}${!billSet(ev) ? '' : st.outstanding ? ` · ${tr(`${fmtCurrency(st.outstanding)} to collect`, `${fmtCurrency(st.outstanding)} बाकी`)}` : st.over ? ` · ${tr(`${fmtCurrency(st.over)} received extra`, `${fmtCurrency(st.over)} जास्त मिळाले`)}` : ` · ${tr('Fully paid', 'पूर्ण')}`}`;
   q('cpay-date').value  = p?.date || today();
   q('cpay-notes').value = p?.notes || '';
   populateSelect('cpay-mode', PAY_MODES, p?.mode || '');
-  q('cpay-mtitle').textContent = p ? 'Edit payment – संपादित करा' : 'Payment received – देयक मिळाले';
+  cpayTitle();
   q('btn-del-cpay').hidden = !p;
   clearFieldErrors();
   openSheet('cpay-modal');
   if (!p) q('cpay-amt').focus({ preventScroll: true });
 }
 
+function cpayTitle() {
+  const edit = !!qv('cpay-id'), refund = q('cpay-refund').checked;
+  q('cpay-mtitle').textContent = refund ? (edit ? 'Edit refund – परतावा बदला' : 'Refund to client – ग्राहकाला परतावा') : edit ? 'Edit payment – संपादित करा' : 'Payment received – देयक मिळाले';
+  q('btn-save-cpay').textContent = refund ? 'Save refund – जतन करा' : edit ? 'Save changes – जतन करा' : 'Save payment – जोडा';
+}
+document.addEventListener('change', e => { if (e.target.id === 'cpay-refund') cpayTitle(); });
 async function saveCPay() {
   const evId = qv('cpay-evid');
   const data = { evId, amt: qf('cpay-amt'), date: qv('cpay-date') };
   const { valid, errors } = validate(PAYMENT_RULES, data);
   if (!valid) { showFieldErrors({ 'cpay-amt': errors.amt, 'cpay-date': errors.date }); return; }
 
-  const id = qv('cpay-id');
+  const id = qv('cpay-id'), refund = q('cpay-refund').checked;
+  // A refund can only give back what came in
+  const inHand = toPaise(calcEventReceived(evId, D.cPays.filter(x => x.id !== id)));
+  if (refund && toPaise(data.amt) > inHand) { showFieldErrors({ 'cpay-amt': inHand > 0 ? `Up to ${fmtCurrency(inHand / 100)} was received – मिळालेल्या रकमेपर्यंत` : 'Nothing has been received for this event yet – अजून काही मिळालेले नाही' }); return; }
+  if (data.date > today()) { showFieldErrors({ 'cpay-date': 'This date is still to come. Record it on the day it is paid – पुढची तारीख आहे' }); return; }
   const base = id ? formBase.cpay : null;
-  const record = editedRecord(base, { id: id || uid('CP'), evId, amt: data.amt, date: data.date, mode: qv('cpay-mode'), notes: qv('cpay-notes') });
+  const record = editedRecord(base, { id: id || uid('CP'), evId, amt: refund ? -data.amt : data.amt, ...(refund ? { refund: true } : {}), date: data.date, mode: qv('cpay-mode'), notes: qv('cpay-notes') });
 
+  if (!refund) delete record.refund;   // a refund changed back into a payment
   await putChecked('cPays', record, base);
   if (id) D.cPays = D.cPays.map(p => p.id === id ? record : p);
   else    D.cPays.push(record);
 
   closeModals();
   const ev = D.events.find(e => e.id === evId);
-  showToast('Payment saved – देयक जोडले', 'success',
-    phoneDigits(ev?.mobile) ? { label: 'Send receipt – पावती', run: () => composeFromLink(receiptLink(ev, record), 'Send receipt – पावती') } : null);
-  if (phoneDigits(ev?.mobile)) setTimeout(hideToast, 8000);
+  showToast(refund ? 'Refund saved – परतावा नोंदवला' : 'Payment saved – देयक जोडले', 'success',
+    ev ? { label: 'Send receipt – पावती', run: () => composeFromLink(receiptLink(ev, record), 'Send receipt – पावती') } : null);
   refreshCurrent();
 }
 
@@ -8967,15 +9150,18 @@ async function saveVendor() {
   if (backToEvent) { fillOutVendors(record.id); updateOutHint(); }
   if (backToOrder.startsWith('lab:')) {   // back on the labour line, with this contractor picked (5.1.0)
     const line = labRows[Number(backToOrder.slice(4))]; if (line) { line.venId = record.id; line.venAuto = false; renderLabRows(); }
+  } else if (backToOrder === 'ck' || backToOrder === 'aw') {
+    if (backToOrder === 'ck' && ckDraft) { ckDraft.venId = record.id; renderAddCook(); }
+    if (backToOrder === 'aw' && awDraft) { awDraft.venId = record.id; renderAddWorkers(); }
   } else if (backToOrder) {   // back in the order or purchase, with this vendor picked
     const box = q(backToOrder === 'ord' ? 'ord-ven' : 'buy-ven');
     box.querySelector('option[value="__new"]').insertAdjacentHTML('beforebegin', `<option value="${esc(record.id)}">${esc(record.name + (record.oneTime ? ' (one-time)' : ''))}</option>`);
     box.value = record.id; box.dataset.prev = record.id; box.dispatchEvent(new Event('change', { bubbles: true })); fitSelects(box.closest('.field'));
   }
+  if (!id && !person && CT === 'vendors') F.venKind = record.cat === 'Labour' ? 'con' : 'sup';   // the list shows the one just added (6.8.5)
   const openIt = !id && !backToExpense && !backToEvent && !backToOrder && CT !== 'vendetail';
   showToast(person ? 'Saved – जतन झाले' : 'Vendor saved – विक्रेता जतन झाला', 'success',
     openIt ? { label: 'Open – उघडा', run: () => showVenDetail(record.id) } : null);
-  if (openIt) setTimeout(hideToast, 6000);
   refreshCurrent();
 }
 
@@ -8999,11 +9185,11 @@ function openVPayModal(venId, payId, billKey = '', { amt = 0, evId = '' } = {}) 
   q('vpay-amt').value   = p?.amt || (selBill ? selBill.left : amt > 0 ? amt : bal > 0 ? bal : '');
   q('vpay-date').value  = p?.date || today();
   q('vpay-notes').value = p?.notes || '';
-  q('vpay-due').textContent = bal > 0 ? `You owe ${fmtCurrency(bal)} – देणे ${fmtCurrency(bal)}` : '';
+  q('vpay-due').innerHTML = `<b data-nl>${esc(venName(vid))}</b>${bal > 0 ? ` · ${tr(`You owe ${fmtCurrency(bal)}`, `देणे ${fmtCurrency(bal)}`)}` : ''}`;
   populateSelect('vpay-ev', [{ v: '', l: 'No event – कार्यक्रम नाही' }, ...eventOptions()], p?.evId || evId);
   populateSelect('vpay-mode', PAY_MODES, p?.mode || '');
   q('vpay-mtitle').textContent = p ? 'Edit payment – संपादित करा'
-    : isPerson(D.vendors.find(v => v.id === vid)) ? 'Repay – परत करा' : 'Pay vendor – विक्रेता देयक';
+    : isPerson(D.vendors.find(v => v.id === vid)) ? 'Repay – परत करा' : D.vendors.find(v => v.id === vid)?.cat === 'Labour' ? 'Pay contractor – ठेकेदार देयक' : 'Pay vendor – विक्रेता देयक';
   q('btn-del-vpay').hidden = !p;
   clearFieldErrors();
   openSheet('vpay-modal');
@@ -9047,6 +9233,14 @@ async function deleteRow(type, id) {
   }
   if (type === 'events' && (D.cPays.some(x => x.evId === id) || D.expenses.some(x => x.evId === id) || D.vPays.some(x => x.evId === id))) {
     showToast('This event has accounting history. Remove its entries individually first.', 'error'); return;
+  }
+  // 6.8.5: a payment goes only after a yes (the bin sits beside the receipt button)
+  if (type === 'cPays' || type === 'vPays') {
+    const who = type === 'cPays' ? D.events.find(e => e.id === rec.evId)?.name : D.vendors.find(v => v.id === rec.venId)?.name;
+    const ok = await askSheet({ title: `Delete this payment of ${fmtCurrency(Math.abs(rec.amt))}? – हटवायचे का?`,
+      message: `${fmtDate(rec.date)}${who ? ` · ${who}` : ''}. The balance changes at once. Undo is offered for a few seconds.`,
+      actions: [{ label: 'Delete – हटवा', value: true, style: 'btn-danger' }] });
+    if (!ok) return;
   }
   const removed = { [type]: [rec] };
   let photos = [];
@@ -9745,6 +9939,8 @@ function bindAllEvents() {
       case 'vendetail':    showVenDetail(id); break;
       case 'open-cpay':    openCPayModal(id); break;
       case 'open-exp':     openExpModal(id); break;
+      case 'ven-bill':     openExpModal({ prefill: { venId: id, pay: 'credit' } }); break;
+      case 'bill-match':   matchBill(); break;
       case 'open-vpay':    openVPayModal(id, null, el.dataset.bill || '', { amt: Number(el.dataset.amt) || 0, evId: el.dataset.ev || '' }); break;
       case 'menu-edit':    openMenuModal(); break;
       case 'svc-edit':     openServiceSheet(id); break;
@@ -9810,6 +10006,8 @@ function bindAllEvents() {
       case 'quote-print': printQuote(); break;
       case 'quote-new': case 'quote-option': case 'quote-save': case 'quote-share': case 'quote-sent': case 'quote-accept': case 'quote-decline': quoteAction(action); break;
       case 'settle-pay':   { const id = curRef; closeOverlay().then(() => openCPayModal(id)); break; }
+      case 'settle-refund': { const id = curRef, e = D.events.find(x => x.id === id), over = settlementStatus(e, D.cPays).over; closeOverlay().then(() => openCPayModal(id, null, { refund: true, amt: over })); break; }
+      case 'bill-open': openClientBill(); break;
       case 'settle-adjust': case 'settle-dispute': case 'settle-undispute': settleAction(action); break;
       case 'fs-save':  saveFunctionSheet(); break;
       case 'fs-share': shareFunctionSheet(); break;
@@ -9968,7 +10166,8 @@ function bindAllEvents() {
   q('exp-find').addEventListener('input', renderExpFind);
   q('exp-find-res').addEventListener('click', e => {
     const b = e.target.closest('[data-qcat]'); if (!b) return;
-    expTouched.item = true; setExpCat(b.dataset.qcat, b.dataset.qhead); q('exp-find').value = ''; q('exp-find-res').innerHTML = '';
+    expTouched.item = true; setExpCat(b.dataset.qcat, b.dataset.qhead); if (b.dataset.qnote) q('exp-notes').value = [b.dataset.qnote, qv('exp-notes').trim()].filter(Boolean).join(' · ');   // the name typed is kept (6.8.5)
+    q('exp-find').value = ''; q('exp-find-res').innerHTML = '';
   });
   q('exp-item-quick').addEventListener('click', e => {
     const b = e.target.closest('[data-qcat]'); if (!b) return;
@@ -10158,13 +10357,12 @@ function bindAllEvents() {
     b.hidden = !canPickContact;
     b.addEventListener('click', () => b.dataset.contact === 'ev' ? pickContact('ev-name', 'ev-mobile') : pickContact('ven-name', 'ven-phone'));
   });
-  // Meals toggle on and off; turning Lunch on also turns Breakfast on (banquet lunches include it)
+  // Meals toggle on and off, each on its own (6.8.5: Lunch no longer turns Breakfast on)
   q('ev-meals').addEventListener('click', e => {
     const b = e.target.closest('[data-meal]'); if (!b) return;
     billAutoOk = true;
     const on = b.getAttribute('aria-pressed') !== 'true';
     b.setAttribute('aria-pressed', String(on));
-    if (on && b.dataset.meal === 'lunch') q('ev-meals').querySelector('[data-meal="breakfast"]').setAttribute('aria-pressed', 'true');
     renderMealPlan(readMealPlan());
   });
   q('ev-handling').addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (b) setEvHandling(b.dataset.h); });
@@ -10199,6 +10397,7 @@ function bindAllEvents() {
     menuDraft.splice(Number(b.dataset.mdDel), 1); const ev = D.events.find(x => x.id === curRef); if (ev) syncMenuText(ev); renderMenuReview(); });
   // A meal's menu sheet: meal, library menu, dishes, save options
   q('svc-meal').addEventListener('change', switchServiceMeal);
+  q('btn-svc-remove').addEventListener('click', removeSitting);
   q('svc-tpl').addEventListener('change', chooseServiceMenu);
   q('btn-save-svc').addEventListener('click', saveServiceSheet);
   q('btn-save-approval').addEventListener('click', saveApproval);

@@ -134,6 +134,13 @@ const HI = {
   'Pickle': 'Achaar', 'Sweet': 'Mithai', 'Dry Fruits': 'Mewa', 'Spices / Masala': 'Masale', 'Oil / Ghee': 'Tel / ghee', 'Coconut': 'Nariyal', 'Eggs': 'Ande',
   'Gas / Cylinder': 'Gas cylinder', 'Transport': 'Gaadi bhada', 'Water Tanker': 'Paani tanker', 'Rented Material': 'Kiraye ka saaman',
   'New Utensils': 'Naye bartan', 'Flowers / Decoration': 'Phool / sajawat', 'Cleaner / Washing': 'Safai / dhulai', 'Electricity Bill': 'Bijli bill', 'Rent': 'Kiraya',
+  // Money words and the 6.8.5 texts
+  'Pay vendors': 'Vendor ko dena', 'Meals total': 'Khane ka total', 'More': 'Aur', 'No events today or tomorrow': 'Aaj ya kal koi event nahi', 'Labour & cooks': 'Labour aur cook', 'Menu & orders': 'Menu aur order', 'Cost checks and tips': 'Kharche ki jaanch', 'Per plate and budget': 'Plate aur budget', 'Total': 'Kul',
+  'Speak or type': 'Bolo ya likho', 'Payments received': 'Mile hue payment', 'Payments made': 'Diye hue payment', 'Contribution': 'Bachat', 'Margin': 'Bachat %', 'Contribution by event': 'Har event ki bachat',
+  'Contribution / plate': 'Bachat / plate', 'Pending collections': 'Baaki vasooli', 'All payments collected': 'Saara payment mil gaya', 'No upcoming events': 'Aage koi event nahi', 'Bill for client': 'Client ka bill', 'Refund': 'Wapsi',
+  'Remind': 'Yaad dilao', 'Send receipt': 'Raseed bhejo', 'Total bill': 'Kul bill', 'Total payable': 'Kul dena', 'Part paid': 'Kuch diya', 'Pay contractor': 'Thekedar ko do',
+  'Biggest events': 'Sabse bade events', 'No payments yet': 'Abhi koi payment nahi', 'No expenses yet': 'Abhi koi kharcha nahi', 'Remove this meal': 'Yeh khana hatao', 'Photos': 'Photo', 'Supplied': 'Saamaan diya',
+  'Tap what it was for': 'Kis liye tha, dabao'
 };
 /* Hindi (Devanagari), keyed by the English text exactly as the app shows it */
 const HD = {
@@ -185,6 +192,13 @@ const HD = {
   'Supervisor': 'सुपरवाइज़र', 'Manager': 'मैनेजर', 'House Keeping': 'हाउसकीपिंग', 'Security': 'सिक्योरिटी', 'Gas / Cylinder': 'गैस सिलेंडर', 'Transport': 'गाड़ी भाड़ा', 'Fuel / Diesel': 'डीज़ल',
   'Rented Material': 'किराए का सामान', 'Disposable': 'डिस्पोज़ेबल', 'New Utensils': 'नए बर्तन', 'Generator / Power': 'जनरेटर / बिजली', 'Water Tanker': 'पानी टैंकर',
   'Charcoal / Firewood': 'कोयला / लकड़ी', 'Flowers / Decoration': 'फूल / सजावट', 'Cleaning Material': 'सफ़ाई का सामान', 'Rent': 'किराया', 'Electricity Bill': 'बिजली बिल',
+  // Money words and the 6.8.5 texts
+  'Pay vendors': 'विक्रेताओं को देना', 'Meals total': 'खाने का कुल', 'More': 'और', 'No events today or tomorrow': 'आज या कल कोई इवेंट नहीं', 'Labour & cooks': 'मज़दूर और रसोइए', 'Menu & orders': 'मेनू और ऑर्डर', 'Cost checks and tips': 'खर्चे की जाँच', 'Per plate and budget': 'प्लेट और बजट', 'Credit note': 'क्रेडिट नोट',
+  'Bill': 'बिल', 'Payments received': 'मिले हुए पेमेंट', 'Payments made': 'दिए हुए पेमेंट', 'Contribution': 'बचत', 'Margin': 'बचत %', 'Contribution by event': 'हर इवेंट की बचत',
+  'Contribution / plate': 'बचत / प्लेट', 'All payments collected': 'सारा पेमेंट मिल गया', 'No upcoming events': 'आगे कोई इवेंट नहीं', 'Final bill': 'फ़ाइनल बिल', 'Bill for client': 'ग्राहक का बिल', 'Refund': 'वापसी',
+  'Remind': 'याद दिलाएँ', 'Send receipt': 'रसीद भेजें', 'Total bill': 'कुल बिल', 'Total payable': 'कुल देना', 'Part paid': 'कुछ दिया', 'Pay contractor': 'ठेकेदार को दें',
+  'Biggest events': 'सबसे बड़े इवेंट', 'No payments yet': 'अभी कोई पेमेंट नहीं', 'No expenses yet': 'अभी कोई खर्चा नहीं', 'Remove this meal': 'यह खाना हटाएँ', 'Photos': 'फोटो', 'Supplied': 'सामान दिया',
+  'Tap what it was for': 'किस लिए था, दबाएँ'
 };
 const hd = s => Object.hasOwn(HD, s) ? HD[s] : s;
 const hi = s => Object.hasOwn(HI, s) ? HI[s] : s;

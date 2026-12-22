@@ -83,8 +83,8 @@ const pickTime = async (p, id, hhmm = '19:30') => { if (await p.inputValue('#' +
   await test('1 meal dropdown: every service of the event, a repeated meal with its date, dish counts; nothing editable until a meal is chosen', async () => {
     await openEvent('Sample Two Dinners'); await openSheet();
     const opts = await p.locator('#svc-meal option').allInnerTexts();
-    assert.deepEqual(opts, ['Choose a meal', 'Breakfast · no dishes yet', 'Lunch · 1 dish', `Dinner 1 · ${await fmt(day(20))} · 1 dish`, `Dinner 2 · ${await fmt(day(21))} · no dishes yet`]);
-    assert.deepEqual(await p.locator('#svc-meal option').evaluateAll(o => o.map(x => x.value)), ['', 'svc-breakfast', 'svc-lunch', 'svc-dinner', 'svc-d2'], 'stable service ids inside');
+    assert.deepEqual(opts, ['Choose a meal', 'Breakfast · no dishes yet', 'Lunch · 1 dish', `Dinner 1 · ${await fmt(day(20))} · 1 dish`, `Dinner 2 · ${await fmt(day(21))} · no dishes yet`, '+ Another day or sitting']);
+    assert.deepEqual(await p.locator('#svc-meal option').evaluateAll(o => o.map(x => x.value)), ['', 'svc-breakfast', 'svc-lunch', 'svc-dinner', 'svc-d2', '__more'], 'stable service ids inside');
     assert.equal(await p.locator('#svc-body').isHidden(), true); assert.equal(await p.locator('#btn-save-svc').isDisabled(), true);
     await p.selectOption('#svc-meal', 'svc-d2');
     assert.equal(await p.locator('#svc-mtitle').innerText(), `Dinner 2 · ${await fmt(day(21))} menu`);

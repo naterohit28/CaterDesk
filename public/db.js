@@ -546,7 +546,9 @@ export async function prepareImport(payload) {
       if (name === 'expenses' && row.alsoOrders !== undefined && (!row.order || row.fromOrder || row.purchase !== undefined || !Array.isArray(row.alsoOrders) || !row.alsoOrders.length || row.alsoOrders.length > 50
         || row.alsoOrders.some(id => typeof id !== 'string' || !id || id.length > 40 || id === row.order) || new Set(row.alsoOrders).size !== row.alsoOrders.length)) throw new Error('Invalid order links');
       if (name === 'events') { amount(row.billing, 'billing'); if (row.budget !== undefined) amount(row.budget, 'budget'); }
-      if (['expenses', 'cPays', 'vPays'].includes(name)) amount(row.amt ?? (row.draft ? 0 : undefined), name);
+      // 6.8.5: money given back to a client is a client payment below zero, always marked as a refund (never one without the other)
+      if (name === 'cPays' && row.refund !== undefined && (row.refund !== true || !(row.amt < 0))) throw new Error('Invalid refund');
+      if (['expenses', 'cPays', 'vPays'].includes(name)) amount(name === 'cPays' && row.refund ? -row.amt : row.amt ?? (row.draft ? 0 : undefined), name);
       if (['events', 'expenses', 'cPays', 'vPays'].includes(name) && !row.draft && !validDate(row.date)) throw new Error('Invalid date in ' + name);
       for (const field of ['photoIds', 'billIds', 'photos', 'dishes', 'orders']) if (row[field] !== undefined && !Array.isArray(row[field])) throw new Error('Invalid ' + field);
       for (const field of ['photoIds', 'billIds']) if (row[field]?.some(id => typeof id !== 'string' || !id)) throw new Error('Invalid attachment ID');
@@ -771,7 +773,7 @@ export async function importAllData(payload, mode = 'replace', { migration = fal
     });
   }));
 }
-export const APP_VERSION = '6.8.1';
+export const APP_VERSION = '6.8.5';
 const COUNT_METHOD_IDS = ['tokens', 'tally', 'gate', 'coupons', 'joint', 'other'];
 // v4.18.0 kept menus in their own store (database version 5): copy them into meta once and empty that store
 export async function migrateLegacyMenus() {

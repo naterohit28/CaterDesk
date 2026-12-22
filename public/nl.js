@@ -353,7 +353,10 @@ function splitEntries(text, ctx, n) {
 export function understand(text, ctx = {}) {
   const { events = [], vendors = [], today = new Date().toISOString().slice(0, 10) } = ctx;
   const P = prep(text), s = P.s, toks = tokens(s), gs = numbers(toks);
-  const roles = gs.map(g => ({ ...g, role: numberRole(toks, g) }));
+  // 6.8.5: a number that belongs to a saved event's or vendor's name ("Sample Client 8") is part of the name, not money
+  const named = [...events.flatMap(e => [e?.name, e?.venue]), ...vendors.map(v => v?.name)].filter(Boolean).map(x => ' ' + norm(x) + ' ');
+  const inName = g => g.start > 0 && word(toks[g.start - 1]) === undefined && named.some(x => x.includes(' ' + toks.slice(g.start - 1, g.end + 1).join(' ') + ' '));
+  const roles = gs.map(g => ({ ...g, role: numberRole(toks, g) })).map(g => g.role === 'money' && inName(g) ? { ...g, role: 'name' } : g);
   const money = roles.filter(g => g.role === 'money' && !(g.words && g.v < 10));
   const amount = money.length ? Math.max(...money.map(g => g.v)) : 0;
   const first = role => roles.find(g => g.role === role);
@@ -368,13 +371,16 @@ export function understand(text, ctx = {}) {
   if (modes.length > 1) out.modeConflict = modes;
   const credit = has(toks, VOCAB.credit), creditMaybe = !credit && has(toks, VOCAB.creditUnsure);
   const negated = has(toks, VOCAB.neg), cancelled = has(toks, VOCAB.cancel), future = has(toks, VOCAB.future);
-  const gave = has(toks, VOCAB.give), got = has(toks, VOCAB.receive), adv = has(toks, VOCAB.advance), client = starts(toks, VOCAB.client);
+  const gave = has(toks, VOCAB.give), got = has(toks, VOCAB.receive), adv = has(toks, VOCAB.advance);
+  // 6.8.5: "client" inside a saved event's own name ("gas 900 Sample Client 8") does not make it the client's money
+  const cw = toks.filter((t, i) => starts([t], VOCAB.client) && !(!gave && !got && !adv && i + 1 < toks.length && named.some(x => x.includes(` ${t} ${toks[i + 1]} `))));
+  const client = cw.length > 0;
   // The day: aaj / udya / kaal are clear; Hindi "kal" is both yesterday and tomorrow, so it follows the kind and is confirmed
   const day = has(toks, VOCAB.today) ? 0 : has(toks, VOCAB.tomorrow) ? 1 : has(toks, VOCAB.yesterday) ? -1 : has(toks, VOCAB.kal) ? 'kal' : null;
   out.daySaid = day !== null || !!P.dates.length;
   const meal = pick(toks, MEAL_WORDS);
   const head = headOf(toks);
-  const evType = pick(toks, EVENT_WORDS);
+  let evType = pick(toks, EVENT_WORDS);
   // The one date said: a word (aaj, udya, kaal, kal) or a calendar date. Ahead for what is still to happen, back for money
   const said = P.dates.length === 1 ? P.dates[0] : null;
   const futureDay = d => { if (said) { const r = resolveDate(said, today, true); if (r.check) out.dateCheck = true; return r.iso; } return d === 'kal' ? addDays(today, 1) : d === null ? '' : addDays(today, d); };
@@ -408,6 +414,8 @@ export function understand(text, ctx = {}) {
   }
 
   if (items.some(x => x.unit === 'plates')) out.amount = moneyNow();
+  // "6 ladke aaye, 700 each diya": people × rate, already paid, is one cost (6.8.5)
+  if (!out.amount && has(toks, VOCAB.give) && pick(toks, WORKERS) && first('workers') && first('rate')) out.amount = Math.round(first('workers').v * first('rate').v * 100) / 100;
   const amt = out.amount;
   const labelOf = g => { const pv = toks.slice(Math.max(0, g.start - 2), g.start), nx = toks[g.end + 1] || '';
     return pv.some(t => /^(bill|billing|total|amount|बिल|package)$/.test(t)) ? 'bill' : pv.slice(-1).concat(nx).some(t => VOCAB.advance.includes(t)) ? 'advance' : ''; };
@@ -464,7 +472,8 @@ export function understand(text, ctx = {}) {
 
   // 5. Shift labour: "Dinner ke liye 15 boys bulana"
   const worker = pick(toks, WORKERS);
-  if (worker && workersN && !(amt && gave)) {
+  // "3 boys 1500": an amount beside the workers is their cost, never dropped (6.8.5); "each / per" is a rate, kept on the plan
+  if (worker && workersN && !(amt && (gave || !has(toks, VOCAB.plan)))) {
     out.kind = 'labour'; out.role = worker; out.count = workersN.v; out.meal = meal; const rate = first('rate'); if (rate) out.rate = rate.v;
     // "15 boys bulana" is a requirement; "12 boys aaye" is attendance. Not said: a requirement (it changes no cost)
     out.labour = has(toks, VOCAB.attended) && !has(toks, VOCAB.plan) ? 'came' : 'asked';
@@ -474,7 +483,10 @@ export function understand(text, ctx = {}) {
   // 6. A new booking or quick event: "Kal Vashi mein 100 plates ka birthday hai"
   const guests = first('guests');
   const booking = toks.some(t => /^(book|booking|बुकिंग)$/.test(t));
-  if (evType && (booking || booked || (!amt && (guests || day !== null || P.dates.length === 1)) || (evLike && moneyGroups.length === 1 && labels[0]))) {
+  // "new event for ... on 10 Jan, 60 plates": said to be a new event, whatever its type (6.8.5)
+  const newEvent = has(toks, VOCAB.newWord) && toks.some(t => /^(event|function|party|program|programme|इवेंट|कार्यक्रम|फंक्शन|पार्टी)$/.test(t)) && !gave && !got;
+  if (newEvent && !evType) { evType = 'Other – इतर'; }
+  if (evType && (newEvent || booking || booked || (!amt && (guests || day !== null || P.dates.length === 1)) || (evLike && moneyGroups.length === 1 && labels[0]))) {
     out.kind = 'event'; out.type = evType; out.guests = guests?.v || 0; out.date = day === null && !said ? '' : futureDay(day); out.meal = meal;
     if (day === 'kal') out.dateCheck = true;
     const a = toks.findIndex(t => VOCAB.at.includes(t));
@@ -500,7 +512,11 @@ export function understand(text, ctx = {}) {
   // 7. Money from the client: "Client ne 50 thousand advance diya", "received 25000 via UPI as advance"
   const toIdx = toks.findIndex(t => VOCAB.to.includes(t) && t !== 'to');
   const paidTo = toks.findIndex((t, k) => t === 'to' && k > 0 && (has(toks.slice(0, k), VOCAB.give)));
-  if ((client || got || (adv && !gave)) && !(toIdx > 0 && gave && !client)) {
+  // "cook advance 5000", "gas advance 2000": an advance beside a cook, worker, item or supplier is money going out, not the
+  // client's (6.8.5). Which it is stays the owner's choice: it opens as an expense, paid / credit asked
+  const advHead = /^Staff Advance/.test(head?.head || '');   // only the word "advance" itself
+  const forUs = adv && !client && !got && ((!!head && !advHead) || !!pick(toks, WORKERS) || !!pick(toks, COOKS) || toks.some(t => VOCAB.vendorWord.includes(t)) || !!matchVendor(text, vendors).id);
+  if ((client || got || (adv && !gave && !forUs)) && !(toIdx > 0 && gave && !client) && !(worker && workersN && gave && !client)) {
     out.kind = 'cpay'; out.advance = adv; if (!mode) out.ask.push('mode');
     withEvent(day === null && !said ? '' : pastDay(day)); return out;
   }
@@ -520,7 +536,7 @@ export function understand(text, ctx = {}) {
     if (paidTo > 0 && !(toIdx > 0)) { const k = who.findIndex(w => BY.includes(w)); if (k >= 0) who = who.slice(0, k); }
     else if (toIdx > 0) { const k = who.map(w => BY.includes(w) || word(w) !== undefined || !!MULT[w]).lastIndexOf(true); if (k >= 0) who = who.slice(k + 1); }
     const whoHint = headOf(who);
-    out.kind = 'payven'; out.alt = 'expense'; out.advance = adv; out.who = title(who.filter(w => !STOP.has(w) && word(w) === undefined && !MULT[w]).join(' '));
+    out.kind = 'payven'; out.alt = 'expense'; out.advance = adv; out.who = title(who.filter(w => !STOP.has(w) && !VOCAB.give.includes(w) && word(w) === undefined && !MULT[w]).join(' '));
     out.vendor = matchVendor(who.join(' '), vendors, whoHint);
     if (!out.vendor.id) out.vendor = matchVendor(text, vendors, whoHint);
     if (!out.vendor.id) out.ask.push('vendor'); if (!mode) out.ask.push('mode');
@@ -536,7 +552,7 @@ export function understand(text, ctx = {}) {
   out.vendor = matchVendor(text, vendors, head);
   // no item said: the named supplier's usual item, shown for checking
   const vSpec = out.vendor.id && vendors.find(v => v.id === out.vendor.id)?.specialty;
-  out.head = head || (vSpec ? { cat: Object.keys(EXPENSE_HEADS).find(c => EXPENSE_HEADS[c].includes(vSpec)) || '', head: vSpec, fromVendor: true } : null);
+  out.head = (forUs && advHead && vSpec ? null : head) || (vSpec ? { cat: Object.keys(EXPENSE_HEADS).find(c => EXPENSE_HEADS[c].includes(vSpec)) || '', head: vSpec, fromVendor: true } : null);
   if (!out.head) out.ask.push('item'); if (!out.pay) out.ask.push('pay'); if (out.pay !== 'credit' && !mode) out.ask.push('mode');
   if (out.pay === 'credit' && !out.vendor.id) out.ask.push('vendor');
   withEvent(day === null && !said ? '' : pastDay(day));

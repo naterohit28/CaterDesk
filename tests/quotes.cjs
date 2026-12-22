@@ -200,7 +200,8 @@ const DATA = { version: 'ffv2', photos: [], vendors: [], vPays: [], cPays: [],
     await open(); assert.match(await p.locator('#quote-versions').innerText(), /A · v1 ·\s*Not chosen[\s\S]*B · v2 ·\s*Accepted/);
     await p.locator('#quote-versions [data-qv="1"]').click();
     assert.match(await p.locator('#quote-status').innerText(), /not chosen \(client accepted Option B\)/); assert.equal(await p.locator('[data-action="quote-accept"]').count(), 0);
-    assert.equal(await p.locator('[data-action="quote-new"], [data-action="quote-option"]').count(), 0, 'no new versions once a quote is accepted');
+    assert.equal(await p.locator('[data-action="quote-option"]').count(), 0, 'no more options once one is accepted');
+    assert.match(await p.locator('[data-action="quote-new"]').innerText(), /Change this quote/, '6.8.5: the accepted quote can be changed with a new version');
     assert.equal((await p.evaluate(async () => (await import('./db.js')).exportAllData())).events.find(e => e.id === 'O').billing, 195000);
   });
 

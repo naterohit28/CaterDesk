@@ -1,7 +1,7 @@
 // Owner's phone test (4.31.18): an event first saved for 10 guests, then given dinner for 300 at ₹2,25,000, showed
 // "Bill/plate · 10 — ₹22,500". Once meals are chosen the form asks each meal's guests and the event's own number is
-// no longer shown, so it kept the old 10. Per-plate figures now use the meals' own guests when set (the largest
-// meal: people, not plates added up), and the event's number otherwise. Synthetic data only.
+// no longer shown, so it kept the old 10. Per-plate figures now use the meals' own guests when set (since
+// 6.8.2 every meal's plates added up; eventGuests() is still the largest meal, as people), and the event's number otherwise. Synthetic data only.
 const BASE_URL = process.env.TEST_BASE_URL; if (!BASE_URL || !/^http:\/\/127\.0\.0\.1:\d+$/.test(BASE_URL)) throw new Error('Use npm test to run against the isolated local test server.');
 const { chromium, devices } = require('playwright');
 const assert = require('node:assert/strict');

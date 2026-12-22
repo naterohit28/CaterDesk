@@ -31,7 +31,7 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [],
   const expOf = async id => (await dump()).expenses.filter(x => x.evId === id);
   const openEvent = async id => { await p.reload(); await p.waitForSelector('#kpi', { state: 'attached' }); await p.locator('#n-events:visible').click(); await p.waitForTimeout(300);
     await p.locator(`#ev-list [data-action="evdetail"][data-id="${id}"]:visible`).click(); await p.waitForSelector('#tab-evdetail.active'); await p.waitForTimeout(300); };
-  const addCook = async () => { await p.locator('[data-action="lab-new"]').click(); await p.locator('[data-action="lab-cook"]').click(); await p.waitForSelector('#ck-modal.active'); await p.waitForTimeout(200); };
+  const addCook = async () => { await p.locator('[data-action="lab-new"]').click(); await p.locator('[data-action="lab-cook"]').click(); await p.waitForSelector('#ck-modal.active'); await p.waitForTimeout(200); if (await p.locator('#ck-role').count()) await p.selectOption('#ck-role', CC); };
   const kind = main => p.locator(`[data-ck-act="kind"][data-v="${main}"]`).click();
   const chips = () => p.locator('#ck-dishes [data-ck-dish]').evaluateAll(els => els.map(e => e.dataset.name));
   const tick = n => p.locator(`#ck-dishes [data-name="${n}"]`).click();
@@ -47,7 +47,7 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [],
     for (const id of ['ck-ven', 'ck-people', 'ck-time', 'ck-rate']) assert.equal(await p.locator('#' + id).inputValue(), '', id);
     assert.equal(await p.locator('#ck-date').inputValue(), day(8)); assert.equal(await p.locator('#ck-dishes').count(), 0, 'the main cook has no dish picker');
     await kind(false);
-    assert.equal(await p.locator('#ck-role').inputValue(), CC); assert.match(await p.locator('[data-ck-act="use-ven"]').innerText(), /Sample Chinese Team/);
+    assert.equal(await p.locator('#ck-role').inputValue(), SC, '6.8.5: never a Chinese cook unless chosen'); await p.selectOption('#ck-role', CC); assert.match(await p.locator('[data-ck-act="use-ven"]').innerText(), /Sample Chinese Team/);
     assert.equal(await p.locator('#ck-ven').inputValue(), '', 'not applied'); assert.match(await p.locator('[data-ck-act="use-rate"]').innerText(), /8,000/); assert.equal(await p.locator('#ck-rate').inputValue(), '');
     await closeForm(); assert.equal(JSON.stringify(await dump()), was);
   });

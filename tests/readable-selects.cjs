@@ -20,7 +20,7 @@ const VEN_MR = 'नमुना श्री गणेश किराणा आ
     const p = await ctx.newPage(); p.setDefaultTimeout(10000); p.on('pageerror', e => errors.push(e.message));
     await p.goto(BASE_URL); await p.waitForSelector('#kpi .card');
     await p.evaluate(async d => { const db = await import('./db.js'); await db.importAllData(d); }, { version: 'ffv2', photos: [], cPays: [], vPays: [], expenses: [],
-      events: [ev('e1', 'Short Party', 'Sample Garden'), ev('e2', LONG_EN), ev('e3', LONG_MR)],
+      events: [ev('e1', 'Party', 'Garden'), ev('e2', LONG_EN), ev('e3', LONG_MR)],
       vendors: [{ id: 'v1', name: 'Ram Stores', cat: 'Raw Material' }, { id: 'v2', name: VEN_EN, cat: 'Raw Material' }, { id: 'v3', name: VEN_MR, cat: 'Raw Material' }] });
     await p.reload(); await p.waitForSelector('#kpi .card');
     await p.locator('#n-expenses:visible').click(); await p.waitForSelector('#tab-expenses.active');
