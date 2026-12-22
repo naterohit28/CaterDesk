@@ -11,18 +11,28 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [], expenses: [], 
 
 (async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true });
-  const p = await (await browser.newContext({ ...devices['Pixel 5'], viewport: { width: 390, height: 844 } })).newPage(); p.setDefaultTimeout(10000);
+  const p = await (await browser.newContext({ ...devices['Pixel 5'], viewport: { width: 390, height: 844 }, serviceWorkers: 'block' })).newPage(); p.setDefaultTimeout(10000);
   const errors = []; p.on('pageerror', e => errors.push(e.message));
   let failed = 0;
   const test = async (name, fn) => { try { await fn(); console.log(name + ' PASS'); } catch (e) { failed++; console.error(e); console.log(name + ' FAIL'); } };
   const reload = async () => { await p.reload(); await p.waitForSelector('#kpi', { state: 'attached' }); await p.waitForTimeout(600); };
   const card = () => p.locator('#whatsnew-intro').count();
+  // The newest entry is served as notable or not, so both cases are checked whichever kind this release is
+  let notable = false;
+  await p.route(/\/app\.js(\?|$)/, async r => { const res = await r.fetch(), src = await res.text(); let n = 0;
+    const body = src.replace(/(const WHATS_NEW = \[\s*\{ v: '[\d.]+', date: '[\d-]+',)( intro: true,)?/, (m, a) => { n++; return a + (notable ? ' intro: true,' : ''); });
+    if (n !== 1) errors.push('newest WHATS_NEW entry not found'); await r.fulfill({ response: res, body }); });
   await p.goto(BASE_URL); await p.waitForSelector('#kpi', { state: 'attached' }); await p.waitForTimeout(600);
   const v = await p.evaluate(async () => (await import('./db.js')).APP_VERSION);
 
   await test('a first install with no records sees no card and no popup', async () => {
     assert.equal(await card(), 0);
     assert.ok(!/Updated to/.test(await p.locator('#toast-msg').innerText().catch(() => '')));
+  });
+
+  await test('after a small update: no card on Home', async () => {
+    await p.evaluate(async d => { await (await import('./db.js')).importAllData(d, 'replace'); localStorage.removeItem('ffv2_intro_seen'); }, DATA);
+    await reload(); assert.equal(await card(), 0); notable = true;
   });
 
   await test('after a notable update: a small Home card, no popup; See what\'s new opens the list and the card goes for good', async () => {

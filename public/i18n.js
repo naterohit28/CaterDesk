@@ -134,6 +134,8 @@ const HI = {
   'Pickle': 'Achaar', 'Sweet': 'Mithai', 'Dry Fruits': 'Mewa', 'Spices / Masala': 'Masale', 'Oil / Ghee': 'Tel / ghee', 'Coconut': 'Nariyal', 'Eggs': 'Ande',
   'Gas / Cylinder': 'Gas cylinder', 'Transport': 'Gaadi bhada', 'Water Tanker': 'Paani tanker', 'Rented Material': 'Kiraye ka saaman',
   'New Utensils': 'Naye bartan', 'Flowers / Decoration': 'Phool / sajawat', 'Cleaner / Washing': 'Safai / dhulai', 'Electricity Bill': 'Bijli bill', 'Rent': 'Kiraya',
+  // 6.8.6: the client bill and its message
+  'Final bill for the client': 'Client ka final bill', 'Bill for the client': 'Client ka bill', 'Subtotal': 'Sub-total', 'To give back': 'Wapas dena', 'Print / Save as PDF': 'Print / PDF save karo', 'Send the bill': 'Bill bhejo', 'Message language': 'Message ki bhasha', 'Message – you can change the words': 'Message – shabd badal sakte ho', 'No labour list': 'Labour list nahi',
   // Money words and the 6.8.5 texts
   'Pay vendors': 'Vendor ko dena', 'Meals total': 'Khane ka total', 'More': 'Aur', 'No events today or tomorrow': 'Aaj ya kal koi event nahi', 'Labour & cooks': 'Labour aur cook', 'Menu & orders': 'Menu aur order', 'Cost checks and tips': 'Kharche ki jaanch', 'Per plate and budget': 'Plate aur budget', 'Total': 'Kul',
   'Speak or type': 'Bolo ya likho', 'Payments received': 'Mile hue payment', 'Payments made': 'Diye hue payment', 'Contribution': 'Bachat', 'Margin': 'Bachat %', 'Contribution by event': 'Har event ki bachat',
@@ -192,6 +194,8 @@ const HD = {
   'Supervisor': 'सुपरवाइज़र', 'Manager': 'मैनेजर', 'House Keeping': 'हाउसकीपिंग', 'Security': 'सिक्योरिटी', 'Gas / Cylinder': 'गैस सिलेंडर', 'Transport': 'गाड़ी भाड़ा', 'Fuel / Diesel': 'डीज़ल',
   'Rented Material': 'किराए का सामान', 'Disposable': 'डिस्पोज़ेबल', 'New Utensils': 'नए बर्तन', 'Generator / Power': 'जनरेटर / बिजली', 'Water Tanker': 'पानी टैंकर',
   'Charcoal / Firewood': 'कोयला / लकड़ी', 'Flowers / Decoration': 'फूल / सजावट', 'Cleaning Material': 'सफ़ाई का सामान', 'Rent': 'किराया', 'Electricity Bill': 'बिजली बिल',
+  // 6.8.6: the client bill and its message
+  'Final bill for the client': 'ग्राहक का फ़ाइनल बिल', 'Bill for the client': 'ग्राहक का बिल', 'Subtotal': 'उप-योग', 'To give back': 'लौटाना है', 'Print / Save as PDF': 'प्रिंट / PDF सेव करें', 'Send the bill': 'बिल भेजें', 'Message – you can change the words': 'संदेश – शब्द बदल सकते हैं', 'No labour list': 'मज़दूर सूची नहीं',
   // Money words and the 6.8.5 texts
   'Pay vendors': 'विक्रेताओं को देना', 'Meals total': 'खाने का कुल', 'More': 'और', 'No events today or tomorrow': 'आज या कल कोई इवेंट नहीं', 'Labour & cooks': 'मज़दूर और रसोइए', 'Menu & orders': 'मेनू और ऑर्डर', 'Cost checks and tips': 'खर्चे की जाँच', 'Per plate and budget': 'प्लेट और बजट', 'Credit note': 'क्रेडिट नोट',
   'Bill': 'बिल', 'Payments received': 'मिले हुए पेमेंट', 'Payments made': 'दिए हुए पेमेंट', 'Contribution': 'बचत', 'Margin': 'बचत %', 'Contribution by event': 'हर इवेंट की बचत',

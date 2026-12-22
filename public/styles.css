@@ -856,6 +856,10 @@ button.d-brand:focus-visible { outline: 2px solid var(--brand-text); outline-off
 /* 5.3.0 Today: what is still open for each event, under its name */
 .today-open { margin-top: 2px; font-size: var(--fs-sm); font-weight: 600; color: var(--text-2); }
 .today-open .due { color: var(--due); }
+.today-ev .t-mr { display: inline; margin: 0 0 0 .3em; font-size: 1em; }   /* 6.8.6: today's card reads as one line, no dot on its own */
+html[data-lang="mr"] .today-ev .t-mr { margin: 0; }
+html:is([data-lang="en"], [data-lang="hi"], [data-lang="hd"]) .today-ev .t-mr { display: none; }
+.chips-row.q-gst-fill { align-items: center; }   /* 6.8.6: the button level with the words beside it */
 .today-open .pos { color: var(--pos); }
 
 /* 5.4.0 Suppliers | Contractors switch on the Vendors tab */

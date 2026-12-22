@@ -124,6 +124,19 @@ const EV = () => ({ id: 'E', name: 'Sample Office Lunch', date: day(5), venue: '
     assert.match(await p.locator('#ord-text').inputValue(), /^Namaste! New order:/); await p.selectOption('#ord-lang', 'hi'); await p.waitForTimeout(200);
     const t = await p.locator('#ord-text').inputValue(); assert.match(t, /^नमस्ते! नया ऑर्डर:/); assert.match(t, /150 प्लेट/); assert.doesNotMatch(t, /Counter|Ready by|undefined/);
   });
+  await test('6.8.6 display: today card on its lines in Marathi; Hindi words on the bill; GST button level', async () => {
+    const shot = n => process.env.OUT ? p.screenshot({ path: `${process.env.OUT}/686-${n}.png` }) : null;
+    await load({ events: [{ ...EV(), date: day(0) }] });
+    for (const l of ['mr', 'both', 'hd']) {
+      await p.evaluate(l => localStorage.setItem('ffv2_lang', l), l); await p.reload(); await p.waitForSelector('#n-home:visible'); await p.locator('#n-home:visible').click(); await p.waitForSelector('#today-list .today-ev'); await p.waitForTimeout(400); await shot('home-' + l);
+      const h = await p.locator('#today-list').evaluate(e => ['.title-sm', '.today-open'].map(s => { const x = e.querySelector(s); return [x.innerText.split('\n').length, x.getBoundingClientRect().height / parseFloat(getComputedStyle(x).lineHeight)]; }));
+      assert.equal(h[0][0], 1, l + ' name line'); assert.equal(h[1][0], 1, l + ' no dot on its own line'); if (l !== 'both') assert.ok(h[1][1] < 1.6, l + ' one line');
+    }
+    await openEv(); await p.locator('[data-action="bill-open"]').click(); const t = await ask(/ग्राहक का फ़ाइनल बिल/); assert.match(t, /उप-योग/); assert.doesNotMatch(t, /Subtotal|Print|Final bill/); await shot('bill-hd');
+    await p.locator('#ask-actions .btn-wa').click(); await p.waitForSelector('#wa-words'); assert.match(await p.locator('#ask-modal').innerText(), /संदेश की भाषा/); await shot('send-hd'); await p.keyboard.press('Escape'); await p.waitForTimeout(500);
+    await p.evaluate(() => { localStorage.setItem('ffv2_lang', 'en'); localStorage.removeItem('ffv2_msglang'); }); await load({ events: [EV()] }); await openEv(); await p.locator('[data-action="quote-open"]').click(); await p.locator('[data-action="quote-new"]').click(); await p.waitForTimeout(500);
+    const mid = await p.locator('.q-gst-fill').evaluate(r => [...r.children].map(x => { const b = x.getBoundingClientRect(); return b.top + b.height / 2; })); assert.ok(Math.abs(mid[0] - mid[1]) <= 1.5, 'level: ' + mid); await shot('quote');
+  });
   await test('no page errors', async () => assert.deepEqual(errors, []));
   await b.close(); console.log(failed ? 'ten-caterers-685 FAIL' : 'the 6.8.5 fixes hold PASS'); if (failed) process.exitCode = 1;
 })().catch(e => { console.error(e); console.log('ten-caterers-685 FAIL'); process.exitCode = 1; });
