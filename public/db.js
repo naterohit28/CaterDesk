@@ -562,6 +562,13 @@ export async function prepareImport(payload) {
         || typeof x.at !== 'string' || x.at.length > 40 || x.kind !== 'menu' || typeof x.text !== 'string' || x.text.length > 8000 || !['wa', 'copy'].includes(x.how)
         || (x.row !== undefined && (typeof x.row !== 'string' || x.row.length > 40)) || (x.venId !== undefined && (typeof x.venId !== 'string' || x.venId.length > 40))
         || (x.lang !== undefined && !['en', 'mr', 'hi'].includes(x.lang))))) throw new Error('Invalid sent messages');
+      // 6.9.0: what was paid over or under a bill, closed as an adjustment: amt = the bill + adj
+      if (row.adj !== undefined && (name !== 'expenses' || !Number.isFinite(row.adj) || !row.adj || !(row.amt - row.adj > 0) || row.split)) throw new Error('Invalid bill adjustment');
+      // 6.9.0: simple labour entries: a contractor's workers by day and shift, linked to their one expense
+      if (row.labourBills !== undefined && (name !== 'events' || !Array.isArray(row.labourBills) || row.labourBills.length > 100 || row.labourBills.some(b => !b || [b.id, b.expId].some(v => typeof v !== 'string' || !v || v.length > 40)
+        || (b.venId !== undefined && (typeof b.venId !== 'string' || !b.venId || b.venId.length > 40)) || typeof b.role !== 'string' || !b.role || b.role.length > 80
+        || !Array.isArray(b.lines) || b.lines.length > 400 || b.lines.some(l => !l || typeof l.role !== 'string' || !l.role || l.role.length > 80 || !validDate(l.date) || !['l', 'm', 'e', 'n'].includes(l.shift) || !Number.isSafeInteger(l.n) || l.n < 1 || l.n > 10000))
+        || new Set(row.labourBills.map(b => b.id)).size !== row.labourBills.length || new Set(row.labourBills.map(b => b.expId)).size !== row.labourBills.length)) throw new Error('Invalid labour entries');
       if (row.labour !== undefined && (typeof row.labour !== 'object' || !Array.isArray(row.labour?.rows)
         || row.labour.rows.some(r => r?.venId !== undefined && (typeof r.venId !== 'string' || !r.venId || r.venId.length > 40))
         || row.labour.rows.some(r => r?.asked !== undefined && (!Number.isSafeInteger(r.asked) || r.asked < 0 || r.asked > 10000))
@@ -773,7 +780,7 @@ export async function importAllData(payload, mode = 'replace', { migration = fal
     });
   }));
 }
-export const APP_VERSION = '6.8.6';
+export const APP_VERSION = '6.9.0';
 const COUNT_METHOD_IDS = ['tokens', 'tally', 'gate', 'coupons', 'joint', 'other'];
 // v4.18.0 kept menus in their own store (database version 5): copy them into meta once and empty that store
 export async function migrateLegacyMenus() {

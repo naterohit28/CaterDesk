@@ -7,6 +7,7 @@
 // before and after each operation. Synthetic data only, fresh browser profile, local server only.
 const BASE_URL = process.env.TEST_BASE_URL; if (!BASE_URL || !/^http:\/\/127\.0\.0\.1:\d+$/.test(BASE_URL)) throw new Error('Use npm test to run against the isolated local test server.');
 const { chromium, devices } = require('playwright');
+const openLabourSheet = require('./open-labour-sheet.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
 
@@ -193,7 +194,7 @@ const COUNTS = { GE: { e: 6, m: 8 }, GN: { n: 8 }, RJ: { n: 9 }, B1: { m: 18 }, 
   const view = async v => { await p.locator(`#lab-view [data-lab-view="${v}"]`).click(); await p.waitForTimeout(150); };
   const openSheet = async () => { await p.reload(); await p.waitForSelector('#kpi .card'); await p.locator('#n-events:visible').click();
     await p.locator('#ev-list [data-action="evdetail"][data-id="E"]:visible').click(); await p.waitForSelector('#tab-evdetail .detail-name');
-    await p.locator('[data-action="lab-edit"]').click(); await p.waitForSelector('#lab-modal.active'); await p.waitForTimeout(300); };
+    await openLabourSheet(p); await p.waitForSelector('#lab-modal.active'); await p.waitForTimeout(300); };
   const stored = async () => (await dump()).events.find(e => e.id === 'E');
   const byKey = async () => { const d = await dump(), m = {}; for (const x of d.expenses.filter(x => x.evId === 'E')) { const k = `${x.cat}|${x.head}|${x.venId || ''}`; m[k] = (m[k] || 0) + x.amt; } return { m, d }; };
   const untouched = d => ({ other: d.expenses.filter(x => x.evId !== 'E'), vPays: d.vPays, cPays: d.cPays, otherEv: d.events.filter(e => e.id !== 'E').map(({ _rev, ...e }) => e) });

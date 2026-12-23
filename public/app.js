@@ -14,7 +14,7 @@ import {
   EXPENSE_HEADS, RETIRED_HEADS, headNow, catNow, EVENT_TYPES, VENUE_TYPES, LOGISTICS, venueTypeLabel, logisticsPrompts, venueSuggestion, PAY_MODES, PERIODS, PERIOD_SHORT, MENUS, allMenus, setSavedMenus, menusForMeal, cleanSlabs, isEditedStarter, menuById, menuRate, menuCostPerPlate, costChecklist, costGaps,
   uid, today, localDay, localTime, localStamp, daysSince, fmtDate, fmtCurrency, esc,
   validate, EVENT_RULES, EXPENSE_RULES, PAYMENT_RULES, VENDOR_RULES, VPAY_RULES,
-  calcEventReceived, receivedUpTo, clientBill, nextRevision, gstForBill, eventPlates, calcEventPL, toPaise, EXTRA_CHARGES, extraAmountP, extrasTotalP, billParts, repeatServices, repeatTotalP, BILL_FROM, checkExtra, usualExtras, billSet, billingSplit, calcVendorBalance, normGstin, gstinValid, isOnCredit, isPerson, unpaidCredit, unpaidBills, billKeyOf, daysUntil, addDays,
+  calcEventReceived, receivedUpTo, clientBill, nextRevision, gstForBill, eventPlates, labourBillMoney, calcEventPL, toPaise, EXTRA_CHARGES, extraAmountP, extrasTotalP, billParts, repeatServices, repeatTotalP, BILL_FROM, checkExtra, usualExtras, billSet, billingSplit, calcVendorBalance, normGstin, gstinValid, isOnCredit, isPerson, unpaidCredit, unpaidBills, billKeyOf, daysUntil, addDays,
   sliceByPeriod, eventsMissingCosts, costByCategory, costVsUsual, priceCreep, sumRupees,
   RECON_CHECKS, ACTIVE_ORDER, COUNT_MEALS, COUNT_METHODS, countPolicyAgreed, countKey, contractedFor, guestCountStatus, addOrderMessage, nameFreeGreeting, markOrderMessage, labourCovers, billOrderIds, deliveredWithoutBill, labourDuplicates, splitParts, checkSplit, equalSplit, pastSuggestions, eventGuests, gstPaise, clientDue, clientDueP, quoteOption, quoteOptions, QUOTE_STATUS, quoteTotal, checkQuote, nextQuoteDraft, acceptedQuote, quoteSuperseded, settlementStatus, SETTLE_KINDS, booksCheck, STOCK, duplicateBill, repeatBill, repeatBills, billCandidates, findHeads, closureReport, pendingWork, paymentSchedule, keepPaidMilestones, PAY_WHEN, counterGuests, counterSuggestion, lastCounterPlan, priceForMargin, priceForMarkup, marginPct, mealPlanTotal, MEAL_ORDER, menuChangeImpact, eventStage, reconStatus, reconciledIds, reconBlockers, reconcileFields, reopenFields, parseMenu, menuText, dishCounter, dishSource, learnedDishes, kitchenDishes, dishesTaken, devName, JOB_STAGES, jobStage, jobGuests, jobScope, usualLabourRate, syncServices, isUnassigned, eventServices, applyServices, dishProblem, DISH_CATS, FOOD_TYPES, DIET_TAGS, menuSinceApproved, menuDiff, approvedMenus, approvedVersion, menuSnapshot,
   generateInsights, isOverdue, hashPin, verifyPin, isLegacyPinHash
@@ -29,7 +29,7 @@ import * as LO from './labour-orders.js';
 import { DRIVE_CLIENT_ID, DRIVE_ORIGINS } from './drive-config.js';
 
 // Shown in Settings; bump with each release so the phone can confirm which code it runs
-const APP_BUILD = '6.8.6';
+const APP_BUILD = '6.9.0';
 
 /* ── STATE ───────────────────────────────────────── */
 // drafts: bills snapped but not filled in yet. Stored in the expenses store with
@@ -363,6 +363,8 @@ function saveExpSnapshot() {
    the app so it works offline. Each release adds one entry (version, release date, English and Marathi). No popup after
    updates: only an entry marked `intro` (a notable change) shows a small card on Home once, which can be dismissed. */
 const WHATS_NEW = [
+  { v: '6.9.0', date: '2026-12-23', intro: true, en: 'Workers are now one simple form. On the event page tap Add, then Workers: how many came on each day and shift (loading, morning, evening, night), the contractor’s bill, and what you paid. If you paid a little more or less than the bill, the app keeps the difference as an adjustment and closes it, or keeps it as an advance or balance: you choose. The same choice now comes when you pay any earlier bill later, and it is the same payment whether you pay from the event, Expenses or Vendors: choose the vendor and event and the bill follows. The earlier way is still there under Add.',
+    mr: 'मजुरांसाठी आता एकच सोपा फॉर्म. कार्यक्रमात जोडा → मजूर: कोणत्या दिवशी व शिफ्टला किती (लोडिंग, सकाळ, संध्याकाळ, रात्र), ठेकेदाराचे बिल आणि दिलेले पैसे. बिलापेक्षा थोडे जास्त किंवा कमी दिले तर फरक धरून हिशोब पूर्ण करा, किंवा आगाऊ / बाकी ठेवा. आधी नोंदवलेले बिल नंतर देतानाही हाच पर्याय येतो, आणि कार्यक्रम, खर्च किंवा विक्रेते कुठूनही दिले तरी तीच नोंद होते: विक्रेता आणि कार्यक्रम निवडा, बिल आपोआप जुळते. आधीची पद्धत जोडा मध्ये आहे.' },
   { v: '6.8.6', date: '2026-12-22', en: 'Three small display corrections: today’s event card on Home reads properly in Marathi, the client bill screen shows Hindi words, and the GST button in a quote lines up with its text.', mr: 'तीन छोट्या दुरुस्त्या: होमवरील आजच्या कार्यक्रमाचे कार्ड मराठीत नीट दिसते, ग्राहकाच्या बिलाच्या स्क्रीनवर हिंदी शब्द दिसतात, आणि कोटेशनमधील जीएसटीचे बटण मजकुराच्या ओळीत आहे.' },
   { v: '6.8.5', date: '2026-12-22', intro: true, en: 'Fixes from ten test caterers. A bill to send the client: meals, extras, GST, payments and balance. Money given back is recorded as a refund. An accepted quote can be changed with a new version. Client messages carry your business name, in English, Marathi or Hindi. A second sitting or a meal on another day can be added from the menu. Speak or type no longer takes a cook’s advance as client money; deleting a payment asks first; Lunch no longer adds Breakfast; a new cook can be added from the event.', mr: 'दहा चाचणी केटररकडून आलेल्या दुरुस्त्या. ग्राहकाला पाठवण्यासाठी बिल: जेवण, अतिरिक्त, जीएसटी, मिळालेले पैसे आणि बाकी. परत दिलेले पैसे नोंदवता येतात. मान्य दरपत्रक नव्या आवृत्तीने बदलता येते. ग्राहकाच्या संदेशात तुमच्या व्यवसायाचे नाव, इंग्रजी, मराठी किंवा हिंदीत. दुसरी पंगत किंवा दुसऱ्या दिवसाचे जेवण मेनूमधून जोडता येते. आचाऱ्याचा अॅडव्हान्स आता ग्राहकाचे पैसे धरला जात नाही; देयक काढण्याआधी विचारले जाते; दुपारचे जेवण निवडल्यावर नाश्ता आपोआप येत नाही; कार्यक्रमातूनच नवीन आचारी जोडता येतो.' },
   { v: '6.8.2', date: '2026-12-22', intro: true, en: 'Four money corrections. When a bill changes after the client accepted the quote, its GST now changes too. A payment receipt shows the GST and the same balance as the event page. A payment to a supplier stays on the bills it paid, even if you enter an older bill later. Cost per plate now counts the plates of every meal, not only the biggest one, so it will look lower for events with more than one meal.', mr: 'पैशांच्या चार दुरुस्त्या. ग्राहकाने कोटेशन मान्य केल्यानंतर बिल बदलले तर जीएसटीही आता बदलतो. पावतीत जीएसटी आणि कार्यक्रमाच्या पानावरचीच बाकी दिसते. पुरवठादाराला दिलेले पैसे ज्या बिलांसाठी दिले त्यांवरच राहतात, नंतर जुने बिल नोंदवले तरी. प्रति ताट खर्चात आता सर्व जेवणांची ताटे मोजली जातात, फक्त सर्वात मोठ्या जेवणाची नाही; त्यामुळे एकापेक्षा जास्त जेवणांच्या कार्यक्रमात तो कमी दिसेल.' },
@@ -893,7 +895,7 @@ function todayCard() {
   }
   return head + `<div class="card list" id="today-list">${soon.map(({ ev, w }) => {
     const toConfirm = (ev.orders || []).filter(o => UNCONFIRMED.includes(o.status)).length;
-    const noLabour = !ev.outsourced && !(ev.labour?.rows || []).length;
+    const noLabour = !ev.outsourced && !(ev.labour?.rows || []).length && !slOf(ev).length;
     const collect = Math.max(0, clientDue(ev) - calcEventReceived(ev.id, D.cPays));
     // Every meal of that day in order (breakfast, lunch, high tea, dinner, late night), each with its own guests
     const day = w === 'today' ? t : tm, guests = eventGuests(ev);
@@ -1703,6 +1705,232 @@ function labOvByDay(ev) {
   return [...days].sort(([x], [y]) => x.localeCompare(y)).map(([d, html]) => `<div class="lab-grp"><span>${dayHead(ev, d)}</span></div><div class="card lab-ov lab-ov-shifts">${html.join('')}</div>`).join('')
     + (other.length ? `<div class="lab-grp"><span>${tr('No day given', 'दिवस दिलेला नाही')}</span></div><div class="card list lab-ov" data-lab-undated>${other.join('')}</div>` : '');
 }
+/* 6.9.0 Simple labour (owner, 23 Dec 2026: "whatever you have created is too complex for me to understand and use"). One
+   entry for one contractor: how many workers on each day and shift, their bill, what was paid. Nothing else is asked: no
+   plan, booking, attendance or rate. ev.labourBills: [{ id, venId?, role, lines: [{ role, date, shift, n }], expId }].
+   The bill is one ordinary Labour expense (expId), the payment one ordinary contractor payment marked for that bill, all in
+   one checked save. The expense is the only place the cost is kept. The earlier
+   way (plan, bookings, attendance) stays under + Add for events that need it; its records are never changed here. */
+const SL_SHIFTS = ['l', 'm', 'e', 'n'];
+/* A bill closed with a different amount paid (every supplier and contractor bill, 6.9.0): the expense's amount becomes what
+   was really paid and `adj` keeps the difference, so the bill itself is always amt - adj. adj 0 puts the bill back. */
+const billOf = x => money((Number(x.amt) || 0) - (Number(x.adj) || 0));
+function withAdj(x, adj) {
+  const { _rev, adj: was, ...r } = x, bill = billOf(x), text = String(r.notes || '').replace(/(^| · )bill ₹[\d,.]+, [+−]₹[\d,.]+ adjusted$/, '');
+  return { ...r, amt: money(bill + adj), ...(adj ? { adj } : {}), notes: adj ? [text, `bill ${fmtCurrency(bill)}, ${adj > 0 ? '+' : '−'}${fmtCurrency(Math.abs(adj))} adjusted`].filter(Boolean).join(' · ') : text };
+}
+const slOf = ev => ev?.labourBills || [];
+const slRoles = b => [...new Set(b.lines.map(l => l.role))];
+function slMoney(b) {
+  const x = D.expenses.find(e => e.id === b.expId) || null, venId = x ? x.venId || '' : b.venId || '';
+  if (!x) return { x, venId, bill: 0, adj: 0, cost: 0, left: 0, paid: money(D.vPays.filter(p => p.billKey === b.expId).reduce((s, p) => s + (Number(p.amt) || 0), 0)) };
+  const cost = Number(x.amt) || 0, adj = x.split ? 0 : Number(x.adj) || 0;
+  const left = isOnCredit(x) ? money(unpaidCredit(D.expenses, D.vPays).filter(u => u.x.id === x.id).reduce((s, u) => s + u.left, 0)) : 0;
+  return { x, venId, bill: money(cost - adj), adj, cost, left, paid: money(cost - left) };
+}
+const slDays = lines => [...new Set(lines.map(l => l.date))].sort();
+const slDayText = (lines, date, L) => SL_SHIFTS.map(k => [k, lines.filter(l => l.date === date && l.shift === k).reduce((s, l) => s + l.n, 0)]).filter(([, n]) => n)
+  .map(([k, n]) => `${loHalf(SHIFTS[k], L)} ${n}`);
+const slScreenLang = () => ({ mr: 'mr', hd: 'hi' })[getLang()] || 'en';
+// One language, like the days: Marathi in the Marathi app, else the short name (Hindi words come from i18n.js)
+const slRoleTr = r => esc(slScreenLang() === 'mr' ? String(r).split(' – ')[1] || short(r) : short(r));
+function slCard(ev, b) {
+  const m = slMoney(b), roles = slRoles(b).length ? slRoles(b) : [b.role], ven = D.vendors.find(v => v.id === m.venId);
+  const chip = !m.x ? ['Bill not added', 'बिल बाकी', 'due'] : m.left > 0 ? [`${fmtCurrency(m.left)} to pay`, `${fmtCurrency(m.left)} देणे`, 'due'] : ['Paid', 'दिले', 'pos'];
+  const line = (en, mr, v, k) => `<div class="lab-ov-shift" data-sl-${k}><span>${tr(en, mr)}</span><b>${v}</b></div>`;
+  return `<div class="card list lab-ov sl-card" data-sl="${esc(b.id)}">
+    <div class="row lab-ov-h"><div class="row-body"><div class="title-sm" data-nl style="overflow-wrap:anywhere">${ven ? esc(ven.name) : tr('No contractor', 'ठेकेदार नाही')}</div>
+      <div class="meta">${roles.map(slRoleTr).join(', ')}</div></div><span class="chip ${chip[2]}" data-sl-state>${tr(chip[0], chip[1])}</span></div>
+    <div class="lab-ov-shifts">${roles.map(role => { const ls = b.lines.filter(l => l.role === role);
+      return (roles.length > 1 ? `<div class="meta sl-role">${slRoleTr(role)}</div>` : '') + slDays(ls).map(d => `<div class="lab-ov-shift"><span class="nw" data-nl>${esc(fmtDayDate(d, slScreenLang()))}</span><b data-nl>${slDayText(ls, d, slScreenLang()).map(t => `<span class="nw">${t}</span>`).join(' · ')}</b></div>`).join(''); }).join('')}
+      ${m.x ? line('Bill', 'बिल', fmtCurrency(m.bill), 'bill') : ''}${m.adj ? line('Adjusted', 'फरक', `${m.adj > 0 ? '+' : '−'}${fmtCurrency(Math.abs(m.adj))}`, 'adj') : ''}
+      ${m.paid > 0 ? line(m.x ? 'Paid' : 'Paid in advance', m.x ? 'दिले' : 'आगाऊ दिले', fmtCurrency(m.paid), 'paid') : ''}</div>
+    <div class="row-btns lab-ov-acts">${!m.x || m.left > 0 ? `<button type="button" class="btn-sm lab-ov-main" data-action="sl-pay" data-id="${esc(b.id)}">${icon('wallet', 16)}${tr('Bill & pay', 'बिल व पैसे')}</button>` : ''}
+      <button type="button" class="btn-sm" data-action="sl-edit" data-id="${esc(b.id)}">${icon('pencil', 16)}${tr('Edit', 'बदला')}</button>
+      ${b.lines.length ? `<button type="button" class="btn-sm" data-action="sl-send" data-id="${esc(b.id)}">${icon('message', 16)}WhatsApp</button>` : ''}</div></div>`;
+}
+// Labour recorded earlier in Expenses (any worker or cook) and still to pay: shown here too, with its Pay button
+function slUnpaid(ev) {
+  const used = new Set([...slOf(ev).map(b => b.expId), ...Object.values(ev.labour?.expIds || {})]);
+  const xs = unpaidCredit(D.expenses, D.vPays).filter(u => u.x.evId === ev.id && u.x.cat === 'Labour' && !u.x.draft && !used.has(u.x.id) && D.vendors.some(v => v.id === u.x.venId));
+  return xs.length ? `<div class="card list lab-ov" id="sl-unpaid">${xs.map(({ x, left }) => `<div class="row"><div class="row-body"><div class="title-sm" data-nl style="overflow-wrap:anywhere">${esc(venName(x.venId))}</div>
+      <div class="meta">${slRoleTr(x.head)} · <span class="due">${tr(`${fmtCurrency(left)} to pay`, `${fmtCurrency(left)} देणे`)}</span></div></div>
+      <button type="button" class="btn-sm" data-action="open-vpay" data-id="${esc(x.venId)}" data-bill="${esc(billKeyOf(x))}" data-ev="${esc(ev.id)}">${tr('Pay', 'द्या')}</button></div>`).join('')}</div>` : '';
+}
+// The message for the contractor: place, each day with its shifts and numbers. No rate, bill, client or event name.
+function slText(ev, b, lang) {
+  const L = loLang(lang), W = LO_WORDS[L], roles = slRoles(b);
+  return `${W.hi}\n${W.need}: ${roles.map(r => loHalf(r, L)).join(', ')}\n${W.venue}: ${placeOf(ev, true) || '-'}\n\n`
+    + roles.map(r => { const ls = b.lines.filter(l => l.role === r); return (roles.length > 1 ? loHalf(r, L) + '\n' : '') + slDays(ls).map(d => `${fmtDayDate(d, L)}: ${slDayText(ls, d, L).join(', ')}`).join('\n'); }).join('\n\n')
+    + `\n\n${W.close}`;
+}
+let slDraft = null;
+// A cost for this contractor recorded earlier on this event (Add expense), not yet on a workers entry or the detailed sheet
+function slLoose(ev, venId) {
+  if (!venId) return null;
+  const used = new Set([...slOf(ev).map(b => b.expId), ...Object.values(ev.labour?.expIds || {})]);
+  const xs = D.expenses.filter(x => x.evId === ev.id && x.cat === 'Labour' && !x.draft && !x.split && x.venId === venId && !used.has(x.id) && !JOB_LABOUR.includes(x.head));
+  return xs.length === 1 ? xs[0] : null;
+}
+const slShiftDay = (iso, n) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d + n).toLocaleDateString('en-CA'); };
+const slLastEntry = evId => D.events.filter(e => e.id !== evId && slOf(e).length).sort((a, b) => String(b.date).localeCompare(String(a.date))).flatMap(slOf)[0] || null;
+function openSimpleLabour(id = '', at = '') {
+  const ev = D.events.find(e => e.id === curRef); if (!ev) return;
+  const b = id ? slOf(ev).find(x => x.id === id) : null; if (id && !b) return;
+  const evDays = [...new Set(eventServices(ev).services.map(s => s.date || ev.date))].filter(Boolean).sort(), first = evDays[0] || ev.date;
+  const roles = b ? (slRoles(b).length ? slRoles(b) : [b.role]) : [AW_ROLES().find(r => r === slLastEntry(ev.id)?.role) || AW_ROLES().find(r => r.startsWith('Ghati')) || AW_ROLES()[0]];
+  const m = b ? slMoney(b) : null;
+  slDraft = { evId: ev.id, id, venId: m?.venId || '', days: [...new Set([slShiftDay(first, -1), ...evDays, ev.date, ...(b ? slDays(b.lines) : [])])].sort(),
+    groups: roles.map(role => ({ role, n: Object.fromEntries((b?.lines || []).filter(l => l.role === role).map(l => [`${l.date}|${l.shift}`, String(l.n)])) })),
+    bill: m?.x ? String(m.bill) : '', paid: '', mode: '', date: today(), close: m?.adj ? 'adj' : '' };
+  renderSl();
+  const entered = () => JSON.stringify(slDraft), start = entered();
+  openSheet('sl-modal', () => { slDraft = null; }, () => !!slDraft && entered() !== start);
+  if (at) { const box = q(m?.x ? 'sl-paid' : 'sl-bill'); setTimeout(() => { box.scrollIntoView({ block: 'center' }); box.focus({ preventScroll: true }); }, 320); }
+}
+// What the money boxes mean now (the entry's saved figures, the contractor's advance, what is typed)
+function slSum() {
+  const d = slDraft, ev = D.events.find(e => e.id === d.evId), b = slOf(ev).find(x => x.id === d.id), m = d.link ? slMoney({ expId: d.link }) : b ? slMoney(b) : { x: null, paid: 0 };
+  const same = !(b || d.link) || (m.venId || '') === d.venId, already = same || m.x?.pay === 'paid' ? m.paid : 0, direct = !d.venId || (!!m.x && !isOnCredit(m.x));
+  const adv = d.venId && !direct ? Math.max(0, money(-calcVendorBalance(d.venId, D.expenses, D.vPays).balance - (m.x ? 0 : already))) : 0;
+  const bill = money(Number(d.bill) || 0), now = money(Number(d.paid) || 0);
+  return { ev, b, m, already, adv, direct, bill, now, ...labourBillMoney({ bill, already, now, adv, close: direct ? 'adj' : d.close }) };
+}
+function slSumHtml() {
+  const d = slDraft, s = slSum(), split = !!s.m.x?.split;
+  const pick = (v, en, mr) => `<button type="button" data-sl-act="close" data-v="${v}" aria-pressed="${s.close === v}">${tr(en, mr)}</button>`;
+  const F = fmtCurrency, out = [];
+  if (s.adv > 0 && s.bill > s.already + s.now) out.push(tr(`${F(s.adv)} advance is with them: it is used for this bill.`, `${F(s.adv)} आगाऊ त्यांच्याकडे आहे: या बिलात धरले जाईल.`));
+  if (!s.bill) { if (s.now) out.push(d.venId ? tr(`${F(s.now)} advance, before the bill.`, `${F(s.now)} आगाऊ, बिलाआधी.`) : tr(`${F(s.now)} paid directly.`, `${F(s.now)} थेट दिले.`)); }
+  else if (split) out.push(tr('This bill is shared with other events: change its amount with Split bill.', 'हे बिल इतर कार्यक्रमांत वाटले आहे: रक्कम Split bill मधून बदला.'));
+  else if (s.over) {
+    out.push(tr(`<b>${F(s.over)} more than the bill.</b>`, `<b>बिलापेक्षा ${F(s.over)} जास्त.</b>`));
+    if (!s.direct) out.push(`<div class="seg" role="group" aria-label="Paid more than the bill">${pick('adj', 'Adjust, all settled', 'फरक धरा, हिशोब पूर्ण')}${pick('open', 'Keep as advance', 'आगाऊ ठेवा')}</div>`);
+    out.push(s.close === 'adj' ? tr(`Cost ${F(s.cost)} = bill ${F(s.bill)} + ${F(s.over)} adjusted. Nothing left to pay.`, `खर्च ${F(s.cost)} = बिल ${F(s.bill)} + फरक ${F(s.over)}. काही देणे नाही.`)
+      : tr(`Cost ${F(s.cost)}. ${F(s.over)} stays with them for next time.`, `खर्च ${F(s.cost)}. ${F(s.over)} पुढच्या वेळेसाठी त्यांच्याकडे.`));
+  } else if (s.short) {
+    if (s.already + s.now > 0) {
+      out.push(tr(`<b>${F(s.short)} less than the bill.</b>`, `<b>बिलापेक्षा ${F(s.short)} कमी.</b>`));
+      if (!s.direct) out.push(`<div class="seg" role="group" aria-label="Paid less than the bill">${pick('open', 'Pay the rest later', 'बाकी नंतर')}${pick('adj', 'Adjust, all settled', 'फरक धरा, हिशोब पूर्ण')}</div>`);
+      out.push(s.close === 'adj' ? tr(`Cost ${F(s.cost)} = bill ${F(s.bill)} − ${F(s.short)} adjusted. Nothing left to pay.`, `खर्च ${F(s.cost)} = बिल ${F(s.bill)} − फरक ${F(s.short)}. काही देणे नाही.`) : tr(`${F(s.short)} left to pay.`, `${F(s.short)} देणे बाकी.`));
+    } else out.push(tr(`${F(s.short)} to pay.`, `${F(s.short)} देणे.`));
+  } else out.push(tr('Bill fully paid.', 'बिल पूर्ण दिले.'));
+  return out.map(t => t.startsWith('<div') ? t : `<div class="meta">${t}</div>`).join('');
+}
+const slCount = () => { const n = slDraft.groups.reduce((t, g) => t + Object.values(g.n).reduce((s, v) => s + (Number(v) > 0 ? Number(v) : 0), 0), 0); return n ? `${tr('Total', 'एकूण')} <span data-nl>${n}</span>` : ''; };
+function renderSl() {
+  const d = slDraft, ev = D.events.find(e => e.id === d?.evId); if (!d || !ev) return;
+  const s = slSum(), [mine, inCat, others] = labContractors(d.groups[0].role, d.venId), split = !!s.m.x?.split;
+  const last = d.id ? '' : slLastEntry(ev.id)?.venId || awLastTime(d.groups[0].role, ev.id)?.venId || '', lastVen = D.vendors.find(v => v.id === last);
+  const roleOpts = cur => [...new Set([...AW_ROLES(), cur])].map(r => `<option value="${esc(r)}"${r === cur ? ' selected' : ''}>${esc(r)}</option>`).join('');
+  const lang = slScreenLang(), loose = !s.m.x && !(s.m.paid > 0) ? slLoose(ev, d.venId) : null;
+  q('sl-body').innerHTML = `
+    <div class="field"><label for="sl-ven">${tr('Contractor', 'ठेकेदार')}</label><select id="sl-ven" data-sl-f="ven">
+      <option value="">No contractor – ठेकेदार नाही</option><option value="__new">+ New contractor – नवीन ठेकेदार</option>${workerOpts(mine, inCat, others, d.venId)}</select></div>
+    ${lastVen && !d.venId ? `<div class="row-btns aw-sug"><button type="button" class="btn-sm" data-sl-act="use-ven" data-v="${esc(last)}">${tr(`${esc(lastVen.name)} came last time · Use`, `मागच्या वेळी ${esc(lastVen.name)} · वापरा`)}</button></div>` : ''}
+    ${loose ? `<div class="row-btns aw-sug"><button type="button" class="btn-sm" data-sl-act="link" data-v="${esc(loose.id)}">${tr(`Bill ${fmtCurrency(billOf(loose))} already recorded for them · Use`, `${fmtCurrency(billOf(loose))} बिल आधीच नोंदवले · वापरा`)}</button></div>` : ''}
+    ${d.groups.map((g, i) => `<div class="field sl-g"><label for="sl-role-${i}">${tr('Worker type', 'मजूर प्रकार')}</label><div class="sl-role-row"><select id="sl-role-${i}" data-sl-f="role" data-i="${i}">${roleOpts(g.role)}</select>
+        ${d.groups.length > 1 ? `<button type="button" class="icon-btn" data-sl-act="del-group" data-i="${i}" aria-label="Remove ${esc(short(g.role))}">${icon('trash', 18)}</button>` : ''}</div></div>
+      <div class="field sl-grid"><span></span>${SL_SHIFTS.map(k => `<span class="meta sl-h">${tr(...SHIFTS[k].split(' – '))}</span>`).join('')}
+      ${d.days.map(x => `<span class="sl-day"><b data-nl>${esc(fmtDayDate(x, lang).replace(/^[^,]*, /, ''))}</b><span class="meta" data-nl>${esc(fmtDayDate(x, lang).split(',')[0])}</span></span>${SL_SHIFTS.map(k => `<input type="number" inputmode="numeric" min="0" max="10000" step="1" placeholder="–" data-sl-f="n" data-i="${i}" data-k="${x}|${k}" aria-label="${esc(`${short(g.role)}, ${fmtDayDate(x, 'en')}, ${short(SHIFTS[k])}`)}" value="${esc(g.n[`${x}|${k}`] || '')}">`).join('')}`).join('')}</div>`).join('')}
+    <div class="row-btns sl-more"><b id="sl-count">${slCount()}</b><button type="button" class="btn-sm" data-sl-act="day">${icon('plus', 16)}${tr('Next day', 'पुढचा दिवस')}</button>
+      <button type="button" class="btn-sm" data-sl-act="group">${icon('plus', 16)}${tr('Worker type', 'मजूर प्रकार')}</button></div>
+    <div class="pair"><div class="field"><label for="sl-bill">${tr('Bill ₹', 'बिल ₹')}</label><input type="number" id="sl-bill" data-sl-f="bill" min="0" step="any" inputmode="decimal" placeholder="${split ? '' : 'when it comes'}" value="${esc(d.bill)}"${split ? ' disabled' : ''}></div>
+      <div class="field"><label for="sl-paid">${s.already > 0 ? tr('Paid now ₹', 'आता दिले ₹') : tr('Paid ₹', 'दिले ₹')}</label><input type="number" id="sl-paid" data-sl-f="paid" min="0" step="any" inputmode="decimal" placeholder="0" value="${esc(d.paid)}"></div></div>
+    ${s.already > 0 ? `<div class="meta sl-already">${tr(`${fmtCurrency(s.already)} already paid.`, `${fmtCurrency(s.already)} आधीच दिले.`)}</div>` : ''}
+    <div id="sl-sum" aria-live="polite">${slSumHtml()}</div>
+    <div class="pair" id="sl-how"${Number(d.paid) > 0 ? '' : ' hidden'}><div class="field"><label for="sl-mode">${tr('Paid by', 'कसे दिले')}</label><select id="sl-mode" data-sl-f="mode"></select></div>
+      <div class="field"><label for="sl-date">${tr('Paid on', 'दिनांक')}</label><input type="date" id="sl-date" data-sl-f="date" value="${esc(d.date)}"></div></div>
+    <div class="meta" id="sl-err" role="alert" style="color:var(--neg)"></div>`;
+  populateSelect('sl-mode', PAY_MODES, d.mode);
+  q('sl-del').hidden = !d.id;
+  requestAnimationFrame(() => fitSelects(q('sl-modal')));
+}
+function slInput(el) {
+  const d = slDraft, f = el.dataset.slF; if (!d || !f) return;
+  if (f === 'ven') { if (el.value === '__new') { newWorker('sl', d.groups[0].role); el.value = d.venId; return; } d.venId = el.value; if (d.link) { d.link = ''; d.bill = ''; } renderSl(); return; }
+  if (f === 'role') { d.groups[+el.dataset.i].role = el.value; renderSl(); return; }
+  if (f === 'n') { const g = d.groups[+el.dataset.i]; if (el.value === '') delete g.n[el.dataset.k]; else g.n[el.dataset.k] = el.value; q('sl-count').innerHTML = slCount(); return; }
+  d[f] = el.value;
+  if (f === 'bill' || f === 'paid') { d.close = ''; q('sl-how').hidden = !(Number(d.paid) > 0); q('sl-sum').innerHTML = slSumHtml(); }
+}
+function slAct(b) {
+  const d = slDraft, act = b.dataset.slAct; if (!d) return;
+  if (act === 'close') { d.close = b.dataset.v; q('sl-sum').innerHTML = slSumHtml(); return; }
+  if (act === 'use-ven') d.venId = b.dataset.v;
+  else if (act === 'link') { const x = D.expenses.find(e => e.id === b.dataset.v); if (!x) return; d.link = x.id; d.bill = String(billOf(x)); d.close = x.adj ? 'adj' : '';
+    if (!d.id && d.groups.length === 1 && AW_ROLES().includes(x.head)) d.groups[0].role = x.head; }
+  else if (act === 'day') d.days.push(slShiftDay(d.days.at(-1), 1));
+  else if (act === 'group') { const used = new Set(d.groups.map(g => g.role)); d.groups.push({ role: AW_ROLES().find(r => !used.has(r)) || AW_ROLES()[0], n: {} }); }
+  else if (act === 'del-group') d.groups.splice(+b.dataset.i, 1);
+  renderSl();
+}
+async function saveSl() {
+  const d = slDraft; if (!d) return;
+  const s = slSum(), { ev, b, m } = s, old = m.x, stop = t => { const el = q('sl-err'); el.textContent = t; el.scrollIntoView({ block: 'center' }); };
+  const bad = v => v !== '' && !(Number.isFinite(Number(v)) && Number(v) >= 0);
+  if (q('sl-body').querySelector('input:invalid') || bad(d.bill) || bad(d.paid)) return stop('Check the numbers: whole people, and amounts without a minus. – आकडे तपासा');
+  const lines = d.groups.flatMap(g => Object.entries(g.n).filter(([, n]) => Number(n) > 0).map(([k, n]) => ({ role: g.role, date: k.split('|')[0], shift: k.split('|')[1], n: Number(n) })))
+    .sort((x, y) => x.date.localeCompare(y.date) || SL_SHIFTS.indexOf(x.shift) - SL_SHIFTS.indexOf(y.shift));
+  if (lines.some(l => !Number.isSafeInteger(l.n) || l.n > 10000)) return stop('People must be whole numbers. – पूर्ण संख्या लिहा');
+  if (new Set(d.groups.map(g => g.role)).size !== d.groups.length) return stop('The same worker type is chosen twice. – एकच प्रकार दोनदा');
+  if (!lines.length && !s.bill && !s.now && !b) return stop('Enter how many workers, or the bill. – मजूर संख्या किंवा बिल लिहा');
+  if (s.now && !/^\d{4}-\d{2}-\d{2}$/.test(d.date)) return stop('Choose the day it was paid. – दिनांक निवडा');
+  if (b && m.paid > 0 && (m.venId || '') !== d.venId) return stop(`${fmtCurrency(m.paid)} is already paid ${m.venId ? 'to ' + venName(m.venId) : 'directly'}, so the contractor stays. – पैसे दिले आहेत, ठेकेदार बदलता येत नाही`);
+  if (old && !old.split && !s.bill) { if (m.paid > 0) return stop(`${fmtCurrency(m.paid)} is already paid for this bill: enter the bill. – बिल लिहा`); }
+  const direct = s.direct, bill = s.bill || (direct && !old ? s.now : 0);
+  if (!d.venId && bill && !(s.already + s.now > 0)) return stop('Choose the contractor you owe this to, or enter what you paid. – ठेकेदार निवडा किंवा दिलेली रक्कम लिहा');
+  if (!d.venId && s.short) return stop(`Choose the contractor to keep ${fmtCurrency(s.short)} to pay, or make the bill what you paid. – बाकीसाठी ठेकेदार निवडा`);
+  const calc = bill === s.bill ? s : { cost: bill, adj: 0 }, cost = old?.split ? Number(old.amt) : calc.cost, adj = old?.split ? 0 : calc.adj;
+  const count = r => lines.filter(l => l.role === r).reduce((t, l) => t + l.n, 0), role = d.groups.map(g => g.role).sort((x, y) => count(y) - count(x))[0];
+  const expId = d.link || b?.expId || uid('EX'), linked = new Set(slOf(ev).map(x => x.expId));
+  if (bill && !old) {   // the same contractor's cost already typed on this event another way
+    const dup = D.expenses.filter(x => x.evId === ev.id && x.cat === 'Labour' && !x.draft && !linked.has(x.id) && (d.venId ? x.venId === d.venId : !x.venId && x.head === role));
+    if (dup.length && !await askSheet({ title: 'Already recorded? – आधी नोंदवले?', message: `${dup.map(x => `${short(x.head)} ${fmtCurrency(x.amt)}`).join(', ')} ${dup.length > 1 ? 'are' : 'is'} already recorded on this event${d.venId ? ' for ' + venName(d.venId) : ''}. Save this bill too only if it is extra.`,
+      actions: [{ label: 'It is extra, save – जादा आहे', value: true, style: 'btn-secondary' }] })) return;
+  }
+  const changes = [], entry = { id: b?.id || uid('LB'), role, lines, expId, ...(d.venId ? { venId: d.venId } : {}) };
+  let exp = null, pay = null;
+  if (bill || old?.split) {
+    const text = 'Labour: ' + slDays(lines).map(x => `${fmtDate(x)} ${slDayText(lines, x, 'en').join(', ')}`).join('; ');
+    const { _rev, adj: _adj, ...was } = old || {};
+    exp = { ...was, id: expId, evId: ev.id, cat: 'Labour', head: role, amt: old?.split ? cost : bill, date: old?.date || (direct ? d.date : ev.date), venId: d.venId, dueDate: old?.dueDate || '', billIds: old?.billIds || [],
+      ...(direct ? { pay: 'paid', mode: s.now ? d.mode : old?.mode || '' } : { pay: 'credit', mode: '' }), notes: !old?.notes || old.notes.startsWith('Labour: ') ? text.slice(0, 1000) : old.notes };
+    if (!old?.split) exp = withAdj(exp, adj);
+    changes.push({ store: 'expenses', record: exp, expected: old });
+  } else if (old) changes.push({ store: 'expenses', id: old.id, expected: old });
+  if (s.now && !direct) {
+    pay = { id: uid('VP'), venId: d.venId, evId: ev.id, cat: '', head: '', amt: s.now, date: d.date, mode: d.mode, notes: adj ? `Bill ${fmtCurrency(bill)}, ${adj > 0 ? '+' : '−'}${fmtCurrency(Math.abs(adj))} adjusted` : '', billKey: old ? billKeyOf(old) : expId };
+    changes.push({ store: 'vPays', record: pay, expected: null });
+  }
+  const evRecord = { ...ev, labourBills: b ? slOf(ev).map(x => x.id === b.id ? entry : x) : [...slOf(ev), entry] };
+  try { await commitChanges([{ store: 'events', record: evRecord, expected: ev }, ...changes], { check: true, extraStores: ['vendors'] }); }
+  catch (e) { return stop('Nothing was saved: ' + (e.message || 'try again') + ' – जतन झाले नाही'); }
+  D.events = D.events.map(e => e.id === ev.id ? evRecord : e);
+  if (exp || old) D.expenses = D.expenses.filter(x => x.id !== expId).concat(exp || []);
+  if (pay) D.vPays.push(pay);
+  await closeOverlay();
+  const now = slMoney(entry);
+  showToast(now.x ? `Saved: bill ${fmtCurrency(now.bill)}, ${now.left > 0 ? fmtCurrency(now.left) + ' to pay' : 'paid ' + fmtCurrency(now.paid)} – जतन झाले` : 'Workers saved – मजूर जतन', 'success');
+  refreshCurrent();
+}
+async function deleteSl() {
+  const d = slDraft, ev = D.events.find(e => e.id === d?.evId), b = slOf(ev).find(x => x.id === d?.id); if (!b) return;
+  const m = slMoney(b);
+  if (m.x?.split) { q('sl-err').textContent = 'This bill is shared with other events: undo the split first. – आधी वाटणी काढा'; return; }
+  if ((m.x?.billIds || []).length) { q('sl-err').textContent = 'This bill has a photo: delete its expense first, in Expenses. – आधी खर्च हटवा'; return; }
+  const kept = m.paid > 0 && (!m.x || isOnCredit(m.x));
+  if (!await askSheet({ title: 'Delete this labour entry? – ही मजूर नोंद हटवायची?', message: (m.x ? `Its bill of ${fmtCurrency(m.cost)} goes too.` : 'The workers listed here are removed.')
+    + (kept ? ` ${fmtCurrency(m.paid)} already paid stays with ${venName(m.venId)} as an advance.` : ''), actions: [{ label: 'Delete – हटवा', value: true, style: 'btn-danger' }] })) return;
+  const evRecord = { ...ev, labourBills: slOf(ev).filter(x => x.id !== b.id) };
+  await commitChanges([{ store: 'events', record: evRecord, expected: ev }, ...(m.x ? [{ store: 'expenses', id: m.x.id, expected: m.x }] : [])], { check: true });
+  D.events = D.events.map(e => e.id === ev.id ? evRecord : e); D.expenses = D.expenses.filter(x => x.id !== b.expId);
+  await closeOverlay(); showToast('Deleted – हटवले'); refreshCurrent();
+}
+function sendSl(id) {
+  const ev = D.events.find(e => e.id === curRef), b = slOf(ev).find(x => x.id === id); if (!b) return;
+  composeWa({ title: 'Send to contractor – ठेकेदाराला पाठवा', text: l => slText(ev, b, l), phone: phoneDigits(D.vendors.find(v => v.id === slMoney(b).venId)?.phone) || '', langs: MSG_LANGS.slice(1) });
+}
 function labourCard(ev) {
   if (ev.outsourced) return '';
   const rows = (ev.labour?.rows || []).map(labRow);
@@ -1716,24 +1944,32 @@ function labourCard(ev) {
   for (const r of rows) { const k = r.venId && D.vendors.some(v => v.id === r.venId) ? r.venId : ''; (groups.get(k) || groups.set(k, []).get(k)).push(r); }
   for (const v of loVens(ev)) if (!groups.has(v)) groups.set(v, []);
   const keys = [...groups.keys()].sort((x, y) => (x === '') - (y === ''));
-  const byDay = labOvBy === 'day' && hasNeeds;
+  const byDay = labOvBy === 'day' && hasNeeds, old = rows.length || hasNeeds || hasOrders;   // old: recorded the earlier, detailed way
+  const simple = slOf(ev), slCost = money(simple.reduce((s, b) => s + slMoney(b).cost, 0)), slN = simple.reduce((s, b) => s + b.lines.reduce((t, l) => t + l.n, 0), 0), n = shifts + slN;
+  const paidAdj = money([...new Set(Object.values(ev.labour?.expIds || {}))].reduce((s, id) => s + (Number(D.expenses.find(x => x.id === id)?.adj) || 0), 0));   // closed when paid (6.9.0)
+  const total = `<div class="row" style="min-height:48px"><div class="row-body title-sm">${n ? tr(`Total · ${n} shift${n === 1 ? '' : 's'}`, `एकूण · ${n} शिफ्ट`) : tr('Total', 'एकूण')}</div><div class="amt-md">${fmtCurrency(money((bill || lines) + paidAdj + slCost))}</div></div>`;
   return `<section id="lab-ov">
     <div class="sec"><span class="sec-title">${tr('Labour &amp; cooks', 'मजूर व आचारी')}</span>
       <button type="button" class="btn-sm" data-action="lab-new" aria-expanded="${labOvAdd}">${icon('plus', 16)}${tr('Add', 'जोडा')}</button>
-      <button type="button" class="btn-sm" data-action="lab-edit" aria-label="Full labour sheet">${icon(rows.length ? 'pencil' : 'plus', 16)}${rows.length ? tr('Edit', 'बदला') : tr('Labour sheet', 'मजूर यादी')}</button></div>
+      ${old ? `<button type="button" class="btn-sm" data-action="lab-edit" aria-label="Full labour sheet">${icon('pencil', 16)}${tr('Edit', 'बदला')}</button>` : ''}</div>
     <div class="lab-ov-add"${labOvAdd ? '' : ' hidden'}>
-      <button type="button" class="btn-sm" data-action="lab-add" aria-label="Add workers">${icon('plus', 16)}${tr('Workers', 'मजूर')}</button>
+      <button type="button" class="btn-sm lab-ov-main" data-action="sl-add" aria-label="Workers and bill">${icon('plus', 16)}${tr('Workers', 'मजूर')}</button>
       <button type="button" class="btn-sm" data-action="lab-cook" aria-label="Add a cook">${icon('plus', 16)}${tr('Cook', 'आचारी')}</button>
-      <button type="button" class="btn-sm" data-action="lab-extra" aria-label="Add another charge">${icon('plus', 16)}${tr('Other charge', 'इतर खर्च')}</button></div>
+      <button type="button" class="btn-sm" data-action="lab-extra" aria-label="Add another charge">${icon('plus', 16)}${tr('Other charge', 'इतर खर्च')}</button>
+      <div class="meta sl-detail">${tr('Detailed way (bookings, who came, rates):', 'सविस्तर पद्धत (बुकिंग, हजेरी, दर):')}</div>
+      <button type="button" class="btn-sm" data-action="lab-add" aria-label="Plan shifts">${tr('Plan shifts', 'शिफ्ट नियोजन')}</button>
+      ${old ? '' : `<button type="button" class="btn-sm" data-action="lab-edit" aria-label="Full labour sheet">${tr('Labour sheet', 'मजूर यादी')}</button>`}</div>
+    ${simple.length ? `<div id="sl-list">${simple.map(b => slCard(ev, b)).join('')}</div>` : ''}${slUnpaid(ev)}
     ${labourIssuesBlock(ev)}
     ${hasNeeds ? `<div class="seg lab-ov-by" role="group" aria-label="Show labour"><button type="button" data-action="lab-ov-by" data-id="ven" aria-pressed="${!byDay}">${tr('By contractor', 'ठेकेदारानुसार')}</button><button type="button" data-action="lab-ov-by" data-id="day" aria-pressed="${byDay}">${tr('By day', 'दिवसानुसार')}</button></div>` : ''}
-    ${rows.length || hasNeeds || hasOrders ? `<div id="labour-card">${byDay ? labOvByDay(ev) : `<div id="lab-send">${keys.map(k => labOvCard(ev, k, groups.get(k), iss, rows)).join('')}</div>${labOvUnassigned(ev)}`}
+    ${old ? `<div id="labour-card">${byDay ? labOvByDay(ev) : `<div id="lab-send">${keys.map(k => labOvCard(ev, k, groups.get(k), iss, rows)).join('')}</div>${labOvUnassigned(ev)}`}
       ${rows.length ? `<div class="card list lab-ov-total">${adj ? `<div class="row" style="min-height:44px">
         <div class="row-ic">${icon('pencil', 18)}</div>
         <div class="row-body"><div class="title-sm">${tr('Bill adjustment', 'बिल फरक')}</div><div class="meta">${tr(`Contractor's bill ${fmtCurrency(bill)}`, `ठेकेदाराचे बिल ${fmtCurrency(bill)}`)}</div></div>
         <div class="amt-sm">${adj > 0 ? '+' : '−'}${fmtCurrency(Math.abs(adj))}</div></div>` : ''}
-      <div class="row" style="min-height:48px"><div class="row-body title-sm">${shifts ? tr(`Total · ${shifts} shift${shifts === 1 ? '' : 's'}`, `एकूण · ${shifts} शिफ्ट`) : tr('Total', 'एकूण')}</div><div class="amt-md">${fmtCurrency(bill || lines)}</div></div></div>` : ''}</div>`
-      : `<div class="card pad"><div class="meta">${tr('Add the workers and cooks you need. Book them on WhatsApp, record who came, and the app saves the cost as Labour expenses.', 'लागणारे मजूर व आचारी जोडा. WhatsApp वर बुक करा, कोण आले ते नोंदवा; खर्च मजुरी म्हणून नोंदला जातो.')}</div></div>`}
+      ${paidAdj ? `<div class="row" style="min-height:44px"><div class="row-body title-sm">${tr('Adjusted when paid', 'पैसे देताना फरक')}</div><div class="amt-sm">${paidAdj > 0 ? '+' : '−'}${fmtCurrency(Math.abs(paidAdj))}</div></div>` : ''}${total}</div>` : ''}</div>`
+      : simple.length > 1 && slCost ? `<div class="card list lab-ov-total">${total}</div>` : simple.length ? ''
+      : `<div class="card pad"><div class="meta">${tr('Add → Workers: how many on each day and shift, the bill, and what you paid. All in one place.', 'जोडा → मजूर: कोणत्या दिवशी, शिफ्टला किती, बिल आणि दिलेले पैसे. सगळे एकाच ठिकाणी.')}</div></div>`}
   </section>`;
 }
 // Redraws only the labour section of the open event (the By contractor / By day switch, the add choices)
@@ -3489,6 +3725,9 @@ async function saveLabour(opts = {}) {
     big.amt = money(big.amt + billTotal - lines);
     big.notes += ` · bill adjustment ${billTotal > lines ? '+' : '−'}${fmtCurrency(Math.abs(billTotal - lines))} (bill ${fmtCurrency(billTotal)})`;
   }
+  // 6.9.0: a line's bill closed with an adjustment stays closed while the bill itself is unchanged
+  for (const r of saved) { const adj = Number(r.adj) || 0; if (!adj) continue; delete r.adj;
+    const was = D.expenses.find(x => x.id === r.id); if (was && billOf(was) === r.amt) Object.assign(r, withAdj(r, adj)); }
   // A sheet entry that was shared with other events (Share bill): the sheet line is the whole bill. The other events
   // keep their parts and this event takes the rest, so the parts always add up to the bill and never exceed it.
   for (const r of saved.slice()) {   // the sheet's own entries only (other events' parts are added below)
@@ -3733,7 +3972,8 @@ const offDateText = d => tr(`Sent for ${fmtDate(d)}, not the event date: tell th
 // 6.8.5: planned shifts still on the old date after the event moved (nothing is changed by itself: a contractor may be booked)
 function staffOnOldDate(ev, was) {
   const plan = LO.planOf(ev), ns = plan ? [...needsByDay(plan)].flatMap(([, x]) => x).filter(n => !n.cancel && n.date === was) : [];
-  return ns.length ? [{ what: `Labour & cooks: ${ns.length} planned shift${ns.length > 1 ? 's' : ''}`, ven: '', date: was }] : [];
+  return [...(ns.length ? [{ what: `Labour & cooks: ${ns.length} planned shift${ns.length > 1 ? 's' : ''}`, ven: '', date: was }] : []),
+    ...slOf(ev).filter(b => b.lines.some(l => l.date === was)).map(b => ({ what: `Workers: ${slRoles(b).map(short).join(', ')}`, ven: D.vendors.find(v => v.id === b.venId)?.name || '', date: was }))];
 }
 function movedOrders(ev) {
   return [...(ev.orders || []).filter(o => offDate(ev, o)).map(o => ({ what: short(o.head), ven: D.vendors.find(v => v.id === o.venId)?.name || '', date: o.date })),
@@ -6762,7 +7002,8 @@ function fsModel(ev, extra = ev.functionSheet || {}, { who = 'all', meal = '' } 
     if (V && others.length && !meal) sections.push({ title: 'OTHER ITEMS', items: others.map(x => { const sv = D.vendors.find(v => v.id === x.venId); addContact(sv);
       return { t: 'buy', kind: '', name: x.item, ven: sv?.name || 'Supplier', qty: qtyText(x), status: fsStatus(x) }; }) });
   } else if (menu && K) sections.push({ title: 'MENU', items: [{ t: 'venue', label: menu.name, dishes: menu.items }] });
-  const staff = K ? (ev.labour?.rows || []).map(labRow).filter(r => !isExtra(r) && heads(r)).map(r => `${short(r.role)} ${heads(r)}`) : [];
+  const staff = K ? (ev.labour?.rows || []).map(labRow).filter(r => !isExtra(r) && heads(r)).map(r => `${short(r.role)} ${heads(r)}`)
+    .concat(slOf(ev).flatMap(b => slRoles(b).map(r => { const ls = b.lines.filter(l => l.role === r); return `${short(r)}: ${slDays(ls).map(x => `${fmtDayDate(x, 'en')} ${slDayText(ls, x, 'en').join(', ')}`).join('; ')}`; }))) : [];
   const logi = ev.logistics || {}, setup = K ? [...LOGISTICS.filter(x => logi[x.id] && logi[x.id] !== 'unknown').map(x => `${x.en}: ${(x.opts.find(o => o[0] === logi[x.id]) || [, logi[x.id]])[1]}`), ...(extra.setup ? [extra.setup] : [])] : [];
   return { who, meal, head, guests, counting, sections, empty: !sections.length && !(groups.size || bought.length), staff, setup, notes: A ? ev.notes || '' : '', contacts: V ? [...contacts] : [] };
 }
@@ -6974,7 +7215,7 @@ async function saveSplit() {
     if (shared) rec.split = { id: groupId, total: Number(splitDraft.total) }; else delete rec.split;
     if (r.evId === STOCK) rec.stock = true; else delete rec.stock;
     if (i === 0 && (shared || prevLog.length || r.evId === STOCK)) rec.allocLog = allocLog; else delete rec.allocLog;
-    delete rec.logi;
+    delete rec.logi; delete rec.adj;
     if (rec.purchase) { if (!purchaseKept && (D.events.find(e => e.id === rec.evId)?.purchases || []).some(x => x.id === rec.purchase)) purchaseKept = true; else delete rec.purchase; }
     return { store: 'expenses', record: rec, expected: old || null };
   });
@@ -8866,6 +9107,15 @@ async function attachBillTo(chosen, base, { billNo = '', note = '' } = {}) {
     : `Bill photo attached to ${short(owner.head || owner.cat)} ${fmtCurrency(owner.amt)}; nothing counted twice – फोटो जोडला`, 'success');
 }
 
+// From the expense form to the payment of one bill, with what was typed
+async function payBillFromExpense(venId, key, { amt, mode = '', date = '', notes = '' }) {
+  try { localStorage.removeItem('ffv2_expdraft'); } catch {}
+  await closeOverlay();
+  openVPayModal(venId, null, key, { amt });
+  if (mode) q('vpay-mode').value = mode;
+  if (date) q('vpay-date').value = date;
+  if (notes) q('vpay-notes').value = notes;
+}
 async function saveExpense({ next = false, split = false } = {}) {
   const session = expWork;
   await session.ready;
@@ -8911,10 +9161,25 @@ async function saveExpense({ next = false, split = false } = {}) {
       actions: [{ label: 'Different bill, save – वेगळे बिल', value: true, style: 'btn-secondary' }] });
     if (!again) return;
   }
+  /* 6.9.0 (owner, 23 Dec 2026): money given for a bill recorded earlier is that bill's payment, wherever it is entered.
+     A new "paid" cost from a contractor or vendor who is still owed for the same kind of thing on this event: ask which it is. */
+  let newCost = false;
+  if (!base && pay === 'paid' && venId && data.evId && !expWork.bills.length && !expOrder && !expPurchase && !split) {
+    const due = unpaidBills(D.expenses, D.vPays).filter(b => b.venId === venId && b.x.cat === qv('exp-cat') && !b.x.fromOrder && b.parts.some(x => x.evId === data.evId)).slice(0, 3);
+    if (due.length) {
+      const what = b => `${short(b.x.head || b.x.cat)} ${fmtCurrency(b.left)}`;
+      const v = await askSheet({ title: 'Paying an earlier bill? – आधीचे बिल देताय?',
+        message: `${venName(venId)} is still to be paid for this event: ${due.map(b => `${what(b)} (${fmtDate(b.x.date)})`).join(', ')}. If this money is for that, record it as the payment, so the cost is not counted twice.`,
+        actions: [...due.map(b => ({ label: `Yes, pay ${what(b)} – हो, त्याचेच`, value: 'pay:' + b.key, style: 'btn-primary' })), { label: 'No, a new cost – नाही, नवीन खर्च', value: 'new', style: 'btn-secondary' }], cancel: 'Go back – मागे' });
+      if (!v) return;
+      if (v !== 'new') { await payBillFromExpense(venId, v.slice(4), { amt: data.amt, mode: qv('exp-mode'), date: data.date, notes: qv('exp-notes') }); return; }
+      newCost = true;
+    }
+  }
   /* 5.3.3 (owner's phone): a new entry, or a bill photo being filled in, whose amount equals what is already recorded
      from this vendor for this event (one entry, or 2–4 added together) is probably the same bill again. Ask; the bill
      photo can go to those entries instead, so nothing is counted twice. */
-  const combos = (!base || base.draft) && !base?.split ? repeatBills(D.expenses, { id: expWork.id, venId, evId: data.evId, amt: data.amt, date: data.date }) : [];
+  const combos = !newCost && (!base || base.draft) && !base?.split ? repeatBills(D.expenses, { id: expWork.id, venId, evId: data.evId, amt: data.amt, date: data.date }) : [];
   if (combos.length) {
     const vn = D.vendors.find(v => v.id === venId)?.name || 'this vendor', evn = D.events.find(e => e.id === data.evId)?.name || 'this event';
     const item = x => `${short(x.head || x.cat)} ${fmtCurrency(x.amt)} (${fmtDate(x.date)})`;
@@ -8975,7 +9240,12 @@ async function saveExpense({ next = false, split = false } = {}) {
     billIds: expWork.bills.map(b => b.id),
     ...(additional ? { additional: true } : {})
   }, ['draft', 'fromOrder', ...(additional ? [] : ['additional']), ...(billNo ? [] : ['billNo'])]);   // a filled-in bill draft becomes a normal expense; an order's price saved here is now its bill (audit F-01)
+  if (record.adj && record.amt !== base.amt) { record.notes = withAdj(record, 0).notes; delete record.adj; }   // 6.9.0: a new amount is the new bill
   if (record.purchase && !purchaseOwned(record)) Object.assign(record, withoutPurchaseLink(record, record.order ? 'also-order' : 'other-event', 'edit')), delete record.purchase;   // a link 4.28.0 left pointing at another event's purchase
+
+  // A saved credit bill marked Paid: the bill stays as it was and the money is recorded as its payment (6.9.0)
+  const settles = base && !base.draft && pay === 'paid' && isOnCredit(base) && base.venId && base.venId === venId ? { left: unpaidBills(D.expenses, D.vPays).find(b => b.key === billKeyOf(base))?.left || 0 } : null;
+  if (settles) Object.assign(record, { pay: 'credit', mode: '', dueDate: base.dueDate || '' }, settles.left > 0 ? { amt: base.amt } : {});
 
   // One shared bill: vendor, item, date and payment stay the same on every part
   const siblings = base?.split ? splitParts(D.expenses, base.split.id).filter(x => x.id !== record.id).map(s => {
@@ -9026,7 +9296,12 @@ async function saveExpense({ next = false, split = false } = {}) {
   }
   // "Split bill" on a new entry: saved first, then straight on to dividing it between events or stock
   if (split) { openSplitModal(record.id); showToast('Saved. Now divide the bill – जतन, आता वाटा', 'success'); return; }
+  if (settles?.left > 0) {
+    await payBillFromExpense(venId, billKeyOf(record), { amt: !base.split && settles.left === base.amt ? data.amt : settles.left, mode: qv('exp-mode') });
+    showToast('Now save the payment for this bill – आता या बिलाचे पैसे जतन करा'); return;
+  }
   closeModals();
+  if (settles) { showToast('Saved. This bill is already paid in full – जतन, बिल आधीच दिले आहे'); return; }
   showToast(over ? `Saved · ${over}` : `Expense saved – खर्च नोंदवला`, over ? 'error' : 'success');
 }
 
@@ -9151,7 +9426,8 @@ async function saveVendor() {
   if (backToEvent) { fillOutVendors(record.id); updateOutHint(); }
   if (backToOrder.startsWith('lab:')) {   // back on the labour line, with this contractor picked (5.1.0)
     const line = labRows[Number(backToOrder.slice(4))]; if (line) { line.venId = record.id; line.venAuto = false; renderLabRows(); }
-  } else if (backToOrder === 'ck' || backToOrder === 'aw') {
+  } else if (backToOrder === 'ck' || backToOrder === 'aw' || backToOrder === 'sl') {
+    if (backToOrder === 'sl' && slDraft) { slDraft.venId = record.id; renderSl(); }
     if (backToOrder === 'ck' && ckDraft) { ckDraft.venId = record.id; renderAddCook(); }
     if (backToOrder === 'aw' && awDraft) { awDraft.venId = record.id; renderAddWorkers(); }
   } else if (backToOrder) {   // back in the order or purchase, with this vendor picked
@@ -9167,32 +9443,88 @@ async function saveVendor() {
 }
 
 /* ── VENDOR PAYMENT SHEET ────────────────────────── */
+/* 6.9.0 (owner, 23 Dec 2026): a bill recorded earlier and paid later, a little more or less than the bill. The one bill this
+   payment is for, as if this payment had not been made: the bill chosen. None chosen (oldest first), several bills together,
+   a bill shared between events, or a credit note: no choice, as before. Contractors: paid more means settled with
+   an adjustment unless changed; other vendors: it stays an advance unless changed (as before). */
+let vpayClose = '';
+function vpayBills(p, vid) {
+  const raw = p?.billKey ? D.expenses.map(x => x.id === p.billKey && x.adj ? { ...x, amt: billOf(x) } : x) : D.expenses;
+  return unpaidBills(raw, D.vPays.filter(x => x.id !== p?.id)).filter(b => b.venId === vid);
+}
+function vpayCalc() {
+  const p = D.vPays.find(x => x.id === qv('vpay-id')), vid = qv('vpay-venid'), key = qv('vpay-bill'), now = Number(qf('vpay-amt')) || 0;
+  if (q('vpay-kind').dataset.value === 'credit' || !(now > 0)) return null;
+  const bills = vpayBills(p, vid), b = key ? bills.find(x => x.key === key) : null;
+  if (!b || b.parts.length > 1 || b.x.split || b.x.fromOrder) return null;
+  const x = D.expenses.find(e => e.id === b.x.id), bill = b.x.amt, was = p?.billKey === x.id ? Number(x.adj) || 0 : 0, con = D.vendors.find(v => v.id === vid)?.cat === 'Labour';
+  const over = now > b.left, close = vpayClose || (over ? (p ? was > 0 : con) : was < 0) && 'adj' || 'open';
+  return { x, bill, ...labourBillMoney({ bill, already: money(bill - b.left), now, close }) };
+}
+/* The vendor, the event and the bill always go together (owner, 23 Dec 2026), wherever the payment is opened from: choosing the
+   event picks that event's bill, choosing a bill picks its event. Several bills of theirs on one event: 'ev:<event>' pays them
+   together, oldest first, as one payment per bill. The amount follows until it is typed. */
+let vpayTyped = false;
+const vpayNow = () => vpayBills(D.vPays.find(x => x.id === qv('vpay-id')), qv('vpay-venid'));
+const vpayEvBills = (evId, bills = vpayNow()) => evId ? bills.filter(b => b.parts.some(x => x.evId === evId)).sort((a, b) => (a.x.date || '').localeCompare(b.x.date || '') || a.key.localeCompare(b.key)) : [];
+function setVpayBills(sel, evId) {
+  const bills = vpayNow(), mine = vpayEvBills(evId, bills), all = mine.length > 1 && !qv('vpay-id') ? [{ v: 'ev:' + evId, l: `All ${mine.length} bills of this event · ${fmtCurrency(money(mine.reduce((s, b) => s + b.left, 0)))} left` }] : [];
+  const where = b => [...new Set(b.parts.map(x => D.events.find(e => e.id === x.evId)?.name).filter(Boolean))].join(', ');
+  const opts = [{ v: '', l: 'Oldest bills first – जुनी बिले आधी' }, ...all, ...bills.map(b => ({ v: b.key,
+    l: `${short(b.x.head || b.x.cat)}${b.x.billNo ? ' #' + b.x.billNo : ''} · ${fmtDate(b.x.date)} · ${fmtCurrency(b.left)} left${where(b) ? ' · ' + where(b) : ''}` }))];
+  populateSelect('vpay-bill', opts, opts.some(o => o.v === sel) ? sel : '');
+}
+function vpayPickEvent(evId) {
+  if (!evId) { setVpayBills(qv('vpay-bill').startsWith('ev:') ? '' : qv('vpay-bill'), ''); return; }
+  const mine = vpayEvBills(evId);
+  setVpayBills(mine.length > 1 ? (qv('vpay-id') ? '' : 'ev:' + evId) : mine[0]?.key || '', evId);
+  if (!vpayTyped && mine.length) q('vpay-amt').value = money(mine.reduce((s, b) => s + b.left, 0));
+}
+function vpayPickBill(key) {
+  const b = vpayNow().find(x => x.key === key); if (!b) return;
+  const evs = [...new Set(b.parts.map(x => x.evId || ''))], cur = qv('vpay-ev'), ev = evs.includes(cur) ? cur : evs.length === 1 ? evs[0] : '';
+  populateSelect('vpay-ev', [{ v: '', l: 'No event – कार्यक्रम नाही' }, ...eventOptions()], ev);
+  setVpayBills(key, ev);
+  if (!vpayTyped) q('vpay-amt').value = b.left;
+}
+function renderVpayAdj() {
+  const c = vpayCalc(), F = fmtCurrency, el = q('vpay-adj'), pick = (v, en, mr) => `<button type="button" data-vpay-close="${v}" aria-pressed="${c.close === v}">${tr(en, mr)}</button>`;
+  el.hidden = !(c && (c.over || c.short));
+  if (el.hidden) {
+    const none = !c && !qv('vpay-id') && qv('vpay-ev') && !qv('vpay-bill') && !vpayEvBills(qv('vpay-ev')).length;
+    el.innerHTML = none ? `<div class="meta">${tr('Nothing is due to them on this event. The money goes to their oldest unpaid bill, or stays with them as an advance.', 'या कार्यक्रमाचे त्यांचे काही देणे नाही. पैसे जुन्या बिलाला लागतील किंवा आगाऊ राहतील.')}</div>` : '';
+    el.hidden = !none; return;
+  }
+  el.innerHTML = c.over ? `<div class="meta">${tr(`<b>${F(c.over)} more than the bill of ${F(c.bill)}.</b>`, `<b>${F(c.bill)} बिलापेक्षा ${F(c.over)} जास्त.</b>`)}</div>
+      <div class="seg" role="group" aria-label="Paid more than the bill">${pick('adj', 'Adjust, all settled', 'फरक धरा, हिशोब पूर्ण')}${pick('open', 'Keep as advance', 'आगाऊ ठेवा')}</div>
+      <div class="meta">${c.close === 'adj' ? tr(`Cost becomes ${F(c.cost)}. Nothing left to pay.`, `खर्च ${F(c.cost)} होईल. काही देणे नाही.`) : tr(`Cost stays ${F(c.cost)}. ${F(c.over)} stays with them for next time.`, `खर्च ${F(c.cost)}. ${F(c.over)} पुढच्या वेळेसाठी त्यांच्याकडे.`)}</div>`
+    : `<div class="meta">${tr(`<b>${F(c.short)} less than what is due.</b>`, `<b>देण्यापेक्षा ${F(c.short)} कमी.</b>`)}</div>
+      <div class="seg" role="group" aria-label="Paid less than the bill">${pick('open', 'Pay the rest later', 'बाकी नंतर')}${pick('adj', 'Adjust, all settled', 'फरक धरा, हिशोब पूर्ण')}</div>
+      <div class="meta">${c.close === 'adj' ? tr(`Cost becomes ${F(c.cost)}. Nothing left to pay.`, `खर्च ${F(c.cost)} होईल. काही देणे नाही.`) : tr(`${F(c.short)} left to pay.`, `${F(c.short)} देणे बाकी.`)}</div>`;
+}
 // From a labour card (5.1.3): `amt` is what this event's sheet owes the contractor, `evId` the event it is for
 function openVPayModal(venId, payId, billKey = '', { amt = 0, evId = '' } = {}) {
   const p  = payId ? D.vPays.find(x => x.id === payId) : null;
   formBase.vpay = snapshot(p);
   const vid = p?.venId || venId;
   const bal = calcVendorBalance(vid, D.expenses, D.vPays).balance;
-  // Which bill this pays: the vendor's unpaid bills (leaving this payment out), or oldest first
-  const others = D.vPays.filter(x => x.id !== p?.id);
-  const bills = unpaidBills(D.expenses, others).filter(b => b.venId === vid);
-  const sel = p ? p.billKey || '' : billKey;
-  const selBill = bills.find(b => b.key === sel);
-  populateSelect('vpay-bill', [{ v: '', l: 'Oldest bills first – जुनी बिले आधी' }, ...bills.map(b => ({ v: b.key,
-    l: `${short(b.x.head || b.x.cat)}${b.x.billNo ? ' #' + b.x.billNo : ''} · ${fmtDate(b.x.date)} · ${fmtCurrency(b.left)} left` }))], selBill ? sel : '');
-  setVPayKind(p?.kind === 'credit' ? 'credit' : 'pay');
   q('vpay-venid').value = vid;
   q('vpay-id').value    = p?.id || '';
-  q('vpay-amt').value   = p?.amt || (selBill ? selBill.left : amt > 0 ? amt : bal > 0 ? bal : '');
+  q('vpay-amt').value   = p?.amt || (amt > 0 ? amt : bal > 0 ? bal : '');
   q('vpay-date').value  = p?.date || today();
   q('vpay-notes').value = p?.notes || '';
   q('vpay-due').innerHTML = `<b data-nl>${esc(venName(vid))}</b>${bal > 0 ? ` · ${tr(`You owe ${fmtCurrency(bal)}`, `देणे ${fmtCurrency(bal)}`)}` : ''}`;
   populateSelect('vpay-ev', [{ v: '', l: 'No event – कार्यक्रम नाही' }, ...eventOptions()], p?.evId || evId);
+  // The bill it is for: the one opened, this event's, or the only one they have
+  vpayTyped = !!p || amt > 0;
+  const only = p || billKey || evId ? '' : vpayNow().length === 1 ? vpayNow()[0].key : '';
+  if (p) setVpayBills(p.billKey || '', p.evId || ''); else if (billKey || only) vpayPickBill(billKey || only); else if (evId) vpayPickEvent(evId); else setVpayBills('', '');
   populateSelect('vpay-mode', PAY_MODES, p?.mode || '');
   q('vpay-mtitle').textContent = p ? 'Edit payment – संपादित करा'
     : isPerson(D.vendors.find(v => v.id === vid)) ? 'Repay – परत करा' : D.vendors.find(v => v.id === vid)?.cat === 'Labour' ? 'Pay contractor – ठेकेदार देयक' : 'Pay vendor – विक्रेता देयक';
   q('btn-del-vpay').hidden = !p;
   clearFieldErrors();
+  setVPayKind(p?.kind === 'credit' ? 'credit' : 'pay');
   openSheet('vpay-modal');
 }
 
@@ -9202,6 +9534,7 @@ function setVPayKind(kind) {
   q('vpay-kind').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.kind === kind)));
   q('vpay-mode').closest('.field').hidden = kind === 'credit';
   q('vpay-notes').placeholder = kind === 'credit' ? 'Credit note no. / reason' : 'Reference';
+  vpayClose = ''; renderVpayAdj();
 }
 
 async function saveVPay() {
@@ -9212,14 +9545,29 @@ async function saveVPay() {
 
   const id  = qv('vpay-id');
   const base = id ? formBase.vpay : null;
-  const credit = q('vpay-kind').dataset.value === 'credit', billKey = qv('vpay-bill');
+  const credit = q('vpay-kind').dataset.value === 'credit', calc = vpayCalc(), chosen = qv('vpay-bill'), many = chosen.startsWith('ev:') ? vpayEvBills(chosen.slice(3)) : [], billKey = many.length ? many[0].key : chosen;
   if (credit && !qv('vpay-notes').trim()) { showFieldErrors({ 'vpay-notes': 'Write the credit note number or reason – क्रमांक / कारण लिहा' }); return; }
   const record = editedRecord(base, { id: id || uid('VP'), venId, evId: qv('vpay-ev'), cat: base?.cat || '', head: base?.head || '', amt: data.amt, date: data.date,
     mode: credit ? '' : qv('vpay-mode'), notes: qv('vpay-notes'), ...(billKey ? { billKey } : {}), ...(credit ? { kind: 'credit' } : {}) }, [...(billKey ? [] : ['billKey']), ...(credit ? [] : ['kind'])]);
 
-  await putChecked('vPays', record, base);
+  // The bill follows in the same save: closed with its adjustment, or back to its own amount when this payment no longer closes it
+  const wasFor = base?.billKey && D.expenses.find(x => x.id === base.billKey && x.adj), fixes = [];
+  if (wasFor && calc?.x.id !== wasFor.id) fixes.push([wasFor, 0]);
+  if (calc && calc.adj !== (Number(calc.x.adj) || 0)) fixes.push([calc.x, calc.adj]);
+  const bills = fixes.map(([x, adj]) => ({ store: 'expenses', record: withAdj(x, adj), expected: x }));
+  // Several bills of one event paid together: one payment per bill, oldest first; anything over stays with the last one
+  const records = [record];
+  if (many.length) {
+    let leftP = toPaise(record.amt); records.length = 0;
+    for (const [i, b] of many.entries()) {
+      const useP = i === many.length - 1 ? leftP : Math.min(leftP, toPaise(b.left)); if (useP <= 0) break;
+      leftP -= useP; records.push({ ...record, id: i ? uid('VP') : record.id, billKey: b.key, amt: useP / 100 });
+    }
+  }
+  await commitChanges([...records.map(r => ({ store: 'vPays', record: r, expected: base })), ...bills], { check: true, extraStores: ['events', 'vendors'] });
   if (id) D.vPays = D.vPays.map(p => p.id === id ? record : p);
-  else    D.vPays.push(record);
+  else    D.vPays.push(...records);
+  D.expenses = D.expenses.map(x => bills.find(b => b.record.id === x.id)?.record || x);
 
   closeModals();
   showToast(credit ? 'Credit note saved – क्रेडिट नोट जतन' : 'Vendor payment saved – विक्रेता देयक जतन');
@@ -9293,7 +9641,10 @@ async function deleteRow(type, id) {
 
   const deletions = Object.entries(removed).flatMap(([store, recs]) => recs.map(r => ({ store: storeOf(store), id: r.id, expected: r })));
   deletions.push(...photos.map(p => ({ store: 'photos', id: p.id, expected: p })));
-  await commitChanges(deletions, { check: true });
+  const closed = type === 'vPays' && rec.billKey && D.expenses.find(x => x.id === rec.billKey && x.adj) || null, reopened = closed && withAdj(closed, 0);   // 6.9.0
+  if (closed) deletions.push({ store: 'expenses', record: reopened, expected: closed });
+  await commitChanges(deletions, { check: true, ...(closed ? { extraStores: ['events', 'vendors'] } : {}) });
+  if (closed) D.expenses = D.expenses.map(x => x.id === closed.id ? reopened : x);
   for (const [store, recs] of Object.entries(removed)) {
     const ids = new Set(recs.map(r => r.id));
     D[store] = D[store].filter(x => !ids.has(x.id));
@@ -9311,6 +9662,7 @@ async function deleteRow(type, id) {
     run: async () => {
       const restores = Object.entries(removed).flatMap(([store, recs]) => recs.map(record => ({ store: storeOf(store), record, expected: null })));
       restores.push(...photos.map(record => ({ store: 'photos', record, expected: null })));
+      if (closed) { const { _rev, ...was } = closed; restores.push({ store: 'expenses', record: was, expected: reopened }); }
       await commitChanges(restores, { check: true, extraStores: ['events', 'vendors'] });
       await loadAll(); changesChannel?.postMessage('changed');
       refreshCurrent();
@@ -9953,6 +10305,10 @@ function bindAllEvents() {
       case 'svc-use':      useServiceTemplate(id); break;
       case 'kitchen-out':  kitchenToCaterer(id); break;
       case 'lab-edit':     openLabModal(); break;
+      case 'sl-add':       labOvDone(); openSimpleLabour(); break;
+      case 'sl-edit':      openSimpleLabour(id); break;
+      case 'sl-pay':       openSimpleLabour(id, 'pay'); break;
+      case 'sl-send':      sendSl(id); break;
       case 'lab-add':      labOvDone(); openAddWorkers(); break;
       case 'lab-new':      labOvAdd = !labOvAdd; redrawLabourCard(); break;
       case 'lab-ov-by':    labOvBy = id === 'day' ? 'day' : 'ven'; redrawLabourCard(); break;
@@ -10106,6 +10462,10 @@ function bindAllEvents() {
 
   ['fs-timings', 'fs-setup'].forEach(id => q(id).addEventListener('input', renderFunctionSheet));
   // Labour order sheet: every box changes only the unsaved draft (saved by Save & send or Copy)
+  for (const type of ['input', 'change']) q('sl-modal').addEventListener(type, e => { if ((type === 'change') === (e.target.tagName === 'SELECT')) slInput(e.target); });
+  q('sl-modal').addEventListener('click', e => { const b = e.target.closest('[data-sl-act]'); if (b) slAct(b); });
+  q('sl-save').addEventListener('click', () => runSave('sl', saveSl));
+  q('sl-del').addEventListener('click', () => runSave('sl', deleteSl));
   q('aw-modal').addEventListener('input', e => awInput(e.target));
   q('aw-modal').addEventListener('change', e => { if (e.target.matches('select, input[type=checkbox]')) awInput(e.target); });
   q('aw-modal').addEventListener('click', e => { const b = e.target.closest('[data-aw-act]'); if (b) awAct(b.dataset.awAct, b.dataset.awI || '', b); });
@@ -10320,6 +10680,10 @@ function bindAllEvents() {
   q('btn-save-ven').addEventListener('click', () => runSave('vendor', saveVendor));
   q('btn-save-vpay').addEventListener('click', () => runSave('vpay', saveVPay));
   q('btn-del-vpay').addEventListener('click', () => deleteFromSheet('vPays', 'vpay-id'));
+  q('vpay-amt').addEventListener('input', () => { vpayTyped = true; vpayClose = ''; renderVpayAdj(); });
+  q('vpay-ev').addEventListener('change', () => { vpayPickEvent(qv('vpay-ev')); vpayClose = ''; renderVpayAdj(); });
+  q('vpay-bill').addEventListener('change', () => { vpayPickBill(qv('vpay-bill')); vpayClose = ''; renderVpayAdj(); });
+  q('vpay-adj').addEventListener('click', e => { const b = e.target.closest('[data-vpay-close]'); if (b) { vpayClose = b.dataset.vpayClose; renderVpayAdj(); } });
   q('vpay-kind').addEventListener('click', e => { const b = e.target.closest('[data-kind]'); if (b) setVPayKind(b.dataset.kind); });
   q('tab-evdetail').addEventListener('click', e => { const b = e.target.closest('[data-tip-ignore], [data-tip-use]'); if (b) tipAction(b); });
   q('open-profile').addEventListener('click', () => closeOverlay().then(openProfile));

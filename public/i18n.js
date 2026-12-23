@@ -142,6 +142,8 @@ const HI = {
   'Contribution / plate': 'Bachat / plate', 'Pending collections': 'Baaki vasooli', 'All payments collected': 'Saara payment mil gaya', 'No upcoming events': 'Aage koi event nahi', 'Bill for client': 'Client ka bill', 'Refund': 'Wapsi',
   'Remind': 'Yaad dilao', 'Send receipt': 'Raseed bhejo', 'Total bill': 'Kul bill', 'Total payable': 'Kul dena', 'Part paid': 'Kuch diya', 'Pay contractor': 'Thekedar ko do',
   'Biggest events': 'Sabse bade events', 'No payments yet': 'Abhi koi payment nahi', 'No expenses yet': 'Abhi koi kharcha nahi', 'Remove this meal': 'Yeh khana hatao', 'Photos': 'Photo', 'Supplied': 'Saamaan diya',
+  // 6.9.0: simple labour
+  'Amount ₹': 'Rakam ₹', 'For bill': 'Kaun sa bill', 'Oldest bills first': 'Purane bill pehle', 'Paying an earlier bill?': 'Pehle wala bill de rahe ho?', 'No, a new cost': 'Nahi, naya kharcha', 'Nothing is due to them on this event. The money goes to their oldest unpaid bill, or stays with them as an advance.': 'Is event ka unko kuch dena nahi hai. Paise purane bill mein lagenge ya advance rahenge.', 'Workers': 'Mazdoor', 'Worker type': 'Kaun se mazdoor', 'No contractor': 'Koi thekedaar nahi', 'Next day': 'Agla din', 'Loading': 'Loading', 'Morning': 'Subah', 'Evening': 'Shaam', 'Night': 'Raat', 'Paid ₹': 'Diya ₹', 'Paid now ₹': 'Abhi diya ₹', 'Paid on': 'Kab diya', 'Paid by': 'Kaise diya', 'Adjusted': 'Farak', 'Paid in advance': 'Advance diya', 'Bill not added': 'Bill baaki', 'Bill & pay': 'Bill aur payment', 'Adjust, all settled': 'Farak maano, hisaab pura', 'Keep as advance': 'Advance rakho', 'Pay the rest later': 'Baaki baad mein', 'Bill fully paid.': 'Bill pura diya.',
   'Tap what it was for': 'Kis liye tha, dabao'
 };
 /* Hindi (Devanagari), keyed by the English text exactly as the app shows it */
@@ -202,6 +204,8 @@ const HD = {
   'Contribution / plate': 'बचत / प्लेट', 'All payments collected': 'सारा पेमेंट मिल गया', 'No upcoming events': 'आगे कोई इवेंट नहीं', 'Final bill': 'फ़ाइनल बिल', 'Bill for client': 'ग्राहक का बिल', 'Refund': 'वापसी',
   'Remind': 'याद दिलाएँ', 'Send receipt': 'रसीद भेजें', 'Total bill': 'कुल बिल', 'Total payable': 'कुल देना', 'Part paid': 'कुछ दिया', 'Pay contractor': 'ठेकेदार को दें',
   'Biggest events': 'सबसे बड़े इवेंट', 'No payments yet': 'अभी कोई पेमेंट नहीं', 'No expenses yet': 'अभी कोई खर्चा नहीं', 'Remove this meal': 'यह खाना हटाएँ', 'Photos': 'फोटो', 'Supplied': 'सामान दिया',
+  // 6.9.0: simple labour
+  'Amount ₹': 'रकम ₹', 'For bill': 'कौन सा बिल', 'Oldest bills first': 'पुराने बिल पहले', 'Paying an earlier bill?': 'पहले वाला बिल दे रहे हैं?', 'No, a new cost': 'नहीं, नया खर्च', 'Nothing is due to them on this event. The money goes to their oldest unpaid bill, or stays with them as an advance.': 'इस इवेंट का उन्हें कुछ देना नहीं है। पैसे पुराने बिल में लगेंगे या एडवांस रहेंगे।', 'Workers': 'मज़दूर', 'Worker type': 'कौन से मज़दूर', 'No contractor': 'कोई ठेकेदार नहीं', 'Next day': 'अगला दिन', 'Paid ₹': 'दिया ₹', 'Paid now ₹': 'अभी दिया ₹', 'Paid on': 'कब दिया', 'Paid by': 'कैसे दिया', 'Adjusted': 'फ़र्क', 'Paid in advance': 'एडवांस दिया', 'Bill not added': 'बिल बाकी', 'Bill & pay': 'बिल और पेमेंट', 'Adjust, all settled': 'फ़र्क मानें, हिसाब पूरा', 'Keep as advance': 'एडवांस रखें', 'Pay the rest later': 'बाकी बाद में', 'Bill fully paid.': 'बिल पूरा दिया।',
   'Tap what it was for': 'किस लिए था, दबाएँ'
 };
 const hd = s => Object.hasOwn(HD, s) ? HD[s] : s;

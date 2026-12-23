@@ -4,6 +4,7 @@
 // carries the meal's guests and opens for the owner to send. Synthetic sample data only.
 const BASE_URL = process.env.TEST_BASE_URL; if (!BASE_URL || !/^http:\/\/127\.0\.0\.1:\d+$/.test(BASE_URL)) throw new Error('Use npm test to run against the isolated local test server.');
 const { chromium, devices } = require('playwright');
+const openLabourSheet = require('./open-labour-sheet.cjs');
 const assert = require('node:assert/strict');
 
 const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -26,7 +27,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
   const openLine = async i => { const s = p.locator(`#lab-rows [data-lab="${i}"] > .lab-sum`); if (await s.getAttribute('aria-expanded') !== 'true') { await s.click(); await p.waitForTimeout(150); } };   // 6.2.1 compact sheet
   const chips = i => line(i).locator('[data-lab-dish]').evaluateAll(els => els.map(e => e.dataset.name));
   const save = async () => { await p.locator('#btn-save-lab').click(); await p.waitForTimeout(700); if (await p.locator('#ask-modal.active').count()) await p.locator('#ask-actions button').first().click(); await p.waitForTimeout(200); };
-  const edit = async () => { await p.locator('[data-action="lab-edit"]').click(); await p.waitForSelector('#lab-modal.active'); };
+  const edit = async () => { await openLabourSheet(p); await p.waitForSelector('#lab-modal.active'); };
   await p.goto(BASE_URL); await p.waitForSelector('#kpi', { state: 'attached' });
   await p.evaluate(async d => { await (await import('./db.js')).importAllData(d, 'replace'); }, DATA());
   await p.reload(); await p.waitForSelector('#kpi', { state: 'attached' });

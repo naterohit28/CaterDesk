@@ -9,6 +9,7 @@
 //   features; nothing becomes an expense by itself. Synthetic sample data only.
 const BASE_URL = process.env.TEST_BASE_URL; if (!BASE_URL || !/^http:\/\/127\.0\.0\.1:\d+$/.test(BASE_URL)) throw new Error('Use npm test to run against the isolated local test server.');
 const { chromium, devices } = require('playwright');
+const openLabourSheet = require('./open-labour-sheet.cjs');
 const assert = require('node:assert/strict');
 
 const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -116,7 +117,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [],
     await p.selectOption('#lo-lang', 'hi'); await p.waitForTimeout(150); assert.match(await text(), /^नमस्ते! स्टाफ बुकिंग:[\s\S]*ज़रूरी टीम:[\s\S]*• रोजिया टीम – 9/);
     assert.doesNotMatch(await text(), /मजूर|मज़दूर/);
     await closeOrder();
-    await p.locator('[data-action="lab-edit"]').click(); await p.waitForSelector('#lab-modal.active'); await p.waitForTimeout(300);
+    await openLabourSheet(p); await p.waitForSelector('#lab-modal.active'); await p.waitForTimeout(300);
     await p.locator('#lab-view [data-lab-view="costs"]').click(); await p.waitForTimeout(200);
     const asks = []; for (const i of [0, 4]) { await p.locator(`[data-lab-open="${i}"]`).click(); await p.waitForTimeout(150); asks.push(await p.locator('#lab-rows [data-k="asked"]').count()); }
     assert.deepEqual(asks, [0, 1], 'only the legacy line has the box');

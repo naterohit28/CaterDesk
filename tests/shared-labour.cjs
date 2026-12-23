@@ -2,6 +2,7 @@
 // sheet is saved again; and Share bill cannot move the sheet's own entry off its event. Synthetic data only.
 const BASE_URL = process.env.TEST_BASE_URL; if (!BASE_URL || !/^http:\/\/127\.0\.0\.1:\d+$/.test(BASE_URL)) throw new Error('Use npm test to run against the isolated local test server.');
 const { chromium, devices } = require('playwright');
+const openLabourSheet = require('./open-labour-sheet.cjs');
 const assert = require('node:assert/strict');
 
 const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };   // local date, as the app uses
@@ -22,7 +23,7 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [], expenses: [],
   const total = list => Math.round(list.reduce((s, x) => s + x.amt * 100, 0)) / 100;
   const fresh = async () => { await p.reload(); await p.waitForSelector('#kpi .card'); };
   const openEvent = async id => { await fresh(); await p.locator('#n-events:visible').click(); await p.locator(`#ev-list [data-action="evdetail"][data-id="${id}"]:visible`).click(); await p.waitForSelector('#tab-evdetail .detail-name'); await p.waitForTimeout(200); };
-  const openSheet = async () => { await openEvent('A'); await p.locator('[data-action="lab-edit"]').click(); await p.waitForSelector('#lab-modal.active'); };
+  const openSheet = async () => { await openEvent('A'); await openLabourSheet(p); await p.waitForSelector('#lab-modal.active'); };
   await p.goto(BASE_URL); await p.waitForSelector('#kpi .card');
   await p.evaluate(async d => { const db = await import('./db.js'); await db.importAllData(d); }, DATA);
 
@@ -54,7 +55,7 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [], expenses: [],
     assert.match(await p.locator('#toast-msg').innerText(), /shared with other events/);
     assert.equal(await p.locator('#lab-modal.active').count(), 1);
     assert.equal(total(await boys()), 7200, 'unchanged');
-    await p.locator('#lab-modal [data-action="close-modal"]').click(); await p.waitForTimeout(300);
+    await p.locator('#lab-modal [data-action="close-modal"]').evaluate(b => b.click()); await p.waitForTimeout(300);
     if (await p.locator('#ask-modal.active').count()) await p.locator('#ask-actions button').first().click();
   });
 
