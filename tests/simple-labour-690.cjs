@@ -8,13 +8,15 @@ const SHOTS = process.env.SHOTS || '';
 const GHATI = 'Ghati – घाटी', BOYS = 'Boys – बॉईज';
 const ev = (id, extra = {}) => ({ id, name: 'Sample ' + id, date: '2026-12-25', venue: 'Sample Hall', type: 'Wedding – लग्न', billing: 200000, guests: 300, photoIds: [], meals: ['breakfast', 'lunch', 'dinner'], ...extra });
 const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [{ id: 'adv', venId: 'kc', evId: '', cat: '', head: '', amt: 2000, date: '2026-12-01', mode: '', notes: '' }],
-  vendors: [['ka', 'Sample Ghati One'], ['kb', 'Sample Boys Team'], ['kc', 'Sample Advance Team'], ['w1', 'Sample Late Ghati'], ['w2', 'Sample Late Cook'], ['w3', 'Sample Late Boys'], ['w4', 'Sample Sheet Team']].map(([id, name], i) => ({ id, name, cat: 'Labour', phone: '900000040' + i })).concat({ id: 'gr', name: 'Sample Grocer', cat: 'Raw Material', phone: '9000000499' }),
+  vendors: [['ka', 'Sample Ghati One'], ['kb', 'Sample Boys Team'], ['kc', 'Sample Advance Team'], ['w1', 'Sample Late Ghati'], ['w2', 'Sample Late Cook'], ['w3', 'Sample Late Boys'], ['w4', 'Sample Sheet Team'], ['w5', 'Sample Three Ways']].map(([id, name], i) => ({ id, name, cat: 'Labour', phone: '900000040' + i })).concat({ id: 'gr', name: 'Sample Grocer', cat: 'Raw Material', phone: '9000000499' }),
   expenses: [{ id: 'hand', evId: 'D', cat: 'Labour', head: GHATI, amt: 500, date: '2026-12-25', pay: 'credit', venId: 'ka', billIds: [], notes: '' },
     // recorded on the event day, paid a week later: ghati, cook, boys and a grocery bill
     ...[['g1', 'w1', 'Labour', GHATI, 30000], ['g2', 'w2', 'Labour', 'Cook – स्वयंपाकी', 8000], ['g3', 'w3', 'Labour', BOYS, 6000], ['g4', 'gr', 'Raw Material', 'Grocery – किराणा', 5000]]
       .map(([id, venId, cat, head, amt]) => ({ id, evId: 'G', cat, head, amt, date: '2026-12-25', pay: 'credit', venId, billIds: [], notes: id === 'g1' ? 'typed by me' : '' })),
+    // one contractor, bills on two events; the older one is on the other event
+    ...[['p0', 'Q', GHATI, 7000, '2026-12-20'], ['p1', 'P', GHATI, 30000, '2026-12-25'], ['p2', 'P', BOYS, 4000, '2026-12-26']].map(([id, evId, head, amt, date]) => ({ id, evId, cat: 'Labour', head, amt, date, pay: 'credit', venId: 'w5', billIds: [], notes: '' })),
     { id: 's1', evId: 'S', cat: 'Labour', head: BOYS, amt: 6000, date: '2026-12-25', pay: 'credit', venId: 'w4', billIds: [], notes: 'Labour sheet: Evening 10 @ ₹600' }],
-  events: [...['A', 'B', 'C', 'D', 'F', 'G'].map(id => ev(id)), ev('S', { labour: { mode: '', expIds: { [`Labour|${BOYS}|w4`]: 's1' }, rows: [{ id: 'r1', role: BOYS, venId: 'w4', rate: 600, counts: { e: 10 } }] } })] };
+  events: [...['P', 'Q', 'A', 'B', 'C', 'D', 'F', 'G'].map(id => ev(id)), ev('S', { labour: { mode: '', expIds: { [`Labour|${BOYS}|w4`]: 's1' }, rows: [{ id: 'r1', role: BOYS, venId: 'w4', rate: 600, counts: { e: 10 } }] } })] };
 
 (async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true });
@@ -158,6 +160,39 @@ const DATA = { version: 'ffv2', photos: [], cPays: [], vPays: [{ id: 'adv', venI
       await p.locator('.sl-card').first().scrollIntoViewIfNeeded(); await shot('card-' + l); await p.locator('[data-action="sl-edit"]').click(); await p.waitForTimeout(450); await shot('form-' + l);
       assert.ok(await p.evaluate(() => { const s = document.querySelector('#sl-modal .sheet'); return s.scrollWidth <= s.clientWidth + 1; }), l + ' form'); }
     assert.deepEqual(errors, []);
+  });
+  // ---- the same bill paid from the event, from Expenses or from Vendors
+  const reset = async () => { await p.evaluate(() => localStorage.setItem('ffv2_lang', 'en')); await p.evaluate(async d => (await import('./db.js')).importAllData(d, 'replace'), DATA); await p.reload(); await p.waitForSelector('#kpi', { state: 'attached' }); await p.waitForTimeout(300); };
+  const fromVendors = async v => { await p.locator('#n-vendors:visible').click(); await p.waitForTimeout(250); await p.locator('[data-action="ven-kind"][data-id="con"]:visible').click(); await p.locator(`#ven-list [data-action="vendetail"][data-id="${v}"]`).click(); await p.waitForTimeout(350);
+    await p.locator(`#tab-vendetail [data-action="open-vpay"][data-id="${v}"]`).first().click(); await p.waitForSelector('#vpay-modal.active'); await p.waitForTimeout(350); };
+  const paidOne = async () => { const d = await dump(), x = d.expenses.find(e => e.id === 'p1'); return { cost: x.amt, adj: x.adj, pay: x.pay, n: d.expenses.length, pays: d.vPays.filter(y => y.venId === 'w5').map(y => [y.amt, y.billKey, y.evId]), left: await balance('w5') }; };
+  const SAME = { cost: 31000, adj: 1000, pay: 'credit', n: DATA.expenses.length, pays: [[31000, 'p1', 'P']], left: 11000 };
+  const form = () => p.evaluate(() => ['vpay-ev', 'vpay-bill', 'vpay-amt'].map(i => document.getElementById(i).value));
+  await test('one bill paid three ways (event, Expenses, Vendors) gives exactly the same records', async () => {
+    await reset(); await open('P'); await p.locator('#sl-unpaid [data-bill="p1"]').click(); await p.waitForTimeout(400); assert.deepEqual(await form(), ['P', 'p1', '30000']); await p.fill('#vpay-amt', '31000'); await savePay(); assert.deepEqual(await paidOne(), SAME);
+    await reset(); await p.locator('#n-expenses:visible').click(); await p.waitForTimeout(300); await p.locator('#to-pay-list [data-bill="p1"]').click(); await p.waitForTimeout(400); assert.deepEqual(await form(), ['P', 'p1', '30000']); await p.fill('#vpay-amt', '31000'); await savePay(); assert.deepEqual(await paidOne(), SAME);
+    await reset(); await fromVendors('w5'); assert.deepEqual(await form(), ['', '', '41000']); await p.selectOption('#vpay-ev', 'Q'); assert.deepEqual(await form(), ['Q', 'p0', '7000']);
+    await p.selectOption('#vpay-ev', 'P'); assert.deepEqual(await form(), ['P', 'ev:P', '34000']); await p.selectOption('#vpay-bill', 'p1'); assert.deepEqual(await form(), ['P', 'p1', '30000']); await shot('6-vendors'); await p.fill('#vpay-amt', '31000'); await savePay(); assert.deepEqual(await paidOne(), SAME);
+  });
+  await test('Vendors: all bills of the chosen event paid together, never the other event; an event with nothing due says so', async () => {
+    await reset(); await fromVendors('w5'); await p.selectOption('#vpay-ev', 'A'); assert.match(await p.locator('#vpay-adj').innerText(), /Nothing is due to them on this event/);
+    await p.selectOption('#vpay-ev', 'P'); await p.fill('#vpay-amt', '32000'); await savePay();
+    const d = await dump(); assert.deepEqual(d.vPays.filter(y => y.venId === 'w5').map(y => [y.amt, y.billKey, y.evId]).sort((a, b) => b[0] - a[0]), [[30000, 'p1', 'P'], [2000, 'p2', 'P']]); assert.equal(await balance('w5'), 9000);
+    await open('Q'); assert.match(await p.locator('#sl-unpaid').innerText(), /₹7,000 to pay/); await open('P'); assert.match(await p.locator('#sl-unpaid').innerText(), /₹2,000 to pay/);
+  });
+  await test('Expenses: the credit entry marked Paid becomes the payment of that bill', async () => {
+    await reset(); await p.locator('#n-expenses:visible').click(); await p.waitForTimeout(300); await p.locator('#to-pay-list [data-action="edit-exp"][data-id="p1"]').click({ position: { x: 60, y: 20 } }); await p.waitForSelector('#exp-modal.active'); await p.waitForTimeout(400);
+    await p.locator('#exp-pay [data-pay="paid"]').click(); await p.fill('#exp-amt', '31000'); await p.locator('#btn-save-exp').click(); await p.waitForSelector('#vpay-modal.active'); await p.waitForTimeout(400);
+    assert.deepEqual(await form(), ['P', 'p1', '31000']); assert.match(await p.locator('#vpay-adj').innerText(), /₹1,000 more than the bill of ₹30,000/); await savePay(); assert.deepEqual(await paidOne(), SAME);
+  });
+  await test('Expenses: a new paid entry for the same contractor and event asks if it is the payment; a new cost stays a new cost', async () => {
+    const fill = async () => { await open('P'); await p.locator('#fab').click(); await p.waitForSelector('#exp-modal.active'); await p.waitForTimeout(400);
+      if (!await p.locator('#exp-vendor').isVisible()) await p.locator('#exp-more-field button').first().click(); await p.waitForTimeout(200);
+      await p.fill('#exp-amt', '31000'); await p.evaluate(g => document.querySelector(`#exp-item-quick [data-qhead="${g}"]`).click(), GHATI); await p.waitForTimeout(200); await p.selectOption('#exp-vendor', 'w5'); await p.locator('#exp-pay [data-pay="paid"]').click(); await p.locator('#btn-save-exp').click(); await p.waitForSelector('#ask-modal.active'); await p.waitForTimeout(300); };
+    await reset(); await fill(); assert.match(await p.locator('#ask-modal').innerText(), /still to be paid for this event[\s\S]*Ghati ₹30,000/); await shot('7-ask');
+    await p.locator('#ask-actions button').filter({ hasText: 'Ghati' }).first().click(); await p.waitForSelector('#vpay-modal.active'); await p.waitForTimeout(400); assert.deepEqual(await form(), ['P', 'p1', '31000']); await savePay(); assert.deepEqual(await paidOne(), SAME);
+    await reset(); await fill(); await p.locator('#ask-actions button').filter({ hasText: 'new cost' }).click(); await p.waitForSelector('#exp-modal:not(.active)', { state: 'attached' }); await p.waitForTimeout(400);
+    const r = await paidOne(); assert.deepEqual([r.cost, r.n, r.pays.length], [30000, DATA.expenses.length + 1, 0]);
   });
   await browser.close(); if (failed) process.exit(1); console.log('Simple labour: all passed');
 })().catch(e => { console.error(e); process.exit(1); });

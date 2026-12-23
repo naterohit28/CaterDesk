@@ -363,8 +363,8 @@ function saveExpSnapshot() {
    the app so it works offline. Each release adds one entry (version, release date, English and Marathi). No popup after
    updates: only an entry marked `intro` (a notable change) shows a small card on Home once, which can be dismissed. */
 const WHATS_NEW = [
-  { v: '6.9.0', date: '2026-12-23', intro: true, en: 'Workers are now one simple form. On the event page tap Add, then Workers: how many came on each day and shift (loading, morning, evening, night), the contractor’s bill, and what you paid. If you paid a little more or less than the bill, the app keeps the difference as an adjustment and closes it, or keeps it as an advance or balance: you choose. The same choice now comes when you pay any earlier bill later. The earlier way is still there under Add.',
-    mr: 'मजुरांसाठी आता एकच सोपा फॉर्म. कार्यक्रमात जोडा → मजूर: कोणत्या दिवशी व शिफ्टला किती (लोडिंग, सकाळ, संध्याकाळ, रात्र), ठेकेदाराचे बिल आणि दिलेले पैसे. बिलापेक्षा थोडे जास्त किंवा कमी दिले तर फरक धरून हिशोब पूर्ण करा, किंवा आगाऊ / बाकी ठेवा. आधी नोंदवलेले बिल नंतर देतानाही हाच पर्याय येतो. आधीची पद्धत जोडा मध्ये आहे.' },
+  { v: '6.9.0', date: '2026-12-23', intro: true, en: 'Workers are now one simple form. On the event page tap Add, then Workers: how many came on each day and shift (loading, morning, evening, night), the contractor’s bill, and what you paid. If you paid a little more or less than the bill, the app keeps the difference as an adjustment and closes it, or keeps it as an advance or balance: you choose. The same choice now comes when you pay any earlier bill later, and it is the same payment whether you pay from the event, Expenses or Vendors: choose the vendor and event and the bill follows. The earlier way is still there under Add.',
+    mr: 'मजुरांसाठी आता एकच सोपा फॉर्म. कार्यक्रमात जोडा → मजूर: कोणत्या दिवशी व शिफ्टला किती (लोडिंग, सकाळ, संध्याकाळ, रात्र), ठेकेदाराचे बिल आणि दिलेले पैसे. बिलापेक्षा थोडे जास्त किंवा कमी दिले तर फरक धरून हिशोब पूर्ण करा, किंवा आगाऊ / बाकी ठेवा. आधी नोंदवलेले बिल नंतर देतानाही हाच पर्याय येतो, आणि कार्यक्रम, खर्च किंवा विक्रेते कुठूनही दिले तरी तीच नोंद होते: विक्रेता आणि कार्यक्रम निवडा, बिल आपोआप जुळते. आधीची पद्धत जोडा मध्ये आहे.' },
   { v: '6.8.6', date: '2026-12-22', en: 'Three small display corrections: today’s event card on Home reads properly in Marathi, the client bill screen shows Hindi words, and the GST button in a quote lines up with its text.', mr: 'तीन छोट्या दुरुस्त्या: होमवरील आजच्या कार्यक्रमाचे कार्ड मराठीत नीट दिसते, ग्राहकाच्या बिलाच्या स्क्रीनवर हिंदी शब्द दिसतात, आणि कोटेशनमधील जीएसटीचे बटण मजकुराच्या ओळीत आहे.' },
   { v: '6.8.5', date: '2026-12-22', intro: true, en: 'Fixes from ten test caterers. A bill to send the client: meals, extras, GST, payments and balance. Money given back is recorded as a refund. An accepted quote can be changed with a new version. Client messages carry your business name, in English, Marathi or Hindi. A second sitting or a meal on another day can be added from the menu. Speak or type no longer takes a cook’s advance as client money; deleting a payment asks first; Lunch no longer adds Breakfast; a new cook can be added from the event.', mr: 'दहा चाचणी केटररकडून आलेल्या दुरुस्त्या. ग्राहकाला पाठवण्यासाठी बिल: जेवण, अतिरिक्त, जीएसटी, मिळालेले पैसे आणि बाकी. परत दिलेले पैसे नोंदवता येतात. मान्य दरपत्रक नव्या आवृत्तीने बदलता येते. ग्राहकाच्या संदेशात तुमच्या व्यवसायाचे नाव, इंग्रजी, मराठी किंवा हिंदीत. दुसरी पंगत किंवा दुसऱ्या दिवसाचे जेवण मेनूमधून जोडता येते. आचाऱ्याचा अॅडव्हान्स आता ग्राहकाचे पैसे धरला जात नाही; देयक काढण्याआधी विचारले जाते; दुपारचे जेवण निवडल्यावर नाश्ता आपोआप येत नाही; कार्यक्रमातूनच नवीन आचारी जोडता येतो.' },
   { v: '6.8.2', date: '2026-12-22', intro: true, en: 'Four money corrections. When a bill changes after the client accepted the quote, its GST now changes too. A payment receipt shows the GST and the same balance as the event page. A payment to a supplier stays on the bills it paid, even if you enter an older bill later. Cost per plate now counts the plates of every meal, not only the biggest one, so it will look lower for events with more than one meal.', mr: 'पैशांच्या चार दुरुस्त्या. ग्राहकाने कोटेशन मान्य केल्यानंतर बिल बदलले तर जीएसटीही आता बदलतो. पावतीत जीएसटी आणि कार्यक्रमाच्या पानावरचीच बाकी दिसते. पुरवठादाराला दिलेले पैसे ज्या बिलांसाठी दिले त्यांवरच राहतात, नंतर जुने बिल नोंदवले तरी. प्रति ताट खर्चात आता सर्व जेवणांची ताटे मोजली जातात, फक्त सर्वात मोठ्या जेवणाची नाही; त्यामुळे एकापेक्षा जास्त जेवणांच्या कार्यक्रमात तो कमी दिसेल.' },
@@ -9107,6 +9107,15 @@ async function attachBillTo(chosen, base, { billNo = '', note = '' } = {}) {
     : `Bill photo attached to ${short(owner.head || owner.cat)} ${fmtCurrency(owner.amt)}; nothing counted twice – फोटो जोडला`, 'success');
 }
 
+// From the expense form to the payment of one bill, with what was typed
+async function payBillFromExpense(venId, key, { amt, mode = '', date = '', notes = '' }) {
+  try { localStorage.removeItem('ffv2_expdraft'); } catch {}
+  await closeOverlay();
+  openVPayModal(venId, null, key, { amt });
+  if (mode) q('vpay-mode').value = mode;
+  if (date) q('vpay-date').value = date;
+  if (notes) q('vpay-notes').value = notes;
+}
 async function saveExpense({ next = false, split = false } = {}) {
   const session = expWork;
   await session.ready;
@@ -9152,10 +9161,25 @@ async function saveExpense({ next = false, split = false } = {}) {
       actions: [{ label: 'Different bill, save – वेगळे बिल', value: true, style: 'btn-secondary' }] });
     if (!again) return;
   }
+  /* 6.9.0 (owner, 23 Dec 2026): money given for a bill recorded earlier is that bill's payment, wherever it is entered.
+     A new "paid" cost from a contractor or vendor who is still owed for the same kind of thing on this event: ask which it is. */
+  let newCost = false;
+  if (!base && pay === 'paid' && venId && data.evId && !expWork.bills.length && !expOrder && !expPurchase && !split) {
+    const due = unpaidBills(D.expenses, D.vPays).filter(b => b.venId === venId && b.x.cat === qv('exp-cat') && !b.x.fromOrder && b.parts.some(x => x.evId === data.evId)).slice(0, 3);
+    if (due.length) {
+      const what = b => `${short(b.x.head || b.x.cat)} ${fmtCurrency(b.left)}`;
+      const v = await askSheet({ title: 'Paying an earlier bill? – आधीचे बिल देताय?',
+        message: `${venName(venId)} is still to be paid for this event: ${due.map(b => `${what(b)} (${fmtDate(b.x.date)})`).join(', ')}. If this money is for that, record it as the payment, so the cost is not counted twice.`,
+        actions: [...due.map(b => ({ label: `Yes, pay ${what(b)} – हो, त्याचेच`, value: 'pay:' + b.key, style: 'btn-primary' })), { label: 'No, a new cost – नाही, नवीन खर्च', value: 'new', style: 'btn-secondary' }], cancel: 'Go back – मागे' });
+      if (!v) return;
+      if (v !== 'new') { await payBillFromExpense(venId, v.slice(4), { amt: data.amt, mode: qv('exp-mode'), date: data.date, notes: qv('exp-notes') }); return; }
+      newCost = true;
+    }
+  }
   /* 5.3.3 (owner's phone): a new entry, or a bill photo being filled in, whose amount equals what is already recorded
      from this vendor for this event (one entry, or 2–4 added together) is probably the same bill again. Ask; the bill
      photo can go to those entries instead, so nothing is counted twice. */
-  const combos = (!base || base.draft) && !base?.split ? repeatBills(D.expenses, { id: expWork.id, venId, evId: data.evId, amt: data.amt, date: data.date }) : [];
+  const combos = !newCost && (!base || base.draft) && !base?.split ? repeatBills(D.expenses, { id: expWork.id, venId, evId: data.evId, amt: data.amt, date: data.date }) : [];
   if (combos.length) {
     const vn = D.vendors.find(v => v.id === venId)?.name || 'this vendor', evn = D.events.find(e => e.id === data.evId)?.name || 'this event';
     const item = x => `${short(x.head || x.cat)} ${fmtCurrency(x.amt)} (${fmtDate(x.date)})`;
@@ -9219,6 +9243,10 @@ async function saveExpense({ next = false, split = false } = {}) {
   if (record.adj && record.amt !== base.amt) { record.notes = withAdj(record, 0).notes; delete record.adj; }   // 6.9.0: a new amount is the new bill
   if (record.purchase && !purchaseOwned(record)) Object.assign(record, withoutPurchaseLink(record, record.order ? 'also-order' : 'other-event', 'edit')), delete record.purchase;   // a link 4.28.0 left pointing at another event's purchase
 
+  // A saved credit bill marked Paid: the bill stays as it was and the money is recorded as its payment (6.9.0)
+  const settles = base && !base.draft && pay === 'paid' && isOnCredit(base) && base.venId && base.venId === venId ? { left: unpaidBills(D.expenses, D.vPays).find(b => b.key === billKeyOf(base))?.left || 0 } : null;
+  if (settles) Object.assign(record, { pay: 'credit', mode: '', dueDate: base.dueDate || '' }, settles.left > 0 ? { amt: base.amt } : {});
+
   // One shared bill: vendor, item, date and payment stay the same on every part
   const siblings = base?.split ? splitParts(D.expenses, base.split.id).filter(x => x.id !== record.id).map(s => {
     const { _rev, billNo: _no, ...r } = s;
@@ -9268,7 +9296,12 @@ async function saveExpense({ next = false, split = false } = {}) {
   }
   // "Split bill" on a new entry: saved first, then straight on to dividing it between events or stock
   if (split) { openSplitModal(record.id); showToast('Saved. Now divide the bill – जतन, आता वाटा', 'success'); return; }
+  if (settles?.left > 0) {
+    await payBillFromExpense(venId, billKeyOf(record), { amt: !base.split && settles.left === base.amt ? data.amt : settles.left, mode: qv('exp-mode') });
+    showToast('Now save the payment for this bill – आता या बिलाचे पैसे जतन करा'); return;
+  }
   closeModals();
+  if (settles) { showToast('Saved. This bill is already paid in full – जतन, बिल आधीच दिले आहे'); return; }
   showToast(over ? `Saved · ${over}` : `Expense saved – खर्च नोंदवला`, over ? 'error' : 'success');
 }
 
@@ -9411,8 +9444,8 @@ async function saveVendor() {
 
 /* ── VENDOR PAYMENT SHEET ────────────────────────── */
 /* 6.9.0 (owner, 23 Dec 2026): a bill recorded earlier and paid later, a little more or less than the bill. The one bill this
-   payment is for, as if this payment had not been made: the bill chosen, or the only unpaid one. Several bills with none
-   chosen, a bill shared between events, or a credit note: no choice, as before. Contractors: paid more means settled with
+   payment is for, as if this payment had not been made: the bill chosen. None chosen (oldest first), several bills together,
+   a bill shared between events, or a credit note: no choice, as before. Contractors: paid more means settled with
    an adjustment unless changed; other vendors: it stays an advance unless changed (as before). */
 let vpayClose = '';
 function vpayBills(p, vid) {
@@ -9422,16 +9455,46 @@ function vpayBills(p, vid) {
 function vpayCalc() {
   const p = D.vPays.find(x => x.id === qv('vpay-id')), vid = qv('vpay-venid'), key = qv('vpay-bill'), now = Number(qf('vpay-amt')) || 0;
   if (q('vpay-kind').dataset.value === 'credit' || !(now > 0)) return null;
-  const bills = vpayBills(p, vid), b = key ? bills.find(x => x.key === key) : !p && bills.length === 1 ? bills[0] : null;
+  const bills = vpayBills(p, vid), b = key ? bills.find(x => x.key === key) : null;
   if (!b || b.parts.length > 1 || b.x.split || b.x.fromOrder) return null;
   const x = D.expenses.find(e => e.id === b.x.id), bill = b.x.amt, was = p?.billKey === x.id ? Number(x.adj) || 0 : 0, con = D.vendors.find(v => v.id === vid)?.cat === 'Labour';
   const over = now > b.left, close = vpayClose || (over ? (p ? was > 0 : con) : was < 0) && 'adj' || 'open';
   return { x, bill, ...labourBillMoney({ bill, already: money(bill - b.left), now, close }) };
 }
+/* The vendor, the event and the bill always go together (owner, 23 Dec 2026), wherever the payment is opened from: choosing the
+   event picks that event's bill, choosing a bill picks its event. Several bills of theirs on one event: 'ev:<event>' pays them
+   together, oldest first, as one payment per bill. The amount follows until it is typed. */
+let vpayTyped = false;
+const vpayNow = () => vpayBills(D.vPays.find(x => x.id === qv('vpay-id')), qv('vpay-venid'));
+const vpayEvBills = (evId, bills = vpayNow()) => evId ? bills.filter(b => b.parts.some(x => x.evId === evId)).sort((a, b) => (a.x.date || '').localeCompare(b.x.date || '') || a.key.localeCompare(b.key)) : [];
+function setVpayBills(sel, evId) {
+  const bills = vpayNow(), mine = vpayEvBills(evId, bills), all = mine.length > 1 && !qv('vpay-id') ? [{ v: 'ev:' + evId, l: `All ${mine.length} bills of this event · ${fmtCurrency(money(mine.reduce((s, b) => s + b.left, 0)))} left` }] : [];
+  const where = b => [...new Set(b.parts.map(x => D.events.find(e => e.id === x.evId)?.name).filter(Boolean))].join(', ');
+  const opts = [{ v: '', l: 'Oldest bills first – जुनी बिले आधी' }, ...all, ...bills.map(b => ({ v: b.key,
+    l: `${short(b.x.head || b.x.cat)}${b.x.billNo ? ' #' + b.x.billNo : ''} · ${fmtDate(b.x.date)} · ${fmtCurrency(b.left)} left${where(b) ? ' · ' + where(b) : ''}` }))];
+  populateSelect('vpay-bill', opts, opts.some(o => o.v === sel) ? sel : '');
+}
+function vpayPickEvent(evId) {
+  if (!evId) { setVpayBills(qv('vpay-bill').startsWith('ev:') ? '' : qv('vpay-bill'), ''); return; }
+  const mine = vpayEvBills(evId);
+  setVpayBills(mine.length > 1 ? (qv('vpay-id') ? '' : 'ev:' + evId) : mine[0]?.key || '', evId);
+  if (!vpayTyped && mine.length) q('vpay-amt').value = money(mine.reduce((s, b) => s + b.left, 0));
+}
+function vpayPickBill(key) {
+  const b = vpayNow().find(x => x.key === key); if (!b) return;
+  const evs = [...new Set(b.parts.map(x => x.evId || ''))], cur = qv('vpay-ev'), ev = evs.includes(cur) ? cur : evs.length === 1 ? evs[0] : '';
+  populateSelect('vpay-ev', [{ v: '', l: 'No event – कार्यक्रम नाही' }, ...eventOptions()], ev);
+  setVpayBills(key, ev);
+  if (!vpayTyped) q('vpay-amt').value = b.left;
+}
 function renderVpayAdj() {
   const c = vpayCalc(), F = fmtCurrency, el = q('vpay-adj'), pick = (v, en, mr) => `<button type="button" data-vpay-close="${v}" aria-pressed="${c.close === v}">${tr(en, mr)}</button>`;
   el.hidden = !(c && (c.over || c.short));
-  if (el.hidden) { el.innerHTML = ''; return; }
+  if (el.hidden) {
+    const none = !c && !qv('vpay-id') && qv('vpay-ev') && !qv('vpay-bill') && !vpayEvBills(qv('vpay-ev')).length;
+    el.innerHTML = none ? `<div class="meta">${tr('Nothing is due to them on this event. The money goes to their oldest unpaid bill, or stays with them as an advance.', 'या कार्यक्रमाचे त्यांचे काही देणे नाही. पैसे जुन्या बिलाला लागतील किंवा आगाऊ राहतील.')}</div>` : '';
+    el.hidden = !none; return;
+  }
   el.innerHTML = c.over ? `<div class="meta">${tr(`<b>${F(c.over)} more than the bill of ${F(c.bill)}.</b>`, `<b>${F(c.bill)} बिलापेक्षा ${F(c.over)} जास्त.</b>`)}</div>
       <div class="seg" role="group" aria-label="Paid more than the bill">${pick('adj', 'Adjust, all settled', 'फरक धरा, हिशोब पूर्ण')}${pick('open', 'Keep as advance', 'आगाऊ ठेवा')}</div>
       <div class="meta">${c.close === 'adj' ? tr(`Cost becomes ${F(c.cost)}. Nothing left to pay.`, `खर्च ${F(c.cost)} होईल. काही देणे नाही.`) : tr(`Cost stays ${F(c.cost)}. ${F(c.over)} stays with them for next time.`, `खर्च ${F(c.cost)}. ${F(c.over)} पुढच्या वेळेसाठी त्यांच्याकडे.`)}</div>`
@@ -9445,26 +9508,23 @@ function openVPayModal(venId, payId, billKey = '', { amt = 0, evId = '' } = {}) 
   formBase.vpay = snapshot(p);
   const vid = p?.venId || venId;
   const bal = calcVendorBalance(vid, D.expenses, D.vPays).balance;
-  // Which bill this pays: the vendor's unpaid bills (leaving this payment out), or oldest first
-  const bills = vpayBills(p, vid);
-  const sel = p ? p.billKey || '' : billKey;
-  const selBill = bills.find(b => b.key === sel);
-  populateSelect('vpay-bill', [{ v: '', l: 'Oldest bills first – जुनी बिले आधी' }, ...bills.map(b => ({ v: b.key,
-    l: `${short(b.x.head || b.x.cat)}${b.x.billNo ? ' #' + b.x.billNo : ''} · ${fmtDate(b.x.date)} · ${fmtCurrency(b.left)} left` }))], selBill ? sel : '');
-  setVPayKind(p?.kind === 'credit' ? 'credit' : 'pay');
   q('vpay-venid').value = vid;
   q('vpay-id').value    = p?.id || '';
-  q('vpay-amt').value   = p?.amt || (selBill ? selBill.left : amt > 0 ? amt : bal > 0 ? bal : '');
+  q('vpay-amt').value   = p?.amt || (amt > 0 ? amt : bal > 0 ? bal : '');
   q('vpay-date').value  = p?.date || today();
   q('vpay-notes').value = p?.notes || '';
   q('vpay-due').innerHTML = `<b data-nl>${esc(venName(vid))}</b>${bal > 0 ? ` · ${tr(`You owe ${fmtCurrency(bal)}`, `देणे ${fmtCurrency(bal)}`)}` : ''}`;
   populateSelect('vpay-ev', [{ v: '', l: 'No event – कार्यक्रम नाही' }, ...eventOptions()], p?.evId || evId);
+  // The bill it is for: the one opened, this event's, or the only one they have
+  vpayTyped = !!p || amt > 0;
+  const only = p || billKey || evId ? '' : vpayNow().length === 1 ? vpayNow()[0].key : '';
+  if (p) setVpayBills(p.billKey || '', p.evId || ''); else if (billKey || only) vpayPickBill(billKey || only); else if (evId) vpayPickEvent(evId); else setVpayBills('', '');
   populateSelect('vpay-mode', PAY_MODES, p?.mode || '');
   q('vpay-mtitle').textContent = p ? 'Edit payment – संपादित करा'
     : isPerson(D.vendors.find(v => v.id === vid)) ? 'Repay – परत करा' : D.vendors.find(v => v.id === vid)?.cat === 'Labour' ? 'Pay contractor – ठेकेदार देयक' : 'Pay vendor – विक्रेता देयक';
   q('btn-del-vpay').hidden = !p;
   clearFieldErrors();
-  vpayClose = ''; renderVpayAdj();
+  setVPayKind(p?.kind === 'credit' ? 'credit' : 'pay');
   openSheet('vpay-modal');
 }
 
@@ -9485,7 +9545,7 @@ async function saveVPay() {
 
   const id  = qv('vpay-id');
   const base = id ? formBase.vpay : null;
-  const credit = q('vpay-kind').dataset.value === 'credit', calc = vpayCalc(), billKey = qv('vpay-bill') || (calc?.adj ? calc.x.id : '');
+  const credit = q('vpay-kind').dataset.value === 'credit', calc = vpayCalc(), chosen = qv('vpay-bill'), many = chosen.startsWith('ev:') ? vpayEvBills(chosen.slice(3)) : [], billKey = many.length ? many[0].key : chosen;
   if (credit && !qv('vpay-notes').trim()) { showFieldErrors({ 'vpay-notes': 'Write the credit note number or reason – क्रमांक / कारण लिहा' }); return; }
   const record = editedRecord(base, { id: id || uid('VP'), venId, evId: qv('vpay-ev'), cat: base?.cat || '', head: base?.head || '', amt: data.amt, date: data.date,
     mode: credit ? '' : qv('vpay-mode'), notes: qv('vpay-notes'), ...(billKey ? { billKey } : {}), ...(credit ? { kind: 'credit' } : {}) }, [...(billKey ? [] : ['billKey']), ...(credit ? [] : ['kind'])]);
@@ -9495,9 +9555,18 @@ async function saveVPay() {
   if (wasFor && calc?.x.id !== wasFor.id) fixes.push([wasFor, 0]);
   if (calc && calc.adj !== (Number(calc.x.adj) || 0)) fixes.push([calc.x, calc.adj]);
   const bills = fixes.map(([x, adj]) => ({ store: 'expenses', record: withAdj(x, adj), expected: x }));
-  await commitChanges([{ store: 'vPays', record, expected: base }, ...bills], { check: true, extraStores: ['events', 'vendors'] });
+  // Several bills of one event paid together: one payment per bill, oldest first; anything over stays with the last one
+  const records = [record];
+  if (many.length) {
+    let leftP = toPaise(record.amt); records.length = 0;
+    for (const [i, b] of many.entries()) {
+      const useP = i === many.length - 1 ? leftP : Math.min(leftP, toPaise(b.left)); if (useP <= 0) break;
+      leftP -= useP; records.push({ ...record, id: i ? uid('VP') : record.id, billKey: b.key, amt: useP / 100 });
+    }
+  }
+  await commitChanges([...records.map(r => ({ store: 'vPays', record: r, expected: base })), ...bills], { check: true, extraStores: ['events', 'vendors'] });
   if (id) D.vPays = D.vPays.map(p => p.id === id ? record : p);
-  else    D.vPays.push(record);
+  else    D.vPays.push(...records);
   D.expenses = D.expenses.map(x => bills.find(b => b.record.id === x.id)?.record || x);
 
   closeModals();
@@ -10611,7 +10680,9 @@ function bindAllEvents() {
   q('btn-save-ven').addEventListener('click', () => runSave('vendor', saveVendor));
   q('btn-save-vpay').addEventListener('click', () => runSave('vpay', saveVPay));
   q('btn-del-vpay').addEventListener('click', () => deleteFromSheet('vPays', 'vpay-id'));
-  for (const id of ['vpay-amt', 'vpay-bill']) q(id).addEventListener('input', () => { vpayClose = ''; renderVpayAdj(); });
+  q('vpay-amt').addEventListener('input', () => { vpayTyped = true; vpayClose = ''; renderVpayAdj(); });
+  q('vpay-ev').addEventListener('change', () => { vpayPickEvent(qv('vpay-ev')); vpayClose = ''; renderVpayAdj(); });
+  q('vpay-bill').addEventListener('change', () => { vpayPickBill(qv('vpay-bill')); vpayClose = ''; renderVpayAdj(); });
   q('vpay-adj').addEventListener('click', e => { const b = e.target.closest('[data-vpay-close]'); if (b) { vpayClose = b.dataset.vpayClose; renderVpayAdj(); } });
   q('vpay-kind').addEventListener('click', e => { const b = e.target.closest('[data-kind]'); if (b) setVPayKind(b.dataset.kind); });
   q('tab-evdetail').addEventListener('click', e => { const b = e.target.closest('[data-tip-ignore], [data-tip-use]'); if (b) tipAction(b); });
