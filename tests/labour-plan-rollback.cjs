@@ -8,6 +8,7 @@
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path'), os = require('node:os'), assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
 const { chromium, devices } = require('playwright');
+const openLabourSheet = require('./open-labour-sheet.cjs');
 process.chdir(path.resolve(__dirname, '..'));
 const mime = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' };
 const old = new Map();
@@ -109,7 +110,7 @@ const BASE = { version: 'ffv2', photos: [], cPays: [], vPays: [], expenses: [],
     assert.equal((await kept()).date, '2026-12-11');
   });
   await test('6.4.0: labour sheet saved with attendance and rates (expenses made by the existing save)', async () => {
-    await openEvent('E1'); await p.locator('[data-action="lab-edit"]').evaluate(b => b.click()); await p.waitForSelector('#lab-modal.active');
+    await openEvent('E1'); await openLabourSheet(p); await p.waitForSelector('#lab-modal.active');
     for (const [i, n] of [[0, 14], [1, 4]]) { await lineOpen(i); await p.locator(`[data-lab="${i}"] [data-k="c-e"]`).fill(String(n)); await p.locator(`[data-lab="${i}"] [data-k="rate"]`).fill('600'); }
     await p.locator('#btn-save-lab').click(); await askFirst();
     const ev = await kept(); assert.deepEqual(ev.labour.rows.slice(0, 3).map(r => r.counts), [{ e: 14 }, { e: 4 }, { n: 8, m: 6 }]);
@@ -125,7 +126,7 @@ const BASE = { version: 'ffv2', photos: [], cPays: [], vPays: [], expenses: [],
     await kept(); assert.ok((await dump()).expenses.some(e => e.evId === 'E1' && e.amt === 1500));
   });
   await test('6.4.0: the sheet saved again, with one dated line\'s total typed over by hand', async () => {
-    await openEvent('E1'); await p.locator('[data-action="lab-edit"]').evaluate(b => b.click()); await p.waitForSelector('#lab-modal.active');
+    await openEvent('E1'); await openLabourSheet(p); await p.waitForSelector('#lab-modal.active');
     await lineOpen(0); await p.locator('[data-lab="0"] [data-k="c-e"]').fill('15');
     await lineOpen(2); await p.locator('[data-lab="2"] [data-k="c-n"]').fill('9');
     await p.locator('#btn-save-lab').click(); await askFirst();

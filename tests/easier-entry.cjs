@@ -4,6 +4,7 @@
 // people asked for against who came. Synthetic sample data only.
 const BASE_URL = process.env.TEST_BASE_URL; if (!BASE_URL || !/^http:\/\/127\.0\.0\.1:\d+$/.test(BASE_URL)) throw new Error('Use npm test to run against the isolated local test server.');
 const { chromium, devices } = require('playwright');
+const openLabourSheet = require('./open-labour-sheet.cjs');
 const assert = require('node:assert/strict');
 
 const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -62,7 +63,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
   });
 
   await test('the usual rate is one tap (most used of the last ones), and asked-for against who came', async () => {
-    await openEvent(); await p.locator('[data-action="lab-edit"]').evaluate(b => b.click()); await p.waitForSelector('#lab-modal.active');
+    await openEvent(); await openLabourSheet(p); await p.waitForSelector('#lab-modal.active');
     const row = p.locator('#lab-rows [data-lab="0"]');
     await row.locator('[data-k="role"]').selectOption(ROJIYA); await p.waitForTimeout(150);
     assert.equal(await row.locator('[data-k="rate"]').inputValue(), '', 'never filled in by itself');

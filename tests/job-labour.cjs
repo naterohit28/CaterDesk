@@ -5,6 +5,7 @@
 // Synthetic sample data only.
 const BASE_URL = process.env.TEST_BASE_URL; if (!BASE_URL || !/^http:\/\/127\.0\.0\.1:\d+$/.test(BASE_URL)) throw new Error('Use npm test to run against the isolated local test server.');
 const { chromium, devices } = require('playwright');
+const openLabourSheet = require('./open-labour-sheet.cjs');
 const assert = require('node:assert/strict');
 
 const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -32,7 +33,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
   await p.reload(); await p.waitForSelector('#kpi', { state: 'attached' });
 
   await test('a shift worker keeps shifts; a cooking worker starts "by order" with people, labour for the job and transport', async () => {
-    await openEvent('Sample Function'); await p.locator('[data-action="lab-edit"]').evaluate(b => b.click()); await p.waitForSelector('#lab-modal.active');
+    await openEvent('Sample Function'); await openLabourSheet(p); await p.waitForSelector('#lab-modal.active');
     await line(0).locator('[data-k="role"]').selectOption(ROJIYA); await p.waitForTimeout(150);
     assert.equal(await line(0).locator('[data-lab-job]').count(), 0, 'Rojiya has no by-order choice');
     await line(0).locator('[data-k="c-f"]').fill('5'); await line(0).locator('[data-k="rate"]').fill('700');
@@ -71,7 +72,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
   });
 
   await test('reopening keeps it by order; switching to By shift and back works', async () => {
-    await p.locator('[data-action="lab-edit"]').evaluate(b => b.click()); await p.waitForSelector('#lab-modal.active');
+    await openLabourSheet(p); await p.waitForSelector('#lab-modal.active');
     const i = await p.locator('#lab-rows [data-lab]').evaluateAll(els => els.find(e => e.querySelector('.lab-sum-t').textContent === 'Chinese Cook').dataset.lab); await openLine(i);
     assert.equal(await line(i).locator('[data-k="people"]').inputValue(), '2');
     await line(i).locator('[data-lab-job][data-v="false"]').click(); await p.waitForTimeout(150);
@@ -83,7 +84,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
   });
 
   await test('one contractor, two assignments: each is its own expense; the final charge replaces the agreed one; included transport adds nothing', async () => {
-    await openEvent('Sample Function'); await p.locator('[data-action="lab-edit"]').evaluate(b => b.click()); await p.waitForSelector('#lab-modal.active');
+    await openEvent('Sample Function'); await openLabourSheet(p); await p.waitForSelector('#lab-modal.active');
     const i = await p.locator('#lab-rows [data-lab]').evaluateAll(els => els.find(e => e.querySelector('.lab-sum-t').textContent === 'Chinese Cook').dataset.lab); await openLine(i);
     await line(i).locator('[data-k="final"]').fill('3200');
     await p.locator('#btn-lab-add').click(); await p.waitForTimeout(150);
@@ -100,7 +101,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
   });
 
   await test('an assignment with no charge yet is a requirement only: no expense', async () => {
-    await p.locator('[data-action="lab-edit"]').evaluate(b => b.click()); await p.waitForSelector('#lab-modal.active');
+    await openLabourSheet(p); await p.waitForSelector('#lab-modal.active');
     await p.locator('#btn-lab-add').click(); await p.waitForTimeout(150);
     const n = await p.locator('#lab-rows [data-lab]').count() - 1;
     await line(n).locator('[data-k="role"]').selectOption('Sweet Labour – मिठाई मजूर'); await p.waitForTimeout(150);
@@ -115,7 +116,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
   await test('a Cook line saved by shifts before stays by shifts with its amount', async () => {
     await openEvent('Sample Older Function');
     assert.match((await p.locator('#labour-card').innerText()).replace(/\s+/g, ' '), /Cook .*₹800 each ₹1,600/);
-    await p.locator('[data-action="lab-edit"]').evaluate(b => b.click()); await p.waitForSelector('#lab-modal.active');
+    await openLabourSheet(p); await p.waitForSelector('#lab-modal.active');
     assert.equal(await line(0).locator('[data-lab-job][data-v="false"]').getAttribute('aria-pressed'), 'true');
     assert.equal(await line(0).locator('[data-k="c-f"]').inputValue(), '2');
     await p.locator('#lab-modal [data-action="close-modal"]').first().click(); await p.waitForTimeout(200);
