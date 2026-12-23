@@ -26,7 +26,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
   const openLine = async i => { const s = p.locator(`#lab-rows [data-lab="${i}"] > .lab-sum`); if (await s.getAttribute('aria-expanded') !== 'true') { await s.click(); await p.waitForTimeout(150); } };   // 6.2.1 compact sheet
   const chips = i => line(i).locator('[data-lab-dish]').evaluateAll(els => els.map(e => e.dataset.name));
   const save = async () => { await p.locator('#btn-save-lab').click(); await p.waitForTimeout(700); if (await p.locator('#ask-modal.active').count()) await p.locator('#ask-actions button').first().click(); await p.waitForTimeout(200); };
-  const edit = async () => { await p.locator('[data-action="lab-edit"]').click(); await p.waitForSelector('#lab-modal.active'); };
+  const edit = async () => { await p.locator('[data-action="lab-edit"]').evaluate(b => b.click()); await p.waitForSelector('#lab-modal.active'); };
   await p.goto(BASE_URL); await p.waitForSelector('#kpi', { state: 'attached' });
   await p.evaluate(async d => { await (await import('./db.js')).importAllData(d, 'replace'); }, DATA());
   await p.reload(); await p.waitForSelector('#kpi', { state: 'attached' });

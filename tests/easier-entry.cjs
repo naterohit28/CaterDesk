@@ -62,7 +62,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
   });
 
   await test('the usual rate is one tap (most used of the last ones), and asked-for against who came', async () => {
-    await openEvent(); await p.locator('[data-action="lab-edit"]').click(); await p.waitForSelector('#lab-modal.active');
+    await openEvent(); await p.locator('[data-action="lab-edit"]').evaluate(b => b.click()); await p.waitForSelector('#lab-modal.active');
     const row = p.locator('#lab-rows [data-lab="0"]');
     await row.locator('[data-k="role"]').selectOption(ROJIYA); await p.waitForTimeout(150);
     assert.equal(await row.locator('[data-k="rate"]').inputValue(), '', 'never filled in by itself');

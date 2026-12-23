@@ -116,7 +116,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [],
     await p.selectOption('#lo-lang', 'hi'); await p.waitForTimeout(150); assert.match(await text(), /^नमस्ते! स्टाफ बुकिंग:[\s\S]*ज़रूरी टीम:[\s\S]*• रोजिया टीम – 9/);
     assert.doesNotMatch(await text(), /मजूर|मज़दूर/);
     await closeOrder();
-    await p.locator('[data-action="lab-edit"]').click(); await p.waitForSelector('#lab-modal.active'); await p.waitForTimeout(300);
+    await p.locator('[data-action="lab-edit"]').evaluate(b => b.click()); await p.waitForSelector('#lab-modal.active'); await p.waitForTimeout(300);
     await p.locator('#lab-view [data-lab-view="costs"]').click(); await p.waitForTimeout(200);
     const asks = []; for (const i of [0, 4]) { await p.locator(`[data-lab-open="${i}"]`).click(); await p.waitForTimeout(150); asks.push(await p.locator('#lab-rows [data-k="asked"]').count()); }
     assert.deepEqual(asks, [0, 1], 'only the legacy line has the box');

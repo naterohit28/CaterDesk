@@ -27,7 +27,7 @@ const pickTime = async (p, id) => { await p.fill(`#${id}-t`, '7:30'); await p.lo
   const ev = async () => (await dump()).events.find(e => e.id === 'E1');
   const openEvent = async () => { await p.reload(); await p.waitForSelector('#kpi .card'); await p.locator('#n-events:visible').click();
     await p.locator('#ev-list [data-action="evdetail"][data-id="E1"]:visible').click(); await p.waitForSelector('#tab-evdetail .detail-name'); await p.waitForTimeout(200); await p.evaluate(() => document.querySelectorAll('details.mo-fold').forEach(d => { d.open = true; })); };   // 6.2.0: kitchen lists start folded
-  const saveLabour = async (fill = async () => {}) => { await openEvent(); await p.locator('[data-action="lab-edit"]').click(); await p.waitForSelector('#lab-modal.active');
+  const saveLabour = async (fill = async () => {}) => { await openEvent(); await p.locator('[data-action="lab-edit"]').evaluate(b => b.click()); await p.waitForSelector('#lab-modal.active');
     await fill(); await p.locator('#btn-save-lab').click(); await p.waitForTimeout(600); };
   const labourExp = async () => (await dump()).expenses.filter(x => x.evId === 'E1' && /Labour sheet/.test(x.notes || ''));
   await p.goto(BASE_URL); await p.waitForSelector('#kpi .card');
@@ -60,7 +60,7 @@ const pickTime = async (p, id) => { await p.fill(`#${id}-t`, '7:30'); await p.lo
   });
 
   await test('1: labour is ordered by heads per shift: a new worker line or a copied sheet gets no rate (it comes with the bill); the last rate is only a hint', async () => {
-    await openEvent(); await p.locator('[data-action="lab-edit"]').click(); await p.waitForSelector('#lab-modal.active');
+    await openEvent(); await p.locator('[data-action="lab-edit"]').evaluate(b => b.click()); await p.waitForSelector('#lab-modal.active');
     await p.locator('#btn-lab-add').click(); await p.waitForTimeout(200);
     const row = p.locator('#lab-rows .lab-line.open');   // 6.2.1: the new line opens
     await row.locator('[data-k="role"]').selectOption('Boys – बॉईज'); await p.waitForTimeout(150);

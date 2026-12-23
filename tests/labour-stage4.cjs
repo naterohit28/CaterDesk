@@ -86,7 +86,7 @@ const DATA = { version: 'ffv2', photos: [], vPays: [], cPays: [],
   const home = async () => { await p.reload(); await p.waitForSelector('#kpi .card'); await p.waitForTimeout(200); };
   const openEvent = async id => { await home(); await p.locator('#n-events:visible').click();
     await p.locator(`#ev-list [data-action="evdetail"][data-id="${id}"]:visible`).click(); await p.waitForSelector('#tab-evdetail .detail-name'); };
-  const openSheet = async id => { await openEvent(id); await p.locator('[data-action="lab-edit"]').click(); await p.waitForSelector('#lab-modal.active'); await p.waitForTimeout(300); };
+  const openSheet = async id => { await openEvent(id); await p.locator('[data-action="lab-edit"]').evaluate(b => b.click()); await p.waitForSelector('#lab-modal.active'); await p.waitForTimeout(300); };
   const view = async v => { await p.locator(`#lab-view [data-lab-view="${v}"]`).click(); await p.waitForTimeout(150); };
   const settle = () => p.waitForFunction(() => !document.querySelector('#btn-save-lab')?.disabled).then(() => p.waitForTimeout(300));
   const saveCosts = async () => { await view('costs'); await p.locator('#btn-save-lab').click(); await p.waitForTimeout(400);

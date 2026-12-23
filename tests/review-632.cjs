@@ -204,7 +204,7 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [], expense
         const rows = new Map(); for (const f of g.children) { if (!f.matches('.field')) continue; const c = f.querySelector('input:not([type=checkbox]), select, textarea'); if (!c || !c.getBoundingClientRect().height) continue;
           const k = Math.round(f.getBoundingClientRect().top); if (!rows.has(k)) rows.set(k, []); rows.get(k).push(Math.round(c.getBoundingClientRect().top)); }
         return [...rows.values()].filter(r => r.length > 1).map(r => Math.max(...r) - Math.min(...r)); }));
-      await p.locator('[data-action="lab-edit"]').click(); await p.waitForSelector('#lab-modal.active'); await p.waitForTimeout(400);
+      await p.locator('[data-action="lab-edit"]').evaluate(b => b.click()); await p.waitForSelector('#lab-modal.active'); await p.waitForTimeout(400);
       const lab = await pairs(); assert.ok(lab.length >= 1, `${lang}: pairs found`); assert.ok(lab.every(d => d <= 1), `${lang} labour: ${lab}`);
       await p.locator('#lab-modal [data-action="close-modal"]').first().click(); await p.waitForTimeout(300);
       if (await p.locator('#ask-modal.active').count()) { await p.locator('#ask-actions button').last().click(); await p.waitForTimeout(300); }

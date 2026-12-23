@@ -1109,3 +1109,20 @@ html[data-lang="mr"] .field > label:has(> .meta) .t-mr { display: inline; margin
 .rp-what .title-sm { min-width: 0; }
 .rp-again { margin-bottom: var(--s2); }
 .rp-n, .rp-line .rp-n { margin: var(--s3) 0 0; }
+/* 6.9.0 Simple labour: days down, shifts across */
+.sl-grid { display: grid; grid-template-columns: minmax(64px, 1fr) repeat(4, minmax(0, 1fr)); gap: var(--s2); align-items: center; margin-bottom: var(--s3); }
+.sl-grid input { text-align: center; padding-left: 2px; padding-right: 2px; min-width: 0; font-variant-numeric: tabular-nums; }
+.sl-h { text-align: center; font-size: var(--fs-caption); overflow-wrap: anywhere; }
+.sl-day { display: flex; flex-direction: column; font-size: var(--fs-sm); }
+.sl-role-row { display: flex; gap: var(--s2); }
+.sl-role-row select { flex: 1; min-width: 0; }
+.sl-more { align-items: center; margin-bottom: var(--s4); }
+.sl-more b { margin-right: auto; }
+#sl-body .pair { margin-bottom: var(--s3); }
+#sl-body .pair[hidden] { display: none; }
+#sl-list + #sl-unpaid { margin-top: var(--s3); }
+#sl-sum, .bill-adj { margin-bottom: var(--s4); }
+#sl-sum .seg, .bill-adj .seg { margin: var(--s2) 0; }
+.sl-card .lab-ov-shift b { white-space: normal; text-align: right; }
+.sl-role { padding-top: var(--s2); }
+.sl-detail { flex-basis: 100%; margin-top: var(--s2); }

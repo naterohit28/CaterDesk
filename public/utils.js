@@ -1830,6 +1830,16 @@ export function unpaidCredit(expenses, vPays) {
   return out;
 }
 
+/* 6.9.0 Simple labour (owner, 23 Dec 2026): one contractor's bill and what was paid for it. `bill` is their bill, `already`
+   what earlier payments cover, `now` what is paid now, `adv` an advance of theirs that will cover the rest.
+   Paid more or less than the bill: 'adj' = full and final, the cost becomes what was really paid and the difference is
+   kept as the adjustment; 'open' = the difference stays with them (an advance) or stays to pay. */
+export function labourBillMoney({ bill = 0, already = 0, now = 0, adv = 0, close = '' } = {}) {
+  const b = toPaise(bill), paid = toPaise(already) + toPaise(now), overP = b ? Math.max(0, paid - b) : 0, shortP = b ? Math.max(0, b - paid - toPaise(adv)) : 0;
+  const how = close || (overP ? 'adj' : 'open'), costP = how === 'adj' && paid > 0 && (overP || shortP) ? paid + (shortP ? toPaise(adv) : 0) : b;
+  return { over: fromPaise(overP), short: fromPaise(shortP), close: how, cost: fromPaise(costP), adj: fromPaise(costP - b), left: how === 'adj' && paid > 0 ? 0 : fromPaise(shortP) };
+}
+
 // Days from today until a YYYY-MM-DD date (negative = past)
 export function daysUntil(d) {
   return -daysSince(d);

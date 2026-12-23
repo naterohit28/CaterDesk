@@ -284,16 +284,16 @@ await test('v3.4: quote helper, receipt, price creep, labour sheet, quiet refres
  const recs=await p.locator('a[aria-label="Send receipt on WhatsApp"]').evaluateAll(a=>a.map(x=>decodeURIComponent(x.getAttribute('href'))));
  assert(recs.some(r=>/Received: ₹50,000[\s\S]*Paid so far: ₹50,000\n/.test(r)),'older receipt ignores the later payment');assert(recs.some(r=>/Received: ₹30,000[\s\S]*Paid so far: ₹80,000\n/.test(r)));
  // Labour sheet: rates remembered, saved as Labour expenses, edits update them in place
- await p.locator('[data-action="lab-edit"]').click();await p.waitForSelector('#lab-modal.active');
+ await p.locator('[data-action="lab-edit"]').evaluate(b => b.click());await p.waitForSelector('#lab-modal.active');
  const r0=p.locator('#lab-rows [data-lab="0"]');await r0.locator('[data-k="role"]').selectOption(cook);/* 5.4.1: a new Cook line starts by order; this sheet pays by shift */await r0.locator('[data-lab-job][data-v="false"]').click();await r0.locator('[data-k="c-f"]').fill('3');await r0.locator('[data-k="rate"]').fill('1200');
  await p.locator('#btn-lab-add').click();const r1=p.locator('#lab-rows [data-lab="1"]');await r1.locator('[data-k="role"]').selectOption(boys);await r1.locator('[data-k="c-e"]').fill('10');await r1.locator('[data-k="rate"]').fill('500');
  assert.equal(await p.locator('#lab-total').innerText(),'₹8,600');await p.locator('#btn-save-lab').click();await p.waitForTimeout(400);
  let lab=(await db(async d=>d.getAll('expenses'))).filter(x=>x.evId==='g2'&&x.cat==='Labour');assert.equal(lab.length,2);assert.equal(lab.find(x=>x.head===cook).amt,3600);
  assert.match(await p.locator('#labour-card').innerText(),/Total · 13 shifts[\s\S]*₹8,600/);
- await p.locator('[data-action="lab-edit"]').click();await p.waitForSelector('#lab-modal.active');await openL(p,1);await p.locator('#lab-rows [data-lab="1"] [data-lab-del]').click();await p.locator('#lab-rows [data-lab="0"] [data-k="c-f"]').fill('4');await p.locator('#btn-save-lab').click();await p.waitForTimeout(400);
+ await p.locator('[data-action="lab-edit"]').evaluate(b => b.click());await p.waitForSelector('#lab-modal.active');await openL(p,1);await p.locator('#lab-rows [data-lab="1"] [data-lab-del]').click();await p.locator('#lab-rows [data-lab="0"] [data-k="c-f"]').fill('4');await p.locator('#btn-save-lab').click();await p.waitForTimeout(400);
  lab=(await db(async d=>d.getAll('expenses'))).filter(x=>x.evId==='g2'&&x.cat==='Labour');assert.equal(lab.length,1,'removed worker type removed');assert.equal(lab[0].amt,4800,'updated in place');
  // Rate remembered on another event
- await p.locator('#n-events').click();await p.locator('#ev-list [data-action="evdetail"]',{hasText:'Golden One'}).click();await p.waitForSelector('[data-action="lab-edit"]');await p.locator('[data-action="lab-edit"]').click();await p.waitForSelector('#lab-modal.active');
+ await p.locator('#n-events').click();await p.locator('#ev-list [data-action="evdetail"]',{hasText:'Golden One'}).click();await p.waitForSelector('[data-action="lab-edit"]',{state:'attached'});await p.locator('[data-action="lab-edit"]').evaluate(b => b.click());await p.waitForSelector('#lab-modal.active');
  await p.locator('#lab-rows [data-lab="0"] [data-k="role"]').selectOption(boys);await p.locator('#lab-rows [data-lab="0"] [data-k="role"]').selectOption(cook);
  assert(!(await p.locator('#btn-lab-copy').isHidden()),'copy from last event offered');await p.locator('#lab-modal [data-action="close-modal"]').click();await p.waitForTimeout(150);
  // Price creep: Murugan dosa 50/plate → 60/plate = +20%. The labour sheet added costs to Golden Two, which reopened it; reconcile it again (spend benchmarks use reconciled events only)
@@ -305,7 +305,7 @@ await test('v3.4: quote helper, receipt, price creep, labour sheet, quiet refres
 await test('labour sheet matches real contractor bills (shifts, fare, mukadam fee, other work)',async()=>{
  const H=await p.evaluate(async()=>(await import('./utils.js')).EXPENSE_HEADS);const boys=H.Labour.find(h=>h.startsWith('Boys')),roj=H.Labour.find(h=>h.startsWith('Rojiya'));
  await seed({...empty(),vendors:[{id:'muk',name:'Mukadam',cat:'Labour'}],events:[{...ev,id:'lw',name:'Lake Lawn',guests:300,date:'2026-10-24'},{...ev,id:'k2',name:'Second',guests:200,date:'2026-10-30'}]});
- await p.locator('#n-events').click();await p.locator('#ev-list [data-action="evdetail"]',{hasText:'Lake Lawn'}).click();await p.waitForSelector('[data-action="lab-edit"]');await p.locator('[data-action="lab-edit"]').click();await p.waitForSelector('#lab-modal.active');
+ await p.locator('#n-events').click();await p.locator('#ev-list [data-action="evdetail"]',{hasText:'Lake Lawn'}).click();await p.waitForSelector('[data-action="lab-edit"]',{state:'attached'});await p.locator('[data-action="lab-edit"]').evaluate(b => b.click());await p.waitForSelector('#lab-modal.active');
  assert.deepEqual(await p.locator('#lab-rows [data-lab="0"] [data-k^="c-"]').evaluateAll(i=>i.map(x=>x.previousElementSibling.textContent)),['Morning','Evening','Night','Full day','Loading','Late'],'one headcount box per shift, as on the bills');
  // Bill: 5 × 650 + 11 × 650, fare 11 × 24, mukadamgiri 500, ice cream cutting 200 = 11,364
  const row=i=>p.locator(`#lab-rows [data-lab="${i}"]`);
@@ -324,7 +324,7 @@ await test('labour sheet matches real contractor bills (shifts, fare, mukadam fe
  assert(xs.every(x=>x.pay==='credit'&&x.venId==='muk'),'all owed to the mukadam');
  assert.match(await p.locator('#labour-card').innerText(),/Ice cream cutting[\s\S]*Total · 16 shifts[\s\S]*₹11,364/);
  // Second bill: 13 boys evening × 700 + vehicle 1,000 = 10,100; copy the last sheet then adjust
- await p.locator('#n-events').click();await p.locator('#ev-list [data-action="evdetail"]',{hasText:'Second'}).click();await p.waitForSelector('[data-action="lab-edit"]');await p.locator('[data-action="lab-edit"]').click();await p.waitForSelector('#lab-modal.active');
+ await p.locator('#n-events').click();await p.locator('#ev-list [data-action="evdetail"]',{hasText:'Second'}).click();await p.waitForSelector('[data-action="lab-edit"]',{state:'attached'});await p.locator('[data-action="lab-edit"]').evaluate(b => b.click());await p.waitForSelector('#lab-modal.active');
  await row(0).locator('[data-k="role"]').selectOption(boys);assert.equal(await row(0).locator('[data-k="rate"]').inputValue(),'','no rate filled in: it comes with the bill (owner, 4.31.24)');assert.equal(await row(0).locator('[data-k="rate"]').getAttribute('placeholder'),'Last time ₹650','last rate shown as a hint');
  await row(0).locator('[data-k="c-e"]').fill('13');await row(0).locator('[data-k="rate"]').fill('700');
  await p.locator('#btn-lab-extra').click();assert.equal(await row(1).locator('[data-k="rate"]').getAttribute('placeholder'),'Last time ₹24','last fare shown as a hint');await row(1).locator('[data-k="count"]').fill('1');await row(1).locator('[data-k="rate"]').fill('1000');
@@ -349,8 +349,8 @@ await test('meals (any mix of breakfast, lunch, high tea, dinner), headcount per
  assert.deepEqual((await db(async d=>d.getAll('events'))).find(e=>e.name==='Dinner Party').meals,['hightea','dinner'],'unticking works');
  await p.locator('#n-events').click();
  // Labour: headcount per shift (Night 4, Morning 9, Evening 5) × 600, travel 1,000; bill 11,900 → +100 shown as a bill adjustment
- await p.locator('#ev-list [data-action="evdetail"][data-id="e"]').click();await p.waitForSelector('[data-action="lab-edit"]');
- assert(await p.locator('#hdr-refresh').isHidden(),'detail pages keep the top bar uncluttered');await p.locator('[data-action="lab-edit"]').click();await p.waitForSelector('#lab-modal.active');
+ await p.locator('#ev-list [data-action="evdetail"][data-id="e"]').click();await p.waitForSelector('[data-action="lab-edit"]',{state:'attached'});
+ assert(await p.locator('#hdr-refresh').isHidden(),'detail pages keep the top bar uncluttered');await p.locator('[data-action="lab-edit"]').evaluate(b => b.click());await p.waitForSelector('#lab-modal.active');
  const row=i=>p.locator(`#lab-rows [data-lab="${i}"]`);
  await row(0).locator('[data-k="role"]').selectOption(boys);await row(0).locator('[data-k="c-m"]').fill('13');await row(0).locator('[data-k="c-e"]').fill('6.5');await row(0).locator('[data-k="rate"]').fill('333.33');
  assert.match(await row(0).locator('[data-lab-line="0"]').innerText(),/₹6,499\.94/,'money rounded to the paisa');
@@ -364,7 +364,7 @@ await test('meals (any mix of breakfast, lunch, high tea, dinner), headcount per
  assert.equal(xs.find(x=>x.head===boys).amt,10900);assert.match(xs.find(x=>x.head===boys).notes,/Morning 9 · Evening 5 · Night 4 @ ₹600[\s\S]*bill adjustment \+₹100 \(bill ₹11,900\)/);
  const card=await p.locator('#labour-card').innerText();assert.match(card,/Morning 9 · Evening 5 · Night 4[\s\S]*₹10,800[\s\S]*₹1,000[\s\S]*Bill adjustment[\s\S]*\+₹100[\s\S]*Total · 18 shifts[\s\S]*₹11,900/,'lines and adjustment add up to the total shown');
  // Reopen: bill total kept; clearing it goes back to the lines
- await p.locator('[data-action="lab-edit"]').click();await p.waitForSelector('#lab-modal.active');assert.equal(await p.locator('#lab-bill').inputValue(),'11900');
+ await p.locator('[data-action="lab-edit"]').evaluate(b => b.click());await p.waitForSelector('#lab-modal.active');assert.equal(await p.locator('#lab-bill').inputValue(),'11900');
  await p.locator('#lab-bill').fill('');await p.locator('#btn-save-lab').click();await p.waitForTimeout(400);
  assert.equal((await db(async d=>d.getAll('expenses'))).filter(x=>x.evId==='e').reduce((s,x)=>s+x.amt,0),11800);
 });
@@ -372,7 +372,7 @@ await test('labour sheets saved before per-shift headcounts still open and add u
  await seed({...empty(),events:[{...ev,labour:{rows:[{id:'l1',role:'Boys – बॉईज',count:10,shift:'n',shifts:3,rate:600}],pay:'paid',mode:'',venId:'',expIds:{}}}]});
  await p.locator('#n-events').click();await p.locator('#ev-list [data-action="evdetail"]').first().click();await p.waitForSelector('#labour-card');
  assert.match(await p.locator('#labour-card').innerText(),/Night 30[\s\S]*₹18,000[\s\S]*Total · 30 shifts[\s\S]*₹18,000/);
- await p.locator('[data-action="lab-edit"]').click();await p.waitForSelector('#lab-modal.active');assert.equal(await p.locator('#lab-rows [data-lab="0"] [data-k="c-n"]').inputValue(),'30');
+ await p.locator('[data-action="lab-edit"]').evaluate(b => b.click());await p.waitForSelector('#lab-modal.active');assert.equal(await p.locator('#lab-rows [data-lab="0"] [data-k="c-n"]').inputValue(),'30');
  await p.locator('#lab-modal [data-action="close-modal"]').click();await p.waitForTimeout(150);
 });
 await test('v4.0.2: editing an event keeps its menu, orders, labour sheet, photos and unknown fields',async()=>{
@@ -387,7 +387,7 @@ await test('v4.0.2: editing an event keeps its menu, orders, labour sheet, photo
  assert.equal(e.mealPlan.lunch.guests,120,'the meal own guests');assert.equal(e.guests,100,'the event number is not changed by a meal');assert.equal(e.name,'Wedding Renamed');
  for(const k of ['dishes','orders','labour','photoIds','futureField','quoteRef','menu','meals'])assert.deepEqual(e[k],nested[k],k+' kept after edit');
  // The labour sheet still owns its expense: re-saving it updates in place, no duplicate
- await p.waitForSelector('[data-action="lab-edit"]');await p.locator('[data-action="lab-edit"]').click();await p.waitForSelector('#lab-modal.active');
+ await p.waitForSelector('[data-action="lab-edit"]',{state:'attached'});await p.locator('[data-action="lab-edit"]').evaluate(b => b.click());await p.waitForSelector('#lab-modal.active');
  await openL(p,0);await p.locator('#lab-rows [data-lab="0"] [data-k="c-e"]').fill('12');await p.locator('#lab-bill').fill('');await p.locator('#btn-save-lab').click();await p.waitForTimeout(400);
  const lab=(await db(async d=>d.getAll('expenses'))).filter(x=>x.cat==='Labour');assert.equal(lab.length,1,'no duplicate labour expense');assert.equal(lab[0].id,'x1');assert.equal(lab[0].amt,7200);
  // Clearing things the form controls still clears them

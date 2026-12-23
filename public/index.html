@@ -766,6 +766,7 @@
       <div class="field"><label for="vpay-amt">Amount ₹ – रक्कम <span class="req">*</span></label><input type="number" id="vpay-amt" placeholder="0" min="1" inputmode="decimal"></div>
       <div class="field"><label for="vpay-date">Date – दिनांक <span class="req">*</span></label><input type="date" id="vpay-date"></div>
     </div>
+    <div id="vpay-adj" class="bill-adj" aria-live="polite" hidden></div>
     <div class="ask-msg" id="vpay-due" style="margin:0 0 var(--s4)"></div>
     <div class="f2">
       <div class="field f-wide"><label for="vpay-mode">Mode – पद्धत</label><select id="vpay-mode"></select></div>
@@ -1010,6 +1011,15 @@
   </div>
 </div>
 
+<div class="modal-ov" id="sl-modal">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sl-mtitle">
+    <div class="s-handle"></div>
+    <div class="s-head"><div class="s-title" id="sl-mtitle">Workers – मजूर</div><button type="button" class="icon-btn" data-action="close-modal" aria-label="Close"><i data-ic="x"></i></button></div>
+    <div id="sl-body"></div>
+    <div class="s-foot"><button type="button" class="btn btn-primary" id="sl-save">Save – जतन करा</button>
+      <button type="button" class="btn btn-ghost danger" id="sl-del" hidden>Delete – हटवा</button></div>
+  </div>
+</div>
 <div class="modal-ov" id="aw-modal">
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="aw-mtitle">
     <div class="s-handle"></div>

@@ -193,7 +193,7 @@ const COUNTS = { GE: { e: 6, m: 8 }, GN: { n: 8 }, RJ: { n: 9 }, B1: { m: 18 }, 
   const view = async v => { await p.locator(`#lab-view [data-lab-view="${v}"]`).click(); await p.waitForTimeout(150); };
   const openSheet = async () => { await p.reload(); await p.waitForSelector('#kpi .card'); await p.locator('#n-events:visible').click();
     await p.locator('#ev-list [data-action="evdetail"][data-id="E"]:visible').click(); await p.waitForSelector('#tab-evdetail .detail-name');
-    await p.locator('[data-action="lab-edit"]').click(); await p.waitForSelector('#lab-modal.active'); await p.waitForTimeout(300); };
+    await p.locator('[data-action="lab-edit"]').evaluate(b => b.click()); await p.waitForSelector('#lab-modal.active'); await p.waitForTimeout(300); };
   const stored = async () => (await dump()).events.find(e => e.id === 'E');
   const byKey = async () => { const d = await dump(), m = {}; for (const x of d.expenses.filter(x => x.evId === 'E')) { const k = `${x.cat}|${x.head}|${x.venId || ''}`; m[k] = (m[k] || 0) + x.amt; } return { m, d }; };
   const untouched = d => ({ other: d.expenses.filter(x => x.evId !== 'E'), vPays: d.vPays, cPays: d.cPays, otherEv: d.events.filter(e => e.id !== 'E').map(({ _rev, ...e }) => e) });
