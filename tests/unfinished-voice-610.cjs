@@ -76,6 +76,8 @@ const seed = () => ({ version: 'ffv2', photos: [], menus: [], events: [
   });
   add('The offer is in the language in use, with the event named', async p => {
     await workers(p); await p.fill(cell(E, 'm'), '4'); await p.waitForTimeout(60);
+    // The event's name sits right under the line, no empty line between, in Marathi too
+    await p.evaluate(() => localStorage.setItem('ffv2_lang', 'mr')); await reopen(p); await workers(p); await p.waitForSelector('.draft-offer'); assert.ok(await p.evaluate(() => { const s = document.querySelector('.draft-offer > span'); return s.getBoundingClientRect().height < 2.6 * parseFloat(getComputedStyle(s).lineHeight); })); await p.locator('#sl-modal [data-action="close-modal"]').first().click(); await p.waitForFunction(() => !document.querySelector('#sl-modal.active'));
     for (const [lang, want] of [['mr', 'मजूर (Kulkarni Wedding): अपूर्ण'], ['both', 'Workers (Kulkarni Wedding): not finished – मजूर: अपूर्ण'], ['hd', 'Workers (Kulkarni Wedding): not finished']]) {
       await p.evaluate(l => localStorage.setItem('ffv2_lang', l), lang); await reopen(p); assert.equal(await p.locator('#toast-msg').innerText(), want); assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     }
@@ -98,6 +100,13 @@ const seed = () => ({ version: 'ffv2', photos: [], menus: [], events: [
     assert.deepEqual([await p.inputValue('#sl-ven'), ...await Promise.all([[B, 'l'], [B, 'n'], [E, 'm'], [E, 'e'], [E, 'n']].map(([d, s]) => p.inputValue(cell(d, s)))), await p.inputValue('#sl-bill'), await p.inputValue('#sl-paid')], ['g', '5', '5', '10', '12', '5', '30000', '31000']);
     assert.equal((await rows(p, 'expenses')).length, 1, 'nothing saved before the check'); await p.locator('#sl-save').click(); await p.waitForFunction(() => !document.querySelector('#sl-modal.active'));
     const x = (await rows(p, 'expenses')).find(e => e.cat === 'Labour'), v = await rows(p, 'vPays'); assert.deepEqual([x.amt, x.adj, v.length, v[0].amt], [31000, 1000, 1, 31000]);
+  });
+  add('Words: a day said once, first or last, places every shift by the event: its own day, or the day before', async p => {
+    const said = d => `${+d.slice(8)} ${['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'][+d.slice(5, 7) - 1]}`, S5 = 'ghati loading 5 night 5 morning 10 evening 12 night 6 bill 30000';
+    for (const words of [`${S5} ${said(E)}`, `${said(E)} ${S5}`, `${said(B)} ${S5}`]) {
+      await say(p, 'Kulkarni ' + words); if (await p.locator('#say-modal.active #btn-say-go').count()) await p.locator('#btn-say-go').click(); await p.waitForSelector('#sl-modal.active');
+      assert.deepEqual(await Promise.all([[B, 'l'], [B, 'n'], [E, 'm'], [E, 'e'], [E, 'n']].map(([d, s]) => p.inputValue(cell(d, s)))), ['5', '5', '10', '12', '6'], words); await shut(p);
+    }
   });
   add('Words fill a form that is itself kept when the app closes', async p => {
     await say(p, 'Kulkarni 10 ghati morning, bill 30000'); await p.waitForSelector('#sl-modal.active'); await reopen(p); await cont(p, /Workers/, 'sl-modal');

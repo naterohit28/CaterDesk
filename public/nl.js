@@ -416,6 +416,10 @@ function labourOf(text, dates, today) {
   const roles = toks.map((t, i) => ({ i, r: roleOf(t) })).filter(x => x.r), before = roles[0].i < pairs[0].a;
   const dayAt = toks.map((t, i) => ({ i, d: /^xday\d$/.test(t) ? nearDay(dates[+t.slice(4)], today) : VOCAB.today.includes(t) ? today : VOCAB.tomorrow.includes(t) ? addDays(today, 1) : VOCAB.yesterday.includes(t) ? addDays(today, -1) : '' })).filter(x => x.d);
   const dayFirst = dayAt.length && dayAt[0].i < pairs[0].b;   // "24 Dec loading 5" or "loading 5 (24 Dec)"
+  // One day said once, before or after all the shifts, while the shifts run over more than one day: which of them it means
+  // depends on the event ("… night 5 25 december" is the event's day, "24 december loading 5 …" the day before), so the form decides
+  const rolls = pairs.some((p, i) => i && 'lmen'.indexOf(p.k) <= 'lmen'.indexOf(pairs[i - 1].k)) && roles.every(x => x.r === roles[0].r);
+  const said = rolls && dayAt.length === 1 && (dayAt[0].i < pairs[0].a || dayAt[0].i > pairs.at(-1).b) ? dayAt.pop().d : '';
   const ORDER = 'lmen', out = []; let grp = 0, date = '', last = null;
   for (const p of pairs) {
     const inside = roles.find(x => x.i >= p.a && x.i <= p.b), prev = roles.filter(x => x.i < p.a).at(-1), next = roles.find(x => x.i > p.b);
@@ -424,7 +428,7 @@ function labourOf(text, dates, today) {
     if (last && role !== last.role) { const lastDay = date; if (p.k === 'l') grp = 0; if (!own) date = lastDay; }
     else if (last && (i < last.i || (i === last.i))) { grp++; if (date) date = addDays(date, 1); }
     if (own && (dayFirst ? own !== last?.own : true)) date = own;
-    out.push({ role, shift: p.k, n: p.n, ...(date ? { date } : { grp }) }); last = { role, i, own };
+    out.push({ role, shift: p.k, n: p.n, ...(date ? { date } : { grp }), ...(said ? { said } : {}) }); last = { role, i, own };
   }
   return { role: first, count: people[0].v, shifts: out, bill, paid, rate, simple: explicit || money > 0 };
 }

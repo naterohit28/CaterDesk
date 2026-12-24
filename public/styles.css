@@ -1130,3 +1130,4 @@ html[data-lang="mr"] .field > label:has(> .meta) .t-mr { display: inline; margin
 /* 6.10 An earlier unfinished entry of the same form, offered under its title */
 .draft-offer { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); margin-bottom: var(--s3); }
 .draft-offer > span { min-width: 0; overflow-wrap: anywhere; }
+.draft-who { display: block; }

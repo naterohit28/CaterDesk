@@ -425,7 +425,7 @@ function keepWhileOpen(id, after) {
   const o = draftOpen = { id, start: JSON.stringify(f.read()), wrote: false }, kept = keptDraft(id);
   if (kept) setTimeout(() => { if (draftOpen !== o || o.wrote) return;   // a line under the title, until something is typed
     const el = document.createElement('div'), who = draftWho(kept); el.className = 'meta draft-offer'; el.setAttribute('role', 'status');
-    el.innerHTML = `<span>${tr('Not finished earlier', 'आधी अपूर्ण')}${who ? `<br><span data-nl>${esc(who)}</span>` : ''}</span> <button type="button" class="btn-sm">${tr('Continue', 'पुढे')}</button>`;
+    el.innerHTML = `<span>${tr('Not finished earlier', 'आधी अपूर्ण')}${who ? `<span class="draft-who" data-nl>${esc(who)}</span>` : ''}</span> <button type="button" class="btn-sm">${tr('Continue', 'पुढे')}</button>`;
     el.querySelector('button').onclick = () => continueDraft(kept);
     q(id).querySelector('.s-head')?.after(el); }, 60);
   return () => { q(id).querySelector('.draft-offer')?.remove(); if (o.wrote) dropDraft(id); if (draftOpen === o) draftOpen = null; after?.(); };
@@ -6771,7 +6771,7 @@ function sayDays(r, ev) {   // the day of each shift: the one said, else the eve
   const days = [...new Set(eventServices(ev).services.map(s => s.date || ev.date))].filter(Boolean).sort(), first = days[0] || ev.date;
   const free = r.shifts.filter(x => !x.date), n = Math.max(0, ...free.map(x => x.grp)) + 1, g0 = free.filter(x => x.grp === 0);
   const before = g0.some(x => x.shift === 'l') || n > Math.max(1, days.length);
-  return r.shifts.map(x => ({ ...x, date: x.date || slShiftDay(first, x.grp - (before && (n > 1 || x.shift === 'l' || (x.shift === 'n' && !g0.some(y => 'me'.includes(y.shift)))) ? 1 : 0)) }));
+  return r.shifts.map(x => ({ ...x, date: x.date || (x.said && !days.includes(x.said) ? slShiftDay(x.said, x.grp) : '') || slShiftDay(first, x.grp - (before && (n > 1 || x.shift === 'l' || (x.shift === 'n' && !g0.some(y => 'me'.includes(y.shift)))) ? 1 : 0)) }));
 }
 function sayIntoWorkers(r) {
   const ev = evById(say.ev), shifts = sayDays(r, ev), roles = [...new Set([r.role, ...shifts.map(x => x.role)])];
