@@ -1,4 +1,4 @@
-CATERDESK DESKTOP TEST v6.9.0
+CATERDESK DESKTOP TEST v6.10.0
 
 Current source/package-template version: 6.9.0. Checked 10 December 2026.
 This header is not proof that an older downloaded ZIP includes the same build.

@@ -1126,3 +1126,7 @@ html[data-lang="mr"] .field > label:has(> .meta) .t-mr { display: inline; margin
 .sl-card .lab-ov-shift b { white-space: normal; text-align: right; }
 .sl-role { padding-top: var(--s2); }
 .sl-detail { flex-basis: 100%; margin-top: var(--s2); }
+
+/* 6.10 An earlier unfinished entry of the same form, offered under its title */
+.draft-offer { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); margin-bottom: var(--s3); }
+.draft-offer > span { min-width: 0; overflow-wrap: anywhere; }

@@ -38,6 +38,8 @@ export const VOCAB = {
   // Still to happen: a plan or a promise, not money that has moved
   future: W('dena dene deni denge dunga dungi dega degi dyayche dyaycha dyaychi dyayla देना देने देंगे दूंगा दूँगा देगा देणार द्यायचे द्यायचा will shall karenge karna milenge milega milne aane aayega aayenge yenar milnar मिलेंगे मिलेगा मिलने आने आएगा आएंगे येणार मिळणार expected'),
   attended: W('aaye aaya aayi aye aale ale aali came attended present hajar haazir hazir हजर हाजिर आले आलेत आए आये आई'),
+  // 6.10: asking for a reminder message is not an entry (it was offered as a new event)
+  remind: W('remind reminder reminders yaad yad aathvan athvan याद आठवण रिमाइंडर'),
   plan: W('bulana bulao chahiye chahie pahije need needed required book पाहिजे चाहिए बुलाना बुलाओ हवे'),
   // Words that say what kind of entry it is but name nothing; with these and the vocabulary above, a word left over may
   // be a name the app does not know (a venue, a person), so the event is never guessed from "today" then
@@ -66,6 +68,10 @@ const COOKS = [['Chinese Cook – चायनीज आचारी', 'chinese 
   ['Cook – स्वयंपाकी', 'cook cooks aachari आचारी maharaj महाराज bawarchi swaypaki कुक रसोइया बावर्ची']];
 const COOK_WORDS = new Set(COOKS.flatMap(([, w]) => w.split(' ')));
 const PEOPLE = W('log logo people persons person jan jana janan जण जणं लोक लोग manus माणसं आदमी');
+// 6.10: the shifts of the Workers form: loading, morning, evening, night
+const SHIFT_WORDS = { l: W('loading लोडिंग'), m: W('morning mrng subah subeh sakal sakaal sakali sakaali सुबह सकाळ सकाळी सकाळचे'), e: W('evening eve evng shaam sham shyam sandhyakal sandhyakali शाम संध्याकाळ संध्याकाळी'),
+  n: W('night nite raat rat ratri रात रात्री रात्रीचे') };
+const MEAL_SHIFT = { breakfast: 'm', lunch: 'm', hightea: 'e', dinner: 'e', latenight: 'n' };
 const GUESTS = W('plates plate pax guests guest thali ताट पाहुणे mehman प्लेट प्लेटें प्लेट्स गेस्ट मेहमान');
 const isGuests = t => GUESTS.includes(t) || /^(पाहुण|प्लेट|ताट|मेहमान)/.test(t);   // पाहुण्यांचा, प्लेटों
 const UNITS = { kg: 'kg', kgs: 'kg', kilo: 'kg', kilos: 'kg', killo: 'kg', किलो: 'kg', litre: 'litre', litres: 'litre', liter: 'litre', liters: 'litre', ltr: 'litre', लिटर: 'litre',
@@ -109,6 +115,9 @@ export function normalise(text) {
     // three digits is thousands ("4.500", "12.000", "1.25.000"); paise ("2490.50") and "1.25 lakh" stay as they are
     .replace(/(\d)\.(?=\d{2}\.\d{3}(?!\d))/g, '$1').replace(/(\d)\.(?=\d{3}(?!\d)(?![.,]\d))/g, '$1')
     .replace(/₹|\brs\.?(?=\s*\d)|\brupees?\b|\brupaye\b|\brupaiye\b|रुपये|रुपए|रु\./g, ' ')
+    // 6.10: "12th December", "December 12th", "on 12th" are days; any other "12th" (a floor, a birthday) is never an amount
+    .replace(ORD_MONTH, '$1 $2').replace(MONTH_ORD, '$1 $2').replace(/\b(on\s+(?:the\s+)?)(\d{1,2})(?:st|nd|rd|th)\b(?!\s+(?:floor|birthday|anniversary|street|road|cross|main))/g, '$1$2 tarikh ')
+    .replace(/\b(\d{1,2})(?:st|nd|rd|th)(?=\s+(?:ko|la|tarikh|ला|को|तारीख)(?=\s|$))/g, '$1 tarikh ').replace(/tarikh\s+tarikh/g, 'tarikh').replace(/\b(\d+)(st|nd|rd|th)\b/g, 'no$1')
     .replace(/(\d)\s*k\b/g, '$1 k').replace(/(\d)(?=[a-zऀ-ॿ])/g, '$1 ')
     .replace(/[“”"!?;()]/g, ' ');
   // the keyboard's 🎤 turns "साडेआठ हजार" into "8:30 hajar"
@@ -134,6 +143,7 @@ const MONTHS = {}; [['jan january जनवरी जानेवारी', 1],
   ['jul july जुलाई जुलै', 7], ['aug august अगस्त ऑगस्ट', 8], ['sep sept september सितंबर सितम्बर सप्टेंबर', 9], ['oct october अक्टूबर ऑक्टोबर', 10], ['nov november नवंबर नवम्बर नोव्हेंबर', 11],
   ['dec december दिसंबर दिसम्बर डिसेंबर', 12]].forEach(([w, n]) => w.split(' ').forEach(x => { MONTHS[devKey(x)] = n; }));
 const MONTH_RE = Object.keys(MONTHS).sort((a, b) => b.length - a.length).join('|');
+const ORD_MONTH = new RegExp(`(?<!\\d)(\\d{1,2})(?:st|nd|rd|th)\\s*(?:of\\s+)?(${MONTH_RE})(?![\\p{L}\\p{M}])`, 'gu'), MONTH_ORD = new RegExp(`(?<![\\p{L}\\p{M}])(${MONTH_RE})\\s+(\\d{1,2})(?:st|nd|rd|th)(?![\\p{L}\\p{M}])`, 'gu');
 // A date said without a year (or a month) becomes the next such day for something still to happen, the last one for money
 // that has moved; either way it is marked to check
 export function resolveDate(dt, today, ahead) {
@@ -193,12 +203,16 @@ export function numbers(textOrToks) {
   return out;
 }
 
+const countedThing = (toks, g) => { const nx = toks[g.end + 1] || ''; return !!UNITS[toks[g.end + 2]] && word(nx) === undefined && !MULT[nx] && !STOP.has(nx) && !!headOf([nx])
+  && !toks.some(t => MODE_SET.has(t) || VOCAB.credit.includes(t) || VOCAB.creditUnsure.includes(t) || VOCAB.give.includes(t) || /^(bill|total|amount|rupees|बिल)$/.test(t)); };
 // What a number is about, from the word right after it (or "rate" just before it)
 function numberRole(toks, g) {
   const nx = toks[g.end + 1] || '', pv = toks[g.start - 1] || '', pv2 = toks[g.start - 2] || '';
   if (isGuests(nx)) return 'guests';
   if (PEOPLE.includes(nx) || /^(जण|लोग)/.test(nx)) return 'people';
   if (UNITS[nx]) return 'qty';
+  // 6.10: "55 water boxes" is 55 boxes, not rupees; with a payment word it may be the price, so it stays money
+  if (countedThing(toks, g)) return 'qty';
   if (WORKERS.some(([, w]) => w.split(' ').includes(nx)) || COOKS.some(([, w]) => w.split(' ').includes(nx))) return 'workers';
   if (TIME_AFTER.includes(nx)) return 'time';
   if ((DATE_NEAR.includes(nx) || DATE_NEAR.includes(pv)) && g.v >= 1 && g.v <= 31) return 'date';
@@ -314,7 +328,7 @@ export function matchEvent(toks, events = [], date = '') {
 let KNOWN = null;
 function isKnown(t) {
   if (!KNOWN) { KNOWN = new Set([...Object.values(VOCAB).flat(), ...MODE_WORDS.flatMap(([, w]) => w.split(' ')), ...MEAL_WORDS.flatMap(([, w]) => w.split(' ')),
-    ...EVENT_WORDS.flatMap(([, w]) => w.split(' ')), ...WORKERS.flatMap(([, w]) => w.split(' ')), ...COOKS.flatMap(([, w]) => w.split(' ')), ...PEOPLE, ...GUESTS,
+    ...EVENT_WORDS.flatMap(([, w]) => w.split(' ')), ...WORKERS.flatMap(([, w]) => w.split(' ')), ...COOKS.flatMap(([, w]) => w.split(' ')), ...PEOPLE, ...GUESTS, ...Object.values(SHIFT_WORDS).flat(),
     ...Object.keys(UNITS), ...TIME_AFTER, ...DATE_NEAR, ...RATE_BEFORE, ...STOP, ...Object.keys(NUMW), ...Object.keys(MULT), ...Object.keys(NUM_AMBIG)].map(w => norm(w)));
     for (const heads of Object.values(EXPENSE_HEADS)) for (const h of heads) { const en = h.split(' – ')[0];
       for (const w of norm(h + ' ' + (HEAD_WORDS[en] || '') + ' ' + (HINDI_HEADS[en] || '')).split(' ')) KNOWN.add(w); } }
@@ -350,7 +364,72 @@ function splitEntries(text, ctx, n) {
   if (out.some((p, i) => p.amount !== parts[i].r.amount)) return null;   // nothing may change an amount
   return out;
 }
+/* 6.10: the same words heard twice or more ("gas 1200 cash gas 1200 cash") are one entry; the review says so */
+function saidOnce(text) {
+  const raw = String(text || '').trim().split(/\s+/), key = raw.map(w => norm(w));
+  for (let k = 4; k >= 2; k--) { const len = raw.length / k;
+    if (Number.isInteger(len) && len >= 2 && key.every((w, i) => w === key[i % len])) return { text: raw.slice(0, len).join(' '), repeated: true }; }
+  return { text, repeated: false };
+}
+const nearDay = (dt, today) => { const a = resolveDate(dt, today, true).iso, b = resolveDate(dt, today, false).iso, gap = x => x ? Math.abs(new Date(x) - new Date(today)) : Infinity; return gap(a) <= gap(b) ? a : b; };
+/* 6.10: workers by shift, with their bill and what was paid, for the Workers form ("ghati loading 5 night 5 morning 10
+   evening 12 bill 30000 paid 31000"). Returns null when the sentence is not clearly that, and the older rules decide.
+   shifts: [{ role, shift: 'l'|'m'|'e'|'n', n, date?, grp }]: a day said is a date; otherwise grp counts the days (after a
+   night, "morning" is the next day), and the form places them on the event's days, where they are checked. */
+function labourOf(text, dates, today) {
+  let s = normalise(text); dates.forEach((d, i) => { s = s.replace(d.text, ` xday${i} `); });
+  const toks = tokens(s), roleOf = t => pick([t], WORKERS), has1 = list => toks.some(t => list.includes(t));
+  if (!toks.some(roleOf) || pick(toks, COOKS) || has1(VOCAB.client) || toks.some(isGuests)) return null;
+  const shiftWord = t => Object.keys(SHIFT_WORDS).find(k => SHIFT_WORDS[k].includes(t) || SHIFT_WORDS[k].includes(stem(t))) || '';
+  const explicit = toks.some(shiftWord), shiftAt = t => explicit ? shiftWord(t) : MEAL_SHIFT[pick([t], MEAL_WORDS)] || '';
+  const vocab = Object.values(VOCAB).flat(), other = headOf(toks.filter(t => !roleOf(t) && !shiftAt(t) && !vocab.includes(t) && !/^bill/.test(t))); if (other && other.cat !== 'Labour') return null;   // another purchase in the same sentence
+  const BILL = t => /^(bill|bills|billing|total|amount|बिल|एकूण)$/.test(t || ''), PAID = t => VOCAB.give.includes(t) || VOCAB.advance.includes(t);
+  const gave = has1(VOCAB.give), adv = has1(VOCAB.advance), mode = toks.some(t => MODE_SET.has(t)), later = has1(VOCAB.credit) || has1(VOCAB.creditUnsure) || has1(VOCAB.future);
+  const people = [], bills = [], paids = [], loose = []; let rate = 0;
+  for (const g of numbers(toks)) {
+    const role = numberRole(toks, g), pv = toks[g.start - 1], nx = toks[g.end + 1], nx2 = toks[g.end + 2];
+    if (role === 'rate') { rate = g.v; continue; }
+    if (role === 'time' || role === 'date') continue; if (role === 'qty' || role === 'guests') return null;
+    const big = g.v >= 500, counted = role === 'workers' || role === 'people';
+    if (!counted && (BILL(pv) || (big && (BILL(nx) || (VOCAB.ka.includes(nx) && BILL(nx2)))))) bills.push(g.v);
+    else if (!counted && (PAID(pv) || (big && PAID(nx)))) paids.push(g.v);
+    else if (!counted && big) loose.push(g.v);
+    else if (Number.isInteger(g.v) && g.v > 0) people.push(g); else return null;
+  }
+  const money = bills.length + paids.length + loose.length;
+  if (bills.length > 1 || paids.length > 1 || loose.length > 1 || (rate && money)) return null;
+  if (loose.length && later && gave) return null;
+  let bill = bills[0] || 0, paid = paids[0] || 0; const whole = !later && !adv && (gave || mode);
+  if (loose.length) { if (bill && !paid && gave) paid = loose[0]; else if (!bill && !paid) { if (adv) paid = loose[0]; else { bill = loose[0]; if (whole) paid = loose[0]; } } else return null; }
+  else if (paid && !bill && whole) bill = paid;            // "10 ghati morning 7000 paid": what they cost
+  if (later && !gave) paid = 0;
+  if (money && !explicit && !(bills.length && people.length <= 1)) return null;   // "3 boys 1500" stays a cost, as before
+  const at = toks.map((t, i) => ({ i, k: shiftAt(t) })).filter(x => x.k), first = toks.map(roleOf).find(Boolean);
+  if (!people.length) return bills.length && paids.length ? { role: first, count: 0, shifts: [], bill, paid, rate, simple: true } : null;
+  if (!at.length) return people.length === 1 && money ? { role: first, count: people[0].v, shifts: [], bill, paid, rate, simple: true } : null;
+  let pairs;   // each number with its shift: "morning 10 evening 12" or "10 morning 12 evening"
+  if (people.length === 1) pairs = at.map(x => ({ n: people[0].v, k: x.k, a: Math.min(x.i, people[0].start), b: Math.max(x.i, people[0].end) }));
+  else { const seq = [...people.map(g => ({ i: g.start, g })), ...at].sort((x, y) => x.i - y.i);
+    if (people.length !== at.length || seq.some((x, i) => !!x.g !== (i % 2 === 0 ? !!seq[0].g : !seq[0].g))) return null;
+    pairs = people.map((g, i) => ({ n: g.v, k: at[i].k, a: Math.min(g.start, at[i].i), b: Math.max(g.end, at[i].i) })); }
+  // which worker type each belongs to: said within it, else the last one said (or, when types follow the numbers, the next)
+  const roles = toks.map((t, i) => ({ i, r: roleOf(t) })).filter(x => x.r), before = roles[0].i < pairs[0].a;
+  const dayAt = toks.map((t, i) => ({ i, d: /^xday\d$/.test(t) ? nearDay(dates[+t.slice(4)], today) : VOCAB.today.includes(t) ? today : VOCAB.tomorrow.includes(t) ? addDays(today, 1) : VOCAB.yesterday.includes(t) ? addDays(today, -1) : '' })).filter(x => x.d);
+  const dayFirst = dayAt.length && dayAt[0].i < pairs[0].b;   // "24 Dec loading 5" or "loading 5 (24 Dec)"
+  const ORDER = 'lmen', out = []; let grp = 0, date = '', last = null;
+  for (const p of pairs) {
+    const inside = roles.find(x => x.i >= p.a && x.i <= p.b), prev = roles.filter(x => x.i < p.a).at(-1), next = roles.find(x => x.i > p.b);
+    const role = (inside || (before ? prev || next : next || prev)).r;
+    const own = dayFirst ? dayAt.filter(x => x.i < p.b).at(-1)?.d : dayAt.find(x => x.i > p.b)?.d, i = ORDER.indexOf(p.k);
+    if (last && role !== last.role) { const lastDay = date; if (p.k === 'l') grp = 0; if (!own) date = lastDay; }
+    else if (last && (i < last.i || (i === last.i))) { grp++; if (date) date = addDays(date, 1); }
+    if (own && (dayFirst ? own !== last?.own : true)) date = own;
+    out.push({ role, shift: p.k, n: p.n, ...(date ? { date } : { grp }) }); last = { role, i, own };
+  }
+  return { role: first, count: people[0].v, shifts: out, bill, paid, rate, simple: explicit || money > 0 };
+}
 export function understand(text, ctx = {}) {
+  { const once = saidOnce(text); if (once.repeated) return { ...understand(once.text, ctx), repeated: true }; }
   const { events = [], vendors = [], today = new Date().toISOString().slice(0, 10) } = ctx;
   const P = prep(text), s = P.s, toks = tokens(s), gs = numbers(toks);
   // 6.8.5: a number that belongs to a saved event's or vendor's name ("Sample Client 8") is part of the name, not money
@@ -384,7 +463,10 @@ export function understand(text, ctx = {}) {
   // The one date said: a word (aaj, udya, kaal, kal) or a calendar date. Ahead for what is still to happen, back for money
   const said = P.dates.length === 1 ? P.dates[0] : null;
   const futureDay = d => { if (said) { const r = resolveDate(said, today, true); if (r.check) out.dateCheck = true; return r.iso; } return d === 'kal' ? addDays(today, 1) : d === null ? '' : addDays(today, d); };
-  const pastDay = d => { if (said) { const r = resolveDate(said, today, false); if (r.check) out.dateCheck = true; return r.iso; } return d === 'kal' ? addDays(today, -1) : d === null ? '' : addDays(today, d); };
+  // 6.10: money said with a day still to come and close ("28 December water 700 cash" on the 23rd): the event's day, not
+  // last year's. The entry itself is dated today and the review says so
+  const soon = said && said.m && !said.y ? (r => r && r > today && r <= addDays(today, 60) ? r : '')(resolveDate(said, today, true).iso) : '';
+  const pastDay = d => { if (soon) { out.forDay = soon; out.dateCheck = true; return soon; } if (said) { const r = resolveDate(said, today, false); if (r.check) out.dateCheck = true; return r.iso; } return d === 'kal' ? addDays(today, -1) : d === null ? '' : addDays(today, d); };
   const withEvent = (d) => { const m = matchEvent(toks, events, d); out.event = m; if (!m.id) out.ask.push('event'); };
   // Words left that the app does not know (a venue or a name it has no record of): then "today's only event" is never assumed
   out.unknownWords = toks.filter(t => t.length >= 3 && word(t) === undefined && !MULT[t] && !isKnown(t)
@@ -393,6 +475,7 @@ export function understand(text, ctx = {}) {
   const items = [];
   { // "25 kilo rice aur 10 kilo sugar"
     for (const g of roles.filter(g => g.role === 'qty')) {
+      if (!UNITS[toks[g.end + 1]]) { items.push({ name: title(toks[g.end + 1]), qty: g.v, unit: UNITS[toks[g.end + 2]] }); continue; }   // "55 water boxes"
       const unit = UNITS[toks[g.end + 1]], name = [];
       for (let i = g.end + 2; i < toks.length; i++) { const w = toks[i]; if (VOCAB.join.includes(w) || word(w) !== undefined || VOCAB.order.includes(w) || STOP.has(w) || /^(from|se|से|कडून)$/.test(w) || MODE_WORDS.some(([, x]) => x.split(' ').includes(w))) break; name.push(w); }   // "10 kg sugar from kirana": the item is sugar
       if (!name.length && has(toks, VOCAB.order)) for (let i = g.start - 1; i >= 0 && name.length < 3; i--) {   // "Bread ki 5 ladi mangao"
@@ -430,6 +513,21 @@ export function understand(text, ctx = {}) {
     if (i > 0 && (has(toks, GUESTS) || toks.some(isGuests) || has(toks, PEOPLE) || has(toks, VOCAB.changed)) && !mode && !gave && !got) {
       out.kind = 'guests'; out.amount = 0; out.from = word(toks[i - 1]); out.to = word(toks[i + 1]); out.meal = meal; if (!meal) out.ask.push('meal');
       withEvent(day === null && !said ? '' : futureDay(day)); return out; } }
+  // 6.10: "remind every contractor about the 25 December event": a message to send, never a new event or an entry
+  if (has(toks, VOCAB.remind) && !amt) { out.kind = 'unclear'; out.reason = 'remind'; out.ask = ['rewrite']; return out; }
+  // 6.10: workers by shift (with their bill and payment) go to the Workers form as one entry
+  if (!items.length) { const w = labourOf(text, P.dates, today);
+    if (w) { Object.assign(out, { kind: 'labour', amount: 0, meal, labour: has(toks, VOCAB.attended) && !has(toks, VOCAB.plan) ? 'came' : 'asked', ...w, mode: w.paid ? mode : '' });
+      if (!w.rate) delete out.rate; if (!meal && !w.shifts.length) out.ask.push('meal');
+      // the contractor only when named: "ghati" alone is the worker type, even if a contractor's name has that word
+      out.vendor = matchVendor(text, vendors);
+      if (out.vendor.how === 'word') out.vendor = matchVendor(normalise(text).split(' ').filter(t => !pick([t], WORKERS)).join(' '), vendors);
+      // the event by its name, else by the day said: the work may be the day before it (loading, night)
+      const days = [...new Set([...P.dates.map(d => nearDay(d, today)), ...(day === null || day === 'kal' ? [] : [addDays(today, day)])])];
+      let m = matchEvent(toks, events, '');
+      if (!m.candidates.length && days.length) { const live = events.filter(e => e && e.name && !e.deleted), on = live.filter(e => days.includes(e.date)), c = on.length ? on : live.filter(e => days.some(d => addDays(d, 1) === e.date));
+        m = { id: c.length === 1 ? c[0].id : '', candidates: c.slice(0, 6).map(e => ({ id: e.id, name: e.name, date: e.date })) }; }
+      out.event = m; if (!m.id) out.ask.push('event'); return out; } }
   // Two or more amounts of money: one entry at a time ("Gas 1200 cash aur sabzi 4500 cash"); never the larger one alone
   const moneyGroups = roles.filter(g => g.role === 'money' && !(g.words && g.v < 10));
   // A booking may carry its bill and its advance in one sentence ("bill 25000, advance 5000"): kept apart, never added
@@ -488,10 +586,15 @@ export function understand(text, ctx = {}) {
   if (newEvent && !evType) { evType = 'Other – इतर'; }
   if (evType && (newEvent || booking || booked || (!amt && (guests || day !== null || P.dates.length === 1)) || (evLike && moneyGroups.length === 1 && labels[0]))) {
     out.kind = 'event'; out.type = evType; out.guests = guests?.v || 0; out.date = day === null && !said ? '' : futureDay(day); out.meal = meal;
-    if (day === 'kal') out.dateCheck = true;
+    if (day === 'kal') { out.dateCheck = true; out.kal = true; }
     const a = toks.findIndex(t => VOCAB.at.includes(t));
     out.venue = a > 0 && !['at', 'in'].includes(toks[a]) ? title(toks.slice(Math.max(0, a - 2), a).filter(w => !STOP.has(w) && word(w) === undefined && ![...VOCAB.today, ...VOCAB.tomorrow, ...VOCAB.kal, ...VOCAB.yesterday].includes(w)).join(' '))
       : a >= 0 ? title(toks.slice(a + 1, a + 3).filter(w => !STOP.has(w) && word(w) === undefined && !GUESTS.includes(w)).join(' ')) : '';
+    // 6.10: a name or place said without "at" ("new event 19 December Sample Hall") is kept: a hall or lawn is the place
+    if (!out.venue && newEvent) { const runs = []; let run = [];
+      for (const t of [...toks, '']) { if (t && word(t) === undefined && !MULT[t] && !isKnown(t) && !/^no\d+$/.test(t)) run.push(t); else { if (run.length) runs.push(run); run = []; } }
+      const best = runs.sort((x, y) => y.length - x.length)[0], place = /^(hall|halls|lawn|lawns|banquet|banquets|ground|grounds|garden|gardens|club|hotel|resort|mandir|temple|karyalay|karyalaya|sabhagruh|farm|farmhouse|हॉल|लॉन|मंदिर|कार्यालय|गार्डन)$/;
+      if (best) { if (best.some(t => place.test(t))) out.venue = title(best.join(' ')); else out.name = title(best.join(' ')); } }
     // An advance said with the booking is recorded as a client payment after the event is saved, never as the bill
     const gB = moneyGroups.find((g, i) => labels[i] === 'bill'), gA = moneyGroups.find((g, i) => labels[i] === 'advance');
     out.bill = gB ? gB.v : 0;
@@ -507,7 +610,7 @@ export function understand(text, ctx = {}) {
   // Money still to come is never money received ("ग्राहक से 5000 आने वाले हैं", "client will pay")
   if (future || /\b(?:aane|ane|milne)\s+wale|आने\s+वाले|मिलने\s+वाले/.test(s)) { out.kind = 'unclear'; out.reason = 'future'; out.ask = ['rewrite']; return out; }
   // The date of this money: said ("kaal", "kal" = yesterday for money already moved, checked) or written; else today in the form
-  out.txDate = day === null && !said ? '' : pastDay(day); if (day === 'kal' || (out.txDate && out.txDate > today)) out.dateCheck = true;   // money dated in the future: checked
+  out.txDate = day === null && !said ? '' : pastDay(day); if (out.forDay) out.txDate = ''; if (day === 'kal' || (out.txDate && out.txDate > today)) out.dateCheck = true;   // money dated in the future: checked
 
   // 7. Money from the client: "Client ne 50 thousand advance diya", "received 25000 via UPI as advance"
   const toIdx = toks.findIndex(t => VOCAB.to.includes(t) && t !== 'to');
