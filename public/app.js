@@ -29,7 +29,7 @@ import * as LO from './labour-orders.js';
 import { DRIVE_CLIENT_ID, DRIVE_ORIGINS } from './drive-config.js';
 
 // Shown in Settings; bump with each release so the phone can confirm which code it runs
-const APP_BUILD = '6.9.0';
+const APP_BUILD = '6.10.0';
 
 /* ── STATE ───────────────────────────────────────── */
 // drafts: bills snapped but not filled in yet. Stored in the expenses store with
@@ -342,13 +342,97 @@ function resumeWhereLeft(last) {
     else if (last.tab === 'vendetail' && D.vendors.some(v => v.id === last.ref)) showVenDetail(last.ref);
     else if (TOP_TABS.includes(last.tab)) go(last.tab);
   }
-  const snap = readPref('ffv2_expdraft', null);
+  const snap = readPref('ffv2_expdraft', null), kept = keptDraft();
+  if (kept && !((snap?.amt || snap?.notes) && (snap.at || 0) > kept.s.at)) { offerDraft(kept); return; }   // 6.10: the entry left last
   if (snap && (snap.amt || snap.notes) && Date.now() - (snap.at || 0) < 24 * 3600e3) {
     showToast(`Unsaved expense${snap.amt ? ' ' + fmtCurrency(snap.amt) : ''} – न जतन केलेला खर्च`, 'success',
       { label: 'Continue – पुढे', run: () => openExpModal({ resume: snap }) });
     setTimeout(hideToast, 15000);
   }
 }
+
+/* 6.10 Unfinished entries: while one of these forms is being filled, a copy is kept on this phone, so a call, WhatsApp, a
+   closed app or a dead battery does not lose it. The app then offers "Continue", which opens the form filled in; nothing is
+   ever saved by itself. The copy goes when the form is saved or closed on purpose, after 24 hours, and when what it was
+   about has changed since (`base`), so an old copy never overwrites or repeats a record. New expenses keep their own copy
+   (ffv2_expdraft, below). Changes to saved records are not kept, except workers entries and the labour sheet. */
+const DRAFT_KEY = 'ffv2_drafts';
+const fieldVals = id => Object.fromEntries([...q(id).querySelectorAll('input[id], select[id], textarea[id]')].filter(el => !['file', 'hidden'].includes(el.type)).map(el => [el.id, el.type === 'checkbox' ? el.checked : el.value]));
+const fillVals = vals => { for (const [id, v] of Object.entries(vals)) { const el = q(id); if (el) { if (el.type === 'checkbox') el.checked = v; else el.value = v; } } };
+const evById = id => D.events.find(e => e.id === id), idsOf = xs => xs.map(x => x.id).sort().join();
+const DRAFTS = {
+  'sl-modal': { name: ['Workers', 'मजूर'], on: () => !!slDraft, about: s => evById(s.d.evId)?.name, read: () => ({ d: slDraft }),
+    base: s => { const ev = evById(s.d.evId), b = slOf(ev).find(x => x.id === s.d.id); return ev && (!s.d.id || b) ? JSON.stringify([s.d.id ? b : slOf(ev), D.expenses.find(x => x.id === (b?.expId || s.d.link)) || 0]) : null; },
+    open: async s => { await showEvDetail(s.d.evId); openSimpleLabour(s.d.id); if (slDraft) { Object.assign(slDraft, s.d); renderSl(); } } },
+  'cpay-modal': { name: ['Payment received', 'मिळालेले पैसे'], on: () => !qv('cpay-id'), about: s => evById(s.ev)?.name, read: () => ({ ev: qv('cpay-evid'), v: fieldVals('cpay-modal') }),
+    base: s => evById(s.ev) ? idsOf(D.cPays.filter(p => p.evId === s.ev)) : null,
+    open: async s => { await showEvDetail(s.ev); openCPayModal(s.ev); fillVals(s.v); cpayTitle(); } },
+  'vpay-modal': { name: ['Payment', 'देयक'], on: () => !qv('vpay-id'), about: s => venName(s.ven), read: () => ({ ven: qv('vpay-venid'), kind: q('vpay-kind').dataset.value, close: vpayClose, v: fieldVals('vpay-modal') }),
+    base: s => D.vendors.some(v => v.id === s.ven) ? idsOf(D.vPays.filter(p => p.venId === s.ven)) : null,
+    open: async s => { const { 'vpay-bill': bill = '', ...v } = s.v; showVenDetail(s.ven); openVPayModal(s.ven); setVPayKind(s.kind); fillVals(v); if (q('vpay-ev').selectedIndex < 0) q('vpay-ev').value = '';
+      setVpayBills(bill, qv('vpay-ev')); vpayTyped = true; vpayClose = qv('vpay-bill') === bill ? s.close : ''; renderVpayAdj(); } },
+  'qev-modal': { name: ['Quick event', 'छोटा कार्यक्रम'], on: () => true, about: s => s.v['qev-name'], read: () => ({ v: fieldVals('qev-modal') }),
+    base: s => String(D.events.some(e => e.name === s.v['qev-name'].trim() && e.date === s.v['qev-date'])),
+    open: async s => { go('events'); openQuickEvent(); fillVals(s.v); q('qev-out-box').hidden = !s.v['qev-out']; q('qev-mode-field').hidden = !s.v['qev-rec']; } },
+  'ev-modal': { name: ['New event', 'नवीन कार्यक्रम'], on: () => !qv('ev-id'), about: s => s.v['ev-name'], read: () => ({ meals: evMeals(), h: q('ev-handling').dataset.value, typed: billTyped, v: fieldVals('ev-modal') }),
+    base: s => String(D.events.some(e => e.name === s.v['ev-name'].trim() && e.date === s.v['ev-date'])),
+    open: async s => { go('events'); openEvModal(); setEvMeals(s.meals); renderMealPlan({}); fillVals(s.v); setEvHandling(s.h); syncEvTypeFields(); updateVenueHint(); updateMenuHint(); updateMealPlan();
+      fillVals(s.v); billTyped = s.typed; updateQuote(); q('ev-billing').value = s.v['ev-billing']; } },
+  'ven-modal': { name: ['New vendor', 'नवीन विक्रेता'], on: () => !qv('ven-id') && !pickVendorForExpense && !pickVendorForEvent && !pickVendorForOrder && !newVendorOneTime, about: s => s.v['ven-name'],
+    read: () => ({ kind: q('ven-kind').dataset.value, v: fieldVals('ven-modal') }), base: s => String(D.vendors.some(v => v.name === s.v['ven-name'].trim())),
+    open: async s => { go('vendors'); openVenModal(null, s.kind, { cat: s.v['ven-cat'] }); fillVals(s.v); loadVenSpecialty(s.v['ven-specialty']); } },
+  'lab-modal': { name: ['Labour sheet', 'मजूर शीट'], on: () => true, about: s => evById(s.ev)?.name, read: () => ({ ev: curRef, rows: labRows, bill: qv('lab-bill'), mode: qv('lab-mode') }),
+    base: s => evById(s.ev) ? JSON.stringify([evById(s.ev).labour || 0, evById(s.ev).labourPlan || 0]) : null,
+    open: async s => { await showEvDetail(s.ev); openLabModal(); labRows = s.rows; q('lab-bill').value = s.bill; q('lab-mode').value = s.mode; setLabView('costs'); renderLabRows(); } }
+};
+let draftOpen = null;   // the form being kept: { id, start (as it opened), base, wrote }
+function dropDraft(id) { const all = readPref(DRAFT_KEY, {}); if (!all[id]) return; delete all[id]; writePref(DRAFT_KEY, all); }
+function saveDraft() {
+  const o = draftOpen; if (!o || !q(o.id).classList.contains('active')) return;
+  let s; try { s = DRAFTS[o.id].read(); } catch { return; }
+  if (JSON.stringify(s) === o.start) { if (o.wrote) { dropDraft(o.id); o.wrote = false; } return; }
+  if (!o.wrote) q(o.id).querySelector('.draft-offer')?.remove();
+  o.wrote = true; writePref(DRAFT_KEY, { ...readPref(DRAFT_KEY, {}), [o.id]: { ...s, base: DRAFTS[o.id].base(s), at: Date.now() } });
+}
+// The newest copy still good to continue (of one form, or of any); copies too old or overtaken by a change are removed
+function keptDraft(only = '') {
+  const all = readPref(DRAFT_KEY, {}), good = [];
+  for (const [id, s] of Object.entries(all)) {
+    let ok = false; try { const b = DRAFTS[id]?.base(s); ok = b != null && b === s.base && Date.now() - s.at < 24 * 3600e3; } catch {}
+    if (ok) good.push({ id, s }); else dropDraft(id);
+  }
+  return good.filter(x => !only || x.id === only).sort((a, b) => b.s.at - a.s.at)[0] || null;
+}
+const draftWho = ({ id, s }) => { const w = String(DRAFTS[id].about(s) || '').trim(); return w.length > 40 ? w.slice(0, 40) + '…' : w; };
+async function continueDraft({ id, s }) {
+  if (overlays.length) await closeOverlay();   // the same form, just opened empty
+  if (overlays.length) return;
+  await DRAFTS[id].open(s); if (draftOpen?.id === id) saveDraft();
+}
+let draftToast = false;   // the notice on Home is showing; it goes when any form opens (it would cover the form's Close)
+function offerDraft(kept) {
+  const f = DRAFTS[kept.id], who = draftWho(kept);
+  // Written for the language in use: a Devanagari event name inside an "English – मराठी" pair would show both
+  const of = who ? ` (${who})` : '', en = `${f.name[0]}${of}: not finished`, lang = getLang();
+  showToast(lang === 'mr' ? `${f.name[1]}${of}: अपूर्ण` : lang === 'both' ? `${en} – ${f.name[1]}: अपूर्ण` : en, 'success', { label: 'Continue – पुढे', run: () => continueDraft(kept) });
+  draftToast = true; const t = q('toast'); clearTimeout(t._t); t._actionUntil = Date.now() + 30000; t._t = setTimeout(hideToast, 30000);   // time to notice it
+}
+// Called by openSheet: keeps this form while it is open, and offers an earlier copy of the same form
+function keepWhileOpen(id, after) {
+  if (draftToast) { draftToast = false; hideToast(); }
+  const f = DRAFTS[id]; if (!f || draftOpen || !f.on()) return after;
+  q(id).querySelector('.draft-offer')?.remove();
+  const o = draftOpen = { id, start: JSON.stringify(f.read()), wrote: false }, kept = keptDraft(id);
+  if (kept) setTimeout(() => { if (draftOpen !== o || o.wrote) return;   // a line under the title, until something is typed
+    const el = document.createElement('div'), who = draftWho(kept); el.className = 'meta draft-offer'; el.setAttribute('role', 'status');
+    el.innerHTML = `<span>${tr('Not finished earlier', 'आधी अपूर्ण')}${who ? `<span class="draft-who" data-nl>${esc(who)}</span>` : ''}</span> <button type="button" class="btn-sm">${tr('Continue', 'पुढे')}</button>`;
+    el.querySelector('button').onclick = () => continueDraft(kept);
+    q(id).querySelector('.s-head')?.after(el); }, 60);
+  return () => { q(id).querySelector('.draft-offer')?.remove(); if (o.wrote) dropDraft(id); if (draftOpen === o) draftOpen = null; after?.(); };
+}
+for (const ev of ['input', 'change', 'click']) document.addEventListener(ev, () => { if (draftOpen) setTimeout(saveDraft, 0); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveDraft(); });
+window.addEventListener('pagehide', saveDraft);
 
 // While a new expense is being typed, keep a copy so closing the app doesn't lose it
 function saveExpSnapshot() {
@@ -363,6 +447,8 @@ function saveExpSnapshot() {
    the app so it works offline. Each release adds one entry (version, release date, English and Marathi). No popup after
    updates: only an entry marked `intro` (a notable change) shows a small card on Home once, which can be dismissed. */
 const WHATS_NEW = [
+  { v: '6.10.0', date: '2026-12-24', intro: true, en: 'Unfinished entries are kept. If a call, WhatsApp or a dead battery interrupts you, open the app again and tap Continue: your workers, payment, event or vendor form is filled in as you left it. Nothing is saved until you save it. Speak or type now fills the Workers form: say “10 ghati morning, 12 evening, bill 30000, paid 31000”. It also understands “12th December”, “55 water boxes” and the same words said twice.',
+    mr: 'अपूर्ण नोंदी आता राहतात. फोन, व्हॉट्सअ‍ॅप किंवा बॅटरी संपल्याने काम थांबले तर अ‍ॅप पुन्हा उघडा आणि पुढे दाबा: मजूर, देयक, कार्यक्रम किंवा विक्रेत्याचा फॉर्म तसाच भरलेला मिळेल. तुम्ही जतन करेपर्यंत काहीही जतन होत नाही. बोला किंवा लिहा आता मजूर फॉर्म भरते: “10 घाटी सकाळी, 12 संध्याकाळी, बिल 30000, दिले 31000”.' },
   { v: '6.9.0', date: '2026-12-23', intro: true, en: 'Workers are now one simple form. On the event page tap Add, then Workers: how many came on each day and shift (loading, morning, evening, night), the contractor’s bill, and what you paid. If you paid a little more or less than the bill, the app keeps the difference as an adjustment and closes it, or keeps it as an advance or balance: you choose. The same choice now comes when you pay any earlier bill later, and it is the same payment whether you pay from the event, Expenses or Vendors: choose the vendor and event and the bill follows. The earlier way is still there under Add.',
     mr: 'मजुरांसाठी आता एकच सोपा फॉर्म. कार्यक्रमात जोडा → मजूर: कोणत्या दिवशी व शिफ्टला किती (लोडिंग, सकाळ, संध्याकाळ, रात्र), ठेकेदाराचे बिल आणि दिलेले पैसे. बिलापेक्षा थोडे जास्त किंवा कमी दिले तर फरक धरून हिशोब पूर्ण करा, किंवा आगाऊ / बाकी ठेवा. आधी नोंदवलेले बिल नंतर देतानाही हाच पर्याय येतो, आणि कार्यक्रम, खर्च किंवा विक्रेते कुठूनही दिले तरी तीच नोंद होते: विक्रेता आणि कार्यक्रम निवडा, बिल आपोआप जुळते. आधीची पद्धत जोडा मध्ये आहे.' },
   { v: '6.8.6', date: '2026-12-22', en: 'Three small display corrections: today’s event card on Home reads properly in Marathi, the client bill screen shows Hindi words, and the GST button in a quote lines up with its text.', mr: 'तीन छोट्या दुरुस्त्या: होमवरील आजच्या कार्यक्रमाचे कार्ड मराठीत नीट दिसते, ग्राहकाच्या बिलाच्या स्क्रीनवर हिंदी शब्द दिसतात, आणि कोटेशनमधील जीएसटीचे बटण मजकुराच्या ओळीत आहे.' },
@@ -6394,7 +6480,7 @@ async function saveQuickEvent() {
 const SAY_KIND = {
   expense: ['Expense', 'खर्च'], cpay: ['Money received from the client (the bill stays as it is)', 'ग्राहकाकडून मिळाले (बिल तसेच)'],
   payven: ['Payment to a vendor or contractor', 'विक्रेत्याला देयक'], event: ['New quick event', 'छोटा कार्यक्रम'],
-  labour: ['Labour needed', 'मजूर हवे'], cook: ['Cooking work by order', 'आचारी काम'], order: ['Supplier order (draft)', 'ऑर्डर (मसुदा)'],
+  labour: ['Workers', 'मजूर'], cook: ['Cooking work by order', 'आचारी काम'], order: ['Supplier order (draft)', 'ऑर्डर (मसुदा)'],
   guests: ['Guest count change (for approval)', 'पाहुणे बदल (मंजुरीसाठी)'], vendor: ['New vendor', 'नवीन विक्रेता'], unknown: ['Not understood yet', 'समजले नाही'] };
 const SAY_MEAL = { breakfast: 'Breakfast', lunch: 'Lunch', hightea: 'High tea', dinner: 'Dinner', latenight: 'Late night' };
 let say = null;   // { r: understood, ev, pay, mode, ven }
@@ -6468,6 +6554,7 @@ function renderSay() {
   const UNCLEAR = { negative: ['This says it was not done, or should not be done ("nahi", "mat"). Nothing to record. If it did happen, write it again without that word.', 'हे झाले नाही असे दिसते. काहीही नोंदवले जाणार नाही.'],
     cancel: ['This says it was cancelled. Nothing is recorded here: open the entry itself to cancel it.', 'रद्द झाले असे दिसते. इथे काहीही नोंदवले जाणार नाही.'],
     refund: ['Money coming back is not recorded by typing. For money you gave back to a client: open the event, tap Add under Payments received, and tick Refund.', 'परतावा इथे नोंदवला जात नाही. ग्राहकाला पैसे परत दिले असतील तर कार्यक्रमात देयक जोडा व परतावा निवडा. इतर वेळी ते बिल किंवा देयक उघडून दुरुस्त करा.'],
+    remind: ['Reminders are not sent from here, and nothing is recorded. Open the event: each contractor and supplier there has a button to send them a message.', 'आठवण इथून पाठवली जात नाही. कार्यक्रम उघडा: प्रत्येक ठेकेदार व विक्रेत्याला संदेश पाठवण्याचे बटण तिथे आहे.'],
     document: ['Bills and quotations are made from the event page, not here. Nothing is recorded.', 'बिल आणि कोटेशन कार्यक्रमाच्या पानावरून बनवा. काहीही नोंदवले नाही.'],
     future: ['This sounds like money still to be paid or still to come, not paid yet. Nothing to record now. To note what you owe a supplier, write it with "udhaar".', 'हे अजून द्यायचे आहे असे दिसते. आता काहीही नोंदवले जाणार नाही.'] };
   const R0 = say.r;
@@ -6482,7 +6569,7 @@ function renderSay() {
   if (R0.kind === 'unclear' || R0.kind === 'multi') {
     q('say-result').innerHTML = `<div class="card pad say-card" data-say-stop><div class="say-err">${R0.kind === 'multi'
       ? tr(`${R0.amounts.length} amounts found (${R0.amounts.map(a => fmtCurrency(a)).join(', ')}). Please write one entry at a time.`, `${R0.amounts.length} रकमा सापडल्या. एका वेळी एकच नोंद लिहा.`)
-      : tr(...UNCLEAR[R0.reason])}</div></div>`;
+      : tr(...UNCLEAR[R0.reason])}</div>${R0.kind === 'multi' ? SAY_FIX() : ''}</div>`;
     return;
   }
   const { r } = say, k = r.kind, line = (en, mr, v, need) => `<div class="say-line"><span class="k">${tr(en, mr)}</span><span class="${v ? 'v' : 'miss'}" data-nl>${v ? esc(String(v)) : need}</span></div>`;
@@ -6505,18 +6592,20 @@ function renderSay() {
   if (['expense', 'cpay', 'payven'].includes(k)) lines += line('Amount', 'रक्कम', amt, need('not said', 'सांगितले नाही'));
   if (k === 'expense') lines += line('For', 'कशासाठी', r.head ? short(r.head.head) + (r.head.fromVendor ? ' (usual for this vendor)' : '') : '', need('choose in the form', 'फॉर्ममध्ये निवडा'));
   if (k === 'cpay' && r.advance) lines += `<div class="meta">${tr('An advance is money received. The bill is not changed.', 'आगाऊ म्हणजे मिळालेली रक्कम; बिल बदलत नाही.')}</div>`;
-  if (k === 'event') lines += line('Type', 'प्रकार', short(r.type), '') + line('Date', 'दिनांक', r.date ? fmtDate(r.date) + (r.dateCheck ? ' (check: "kal")' : '') : '', need('choose', 'निवडा'))
-    + line('Plates', 'ताटे', r.guests || '', need('optional', 'ऐच्छिक')) + line('Place', 'ठिकाण', r.venue, need('optional', 'ऐच्छिक'))
+  if (k === 'event') lines += line('Type', 'प्रकार', short(r.type), '') + line('Date', 'दिनांक', r.date ? fmtDate(r.date) + (r.kal ? ' (check: "kal")' : r.dateCheck ? ' (check)' : '') : '', need('choose', 'निवडा'))
+    + line('Plates', 'ताटे', r.guests || '', need('optional', 'ऐच्छिक')) + (r.name ? line('Name', 'नाव', r.name, '') : '') + line('Place', 'ठिकाण', r.venue, need('optional', 'ऐच्छिक'))
     + (r.bill ? line('Bill', 'बिल', fmtCurrency(r.bill), '') : '') + (r.advance ? line('Advance', 'आगाऊ', fmtCurrency(r.advance) + ' (money received, not the bill)', '') : '');
-  if (k === 'labour') lines += line('Workers', 'मजूर', `${r.count} ${short(r.role)}`, '') + line('Meal', 'जेवण', SAY_MEAL[r.meal], need('choose on the sheet', 'शीटवर निवडा')) + (r.rate ? line('Rate', 'दर', fmtCurrency(r.rate), '') : '');
+  if (k === 'labour' && (r.simple || (r.shifts || []).length)) lines += line('Workers', 'मजूर', r.shifts.length ? r.shifts.map(x => `${x.n} ${short(x.role)} ${SHIFTS[x.shift].split(' – ')[0].toLowerCase()}${x.date ? ` (${fmtDate(x.date)})` : ''}`).join(', ') : r.count ? `${r.count} ${short(r.role)}` : short(r.role), '')
+    + (r.bill ? line('Bill', 'बिल', fmtCurrency(r.bill), '') : '') + (r.paid ? line('Paid', 'दिले', fmtCurrency(r.paid) + (r.mode ? ` · ${short(r.mode)}` : ''), '') : '') + (r.rate ? line('Rate', 'दर', fmtCurrency(r.rate), '') : '');
+  else if (k === 'labour') lines += line('Workers', 'मजूर', `${r.count} ${short(r.role)}`, '') + line('Meal', 'जेवण', SAY_MEAL[r.meal], need('choose on the sheet', 'शीटवर निवडा')) + (r.rate ? line('Rate', 'दर', fmtCurrency(r.rate), '') : '');
   if (k === 'cook') lines += line('Cook', 'आचारी', `${short(r.role)} · ${r.people} ${r.people === 1 ? 'person' : 'people'}`, '') + line('Dishes', 'पदार्थ', (r.dishes || []).join(', '), need('choose on the sheet', 'शीटवर निवडा'));
   if (k === 'order') lines += line('Items', 'वस्तू', r.items.map(i => `${i.qty} ${i.unit} ${i.name}`).join(', '), '');
   if (k === 'guests') lines += line('Guests', 'पाहुणे', `${r.from} → ${r.to}`, '') + line('Meal', 'जेवण', SAY_MEAL[r.meal], need('check', 'तपासा'));
   if (k === 'vendor') lines += line('Supplies', 'पुरवतो', short(r.specialty) || short(r.cat), need('choose in the form', 'फॉर्ममध्ये निवडा')) + line('Name', 'नाव', r.name, need('type it in the form', 'फॉर्ममध्ये लिहा'));
   const go = { expense: ['Check and save', 'तपासून जतन'], cpay: ['Check and save', 'तपासून जतन'], payven: ['Check and pay', 'तपासून देयक'], event: ['Check and create', 'तपासून तयार करा'],
-    labour: ['Add to the labour sheet', 'मजूर शीटवर जोडा'], cook: ['Add to the labour sheet', 'मजूर शीटवर जोडा'], order: r.counter ? ['Open the event', 'कार्यक्रम उघडा'] : ['Prepare the order', 'ऑर्डर तयार करा'], guests: ['Open the guest count', 'पाहुणे मोजणी उघडा'], vendor: ['Check and add', 'तपासून जोडा'] }[k];
+    labour: r.rate ? ['Add to the labour sheet', 'मजूर शीटवर जोडा'] : ['Check and save', 'तपासून जतन'], cook: ['Add to the labour sheet', 'मजूर शीटवर जोडा'], order: r.counter ? ['Open the event', 'कार्यक्रम उघडा'] : ['Prepare the order', 'ऑर्डर तयार करा'], guests: ['Open the guest count', 'पाहुणे मोजणी उघडा'], vendor: ['Check and add', 'तपासून जोडा'] }[k];
   q('say-result').innerHTML = k === 'unknown'
-    ? `<div class="card pad say-card"><div class="say-err">${tr('Not understood. Add the amount and what it was for, e.g. "Gas 1200 cash" – रक्कम आणि कशासाठी ते लिहा.', 'समजले नाही.')}</div></div>`
+    ? `<div class="card pad say-card"><div class="say-err">${tr('Not understood. Add the amount and what it was for, e.g. "Gas 1200 cash" – रक्कम आणि कशासाठी ते लिहा.', 'समजले नाही.')}</div>${SAY_FIX()}</div>`
     : `<div class="sec"><span class="sec-title">${say.part ? tr(`Entry ${say.part.no} of ${say.part.total}`, `नोंद ${say.part.no} / ${say.part.total}`) + ' · ' : ''}I understood – समजले</span></div><div class="card pad say-card">${lines}${r.fromPay ? `<div class="meta">${tr('Nothing is owed to this vendor, so this is a new purchase.', 'या विक्रेत्याचे काही देणे नाही: नवीन खर्च.')}</div>` : ''}
       ${evSel}${say.evGuess && say.ev ? `<div class="meta due" data-say-guess>${tr("Today's only event – check it is the right one.", 'आजचा एकमेव कार्यक्रम – बरोबर आहे का ते तपासा.')}</div>` : ''}${sayNotes()}${paySeg}${venSel}${sayMoney()}${modeSel}<div class="say-err" id="say-err" role="alert"></div></div>
       <div class="btn-row"><button type="button" class="btn btn-primary" id="btn-say-go">${go[0]} – ${go[1]}</button></div>
@@ -6578,12 +6667,15 @@ function toggleMic() {
 function sayNotes() {
   const { r } = say, n = [];
   if (r.event?.dateConflict) n.push(tr(`${r.event.candidates.map(e => `${esc(e.name)} is on ${fmtDate(e.date)}`).join('; ')}, not the day you said. Choose the event.`, 'तुम्ही सांगितलेल्या दिवशी हा कार्यक्रम नाही. कार्यक्रम निवडा.'));
+  if (r.repeated) n.push(tr('The same words were heard more than once. They are used once.', 'तेच शब्द पुन्हा ऐकू आले. एकदाच धरले आहेत.'));
+  if (r.forDay) n.push(tr(`${fmtDate(r.forDay)} is still to come, so it is read as the event's day. The entry gets today's date.`, `${fmtDate(r.forDay)} अजून यायची आहे, म्हणून ती कार्यक्रमाची तारीख धरली. नोंद आजच्या तारखेची होईल.`));
   if (r.payConflict) n.push(tr('You said both credit and a way of paying. Which is it?', 'उधार आणि पैसे दिले दोन्ही सांगितले. कोणते?'));
   if (r.modeConflict) n.push(tr(`You said ${r.modeConflict.map(m => short(m)).join(' and ')}. Choose how it was paid.`, 'कसे दिले ते निवडा.'));
   if (r.txDate) n.push(tr(`Date of this entry: ${fmtDate(r.txDate)}${r.dateCheck ? ' – check it' : ''}.`, `नोंदीची तारीख: ${fmtDate(r.txDate)}`));
   if (r.dateWritten) n.push(tr(`A date was written ("${esc(r.dateWritten)}"): set it in the form.`, 'लिहिलेली तारीख फॉर्ममध्ये भरा.'));
   return n.map(x => `<div class="meta due" data-say-note>${x}</div>`).join('');
 }
+const SAY_FIX = () => `<div class="meta">${tr('Correct the words above, then tap Understand again.', 'वरचे शब्द दुरुस्त करा, मग पुन्हा "समजून घ्या" दाबा.')}</div>`;
 function sayErr(msg) { const e = q('say-err'); if (e) e.textContent = msg; }
 function sayRead() { if (!say) return; say.ev = q('say-ev')?.value ?? say.ev; say.mode = q('say-mode')?.value ?? say.mode; say.ven = q('say-ven')?.value ?? say.ven; }
 async function sayGo() {
@@ -6605,7 +6697,7 @@ async function sayGo() {
     openVPayModal(say.ven, null, '', { amt: r.amount, evId: say.ev }); if (q('vpay-mode')) q('vpay-mode').value = say.mode; if (r.txDate && q('vpay-date')) q('vpay-date').value = r.txDate;
   } else if (k === 'event') {
     openQuickEvent();
-    q('qev-name').value = [short(r.type) === 'Other' ? 'Event' : short(r.type), r.venue].filter(Boolean).join(' – ');
+    q('qev-name').value = [short(r.type) === 'Other' ? (r.name ? '' : 'Event') : short(r.type), r.name || r.venue].filter(Boolean).join(' – ');
     if (r.date) q('qev-date').value = r.date; if (r.guests) q('qev-guests').value = r.guests; if (r.venue) q('qev-venue').value = r.venue; if (r.bill) q('qev-bill').value = r.bill;
     if (r.advance) { q('qev-rec').value = r.advance; q('qev-rec').dispatchEvent(new Event('input', { bubbles: true })); if (say.mode) q('qev-mode').value = say.mode; }
   } else if (k === 'vendor') {
@@ -6615,7 +6707,8 @@ async function sayGo() {
   } else {
     // v6.0-E: labour, cooking work, supplier orders and guest changes open on the event, filled in, for checking and saving
     await showEvDetail(say.ev);
-    if (k === 'labour' || k === 'cook') { openLabModal(); sayIntoLabour(r); }
+    if (k === 'labour' && sayWorkers(r)) sayIntoWorkers(r);
+    else if (k === 'labour' || k === 'cook') { openLabModal(); sayIntoLabour(r); }
     else if (k === 'order' && !r.counter) { openBuyModal({ free: { items: r.items, venId: say.ven || r.vendor?.id || '' } }); if (r.date) q('buy-date').value = r.date; }
     else if (k === 'guests') {
       const ev = D.events.find(e => e.id === say.ev), keys = ev ? countKeys(ev) : [];
@@ -6645,7 +6738,8 @@ function sayClear() {
   if (k === 'payven') { const owed = say.ven ? calcVendorBalance(say.ven, D.expenses, D.vPays).balance : 0;
     if (!(r.amount > 0) || !say.ven || !say.mode || !(owed > 0) || r.amount > owed) return false; }
   if (k === 'event' && (!r.date || (r.advance && !say.mode))) return false;
-  if (k === 'labour' && r.labour === 'came' && !SAY_SHIFT[r.meal]) return false;
+  if (r.repeated) return false;
+  if (k === 'labour' && r.labour === 'came' && !SAY_SHIFT[r.meal] && !(r.shifts || []).length) return false;
   if (k === 'order' && r.counter) return false;
   return true;
 }
@@ -6658,7 +6752,7 @@ function sayAfterForm() {   // with entries still to do, the next opens when thi
   watch.observe(ov, { attributes: true, attributeFilter: ['class'] });
 }
 function sayFilledNote() {
-  sayAfterForm();
+  sayAfterForm(); saveDraft();   // 6.10: the words are gone from the box, so what they filled is kept at once
   if (!sayDirect) return; sayDirect = false;
   const ov = [...document.querySelectorAll('.modal-ov.active')].filter(o => o.id !== 'say-modal').pop(); if (!ov) return;
   ov.querySelector('.say-filled')?.remove();
@@ -6669,6 +6763,31 @@ function sayFilledNote() {
   watch.observe(ov, { attributes: true, attributeFilter: ['class'] });
 }
 // Shift for a meal on the labour sheet: breakfast and lunch are the morning shift, high tea and dinner the evening, late night the night
+/* 6.10: workers said by shift, with their bill and what was paid, fill the simple Workers form; it is checked and saved
+   there. An event already kept the detailed way (lines, plan or orders) stays on its sheet, unless a shift or money was said. */
+const sayWorkers = r => { const ev = evById(say.ev); if (!ev || r.rate) return false;
+  return !!r.simple || !((ev.labour?.rows || []).some(x => !isExtra(x) && !isJob(x)) || (LO.planOf(ev)?.needs || []).some(n => !n.cancel) || LO.ordersOf(ev).length); };
+function sayDays(r, ev) {   // the day of each shift: the one said, else the event's days (loading, and anything before a first "morning", the day before)
+  const days = [...new Set(eventServices(ev).services.map(s => s.date || ev.date))].filter(Boolean).sort(), first = days[0] || ev.date;
+  const free = r.shifts.filter(x => !x.date), n = Math.max(0, ...free.map(x => x.grp)) + 1, g0 = free.filter(x => x.grp === 0);
+  const before = g0.some(x => x.shift === 'l') || n > Math.max(1, days.length);
+  return r.shifts.map(x => ({ ...x, date: x.date || (x.said && !days.includes(x.said) ? slShiftDay(x.said, x.grp) : '') || slShiftDay(first, x.grp - (before && (n > 1 || x.shift === 'l' || (x.shift === 'n' && !g0.some(y => 'me'.includes(y.shift)))) ? 1 : 0)) }));
+}
+function sayIntoWorkers(r) {
+  const ev = evById(say.ev), shifts = sayDays(r, ev), roles = [...new Set([r.role, ...shifts.map(x => x.role)])];
+  // One entry of these workers already there with no bill, and nothing said that differs: it is completed, not repeated
+  const same = slOf(ev).filter(b => roles.length === 1 && slRoles(b).every(x => x === r.role) && !slMoney(b).x && (!say.ven || !b.venId || b.venId === say.ven));
+  const fits = same.length === 1 && shifts.every(x => { const l = same[0].lines.find(l => l.date === x.date && l.shift === x.shift); return !l || l.n === x.n; });
+  openSimpleLabour(fits ? same[0].id : ''); const d = slDraft; if (!d) return;
+  if (!fits) d.groups = roles.map(role => ({ role, n: {} }));
+  for (const x of shifts) { d.groups.find(g => g.role === x.role).n[`${x.date}|${x.shift}`] = String(x.n); if (!d.days.includes(x.date)) d.days.push(x.date); }
+  d.days.sort(); if (say.ven && !d.venId) d.venId = say.ven;
+  if (r.bill) d.bill = String(r.bill); if (r.paid) { d.paid = String(r.paid); d.mode = say.mode || r.mode || ''; }
+  renderSl();
+  const say1 = !shifts.length && r.count ? `Type the ${r.count} ${short(r.role)} under the right day and shift. – योग्य दिवस व शिफ्ट निवडा.`
+    : fits ? 'Added to the workers already here. Check and save. – आधीच्या नोंदीत जोडले, तपासून जतन करा.' : '';
+  if (say1) showToast(say1);   // otherwise the note in the form says to check and save
+}
 const SAY_SHIFT = { breakfast: 'm', lunch: 'm', hightea: 'e', dinner: 'e', latenight: 'n' };
 function sayIntoLabour(r) {
   const ev = D.events.find(e => e.id === curRef); if (!ev) return;
@@ -7881,6 +8000,7 @@ function rSummary() {
 let sheetSeq = 0;
 function openSheet(id, after, guard) {
   const el = q(id);
+  after = keepWhileOpen(id, after);
   el.dataset.openedAt = String(++sheetSeq); el.style.zIndex = String(200 + Math.min(overlays.length, 50));   // above any sheet already open
   el.classList.add('active');
   el.querySelector('.sheet').scrollTop = 0;

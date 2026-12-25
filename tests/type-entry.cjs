@@ -126,11 +126,12 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [],
     assert.equal(await p.inputValue('#ven-name'), 'Suresh');
   });
 
-  await test('labour need opens the event\'s labour sheet with the workers filled in', async () => {
+  await test('labour need opens the event\'s Workers form (6.10) with the workers under that shift', async () => {
     const t = await sayIt('Patil dinner ke liye 15 boys bulana'); assert.equal(t, '');
-    await direct('#lab-modal.active');
+    await direct('#sl-modal.active');
     assert.match(await p.locator('#tab-evdetail').innerText(), /Sample Patil Wedding/);
-    await p.locator('#lab-modal [data-action="close-modal"]').first().click(); await p.waitForTimeout(300);
+    assert.deepEqual(await p.locator('#sl-modal [data-k]').evaluateAll(xs => xs.filter(x => x.value).map(x => [x.dataset.k.split('|')[1], x.value])), [['e', '15']]);
+    await p.locator('#sl-modal [data-action="close-modal"]').first().click(); await p.locator('#ask-modal.active button', { hasText: 'Discard' }).click(); await p.waitForTimeout(300);
   });
 
   await test('new vendor opens the vendor form with what they supply', async () => {
@@ -150,9 +151,13 @@ const DATA = () => ({ version: 'ffv2', photos: [], cPays: [], vPays: [],
   });
 
   // 6.0-E: these save (by pressing the form's own Save), so they run after the "nothing saved by typing" check
+  // An event already kept on the detailed sheet (a workers line there) stays on it (6.10)
+  await closeAll();
+  await p.evaluate(async () => { const db = await import('./db.js'), ev = (await db.getAll('events')).find(e => e.id === 'P'); await db.putOne('events', { ...ev, labour: { rows: [{ id: 'r1', role: 'Boys – बॉईज', counts: {}, rate: 0 }] } }); });
+  await p.reload(); await p.waitForSelector('#kpi', { state: 'attached' });
   await test('6.0-E labour: "15 boys bulana" is 15 asked for; who came (and the cost) untouched; saved only with Save sheet', async () => {
     await sayIt('Patil dinner ke liye 15 boys bulana'); await go(); await p.waitForSelector('#lab-modal.active');
-    assert.equal((await dump()).events.find(e => e.id === 'P').labour, undefined, 'not saved yet');
+    assert.ok(!(await dump()).events.find(e => e.id === 'P').labour.rows[0].asked, 'not saved yet');
     await p.locator('#btn-save-lab').click(); await p.waitForTimeout(800);
     const rows = (await dump()).events.find(e => e.id === 'P').labour.rows;
     assert.deepEqual(rows.map(r => [r.role, r.counts, r.asked]), [['Boys – बॉईज', {}, 15]]);
